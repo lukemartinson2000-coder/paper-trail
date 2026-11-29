@@ -4061,9 +4061,9 @@
     opts = opts || {};
     var selectedYear = opts.selectedYear;
     var w = 320;
-    var h = 180;
-    var padL = 8;
-    var padR = 8;
+    var h = opts.height || 180;
+    var padL = opts.allYears ? 28 : 8;
+    var padR = opts.allYears ? 28 : 8;
     var padT = 12;
     var padB = 28;
     var ys = [];
@@ -4125,11 +4125,14 @@
     }
     var labels = points.map(function (p, i) {
       // Past 10 years, label only the first, the last, and every 5th year (kept clear of the ends).
-      if (points.length > 10) {
+      // The dashboard hero asks for a year on each point when the span is still readable.
+      if (opts.allYears) {
+        if (points.length > 12 && i !== 0 && i !== lastI && (i % 2 || i === lastI - 1)) return "";
+      } else if (points.length > 10) {
         if (i !== 0 && i !== lastI && !(p.year % 5 === 0 && i > 1 && i < lastI - 1)) return "";
       } else if (i !== lastI && (i % 2 || (i === lastI - 1 && points.length > 3))) return "";
-      return '<text x="' + x(i).toFixed(1) + '" y="' + (h - 8) +
-        '" text-anchor="middle" font-size="9" style="fill:var(--muted)">' + p.year + "</text>";
+      return '<text x="' + x(i).toFixed(1) + '" y="' + (h - 6) +
+        '" text-anchor="middle" font-size="' + (opts.allYears ? "12" : "9") + '" style="fill:' + (opts.allYears ? "var(--ink)" : "var(--muted)") + '">' + p.year + "</text>";
     }).join("");
     var legend = '<div class="chart-legend">' + seriesList.map(function (series, si) {
       var color = series.color || CHART_INKS[si % CHART_INKS.length];
@@ -5503,15 +5506,71 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     }
     return vals;
   }
+  /* Years the shared net-worth / income chart can plot. Same non-zero test as that chart. */
+  function dashChartYears() {
+    return worthFilledYears((state.worth && state.worth.years) || []).filter(function (y) {
+      var t = worthTotals(y);
+      return t.assets !== 0 || t.liabilities !== 0;
+    });
+  }
+  function dashHeroTrend() {
+    try {
+      var years = (state.worth && state.worth.years || []).slice().sort(function (a, b) { return a - b; });
+      if (dashChartYears().length < 3) return "";
+      var year = years.indexOf(state.worthYear) >= 0 ? state.worthYear : years[years.length - 1];
+      return worthTrendHtml(years, year, null, true, true);
+    } catch (e) { return ""; }
+  }
+  /* Stored loanMinPayment only. A budget line's planned amount is not treated as a minimum. */
+  function dashDebtStoredMin(loan, month) {
+    function payOf(line) { return line && Number(line.loanMinPayment) > 0 ? Number(line.loanMinPayment) : 0; }
+    if (loan.source === "nw") {
+      var nl = ((state.worth && state.worth.lines) || []).filter(function (l) { return l.id === loan.id; })[0];
+      var direct = payOf(nl);
+      if (direct > 0) return direct;
+      var matched = 0;
+      (month && month.categories || []).forEach(function (cat) {
+        (cat.lines || []).forEach(function (ln) {
+          if (!matched && debtStemsMatch(debtStem(ln.name), loan.stem)) matched = payOf(ln);
+        });
+      });
+      return matched;
+    }
+    var found = 0;
+    (month && month.categories || []).forEach(function (cat) {
+      (cat.lines || []).forEach(function (ln) { if (ln.id === loan.id) found = payOf(ln); });
+    });
+    return found;
+  }
+  function dashDebtTile() {
+    var month = null, listed = [];
+    try { month = ensureMonth(state.year, state.month); listed = collectListedDebts(month); } catch (e) {}
+    var total = 0;
+    listed.forEach(function (loan) { total += Number(loan.balance) || 0; });
+    if (!(total > 0)) return { none: true, minSum: null, date: "" };
+    var minSum = 0, anyMin = false;
+    listed.forEach(function (loan) {
+      var stored = dashDebtStoredMin(loan, month);
+      if (stored > 0) { minSum += stored; anyMin = true; }
+    });
+    var date = "";
+    try {
+      var M = debtCalcModel();
+      if (M && M.plan && M.plan.length && M.withX && M.withX.months != null) date = "Debt-free " + debtMonthLabel(M.withX.months);
+    } catch (e2) {}
+    return { none: false, total: total, minSum: anyMin ? roundCents(minSum) : null, date: date };
+  }
   function dashTopHtml() {
     var nw = null; try { nw = dashNetWorth(); } catch (e) {}
     var trend = { text: "", spark: [], down: false }; try { trend = dashNwAnnualTrend(); } catch (e2) {}
     var amt = nw ? moneyWhole(nw.now) : "—";
-    var html = '<div class="sofi-top">' +
-      '<button type="button" class="sofi-hero" data-act="stats-door" data-door="worth">' +
+    var showChart = false; try { showChart = dashChartYears().length >= 3; } catch (eC) {}
+    var heroBtn = '<button type="button" class="sofi-hero" data-act="stats-door" data-door="worth">' +
       '<span class="sofi-k">Net worth</span><span class="sofi-hero-amt mono">' + amt + "</span>" +
       (trend.text ? '<span class="sofi-sub ' + (trend.down ? "rust" : "moss") + '">' + esc(trend.text) + "</span>" : '<span class="sofi-sub"></span>') +
-      dashSparkSvg(trend.spark, trend.down) + "</button>";
+      (showChart ? "" : dashSparkSvg(trend.spark, trend.down)) + "</button>";
+    var html = '<div class="sofi-top">' +
+      (showChart ? '<div class="sofi-hero-block">' + heroBtn + dashHeroTrend() + "</div>" : heroBtn);
     var dsr = null; try { dsr = dashSavingsRate(); } catch (e3) {}
     var srText = dashSavingsRateText(dsr);
     var srPts = []; try { srPts = dashSrSeries(); } catch (e4) {}
@@ -5529,19 +5588,24 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       resLine = moneyWhole(res.onHand) + " on hand";
       resSpark = dashReserveSeries(res.typedCash > 0 ? res.typedCash : res.onHand);
     }
-    function tile(label, num, line, spark, attrs) {
-      return '<button type="button" class="sofi-tile" ' + attrs + '><span class="sofi-k">' + esc(label) + '</span><span class="sofi-tile-amt mono">' + num + '</span><span class="sofi-sub">' + esc(line || "") + "</span>" + dashSparkSvg(spark, false) + "</button>";
+    var debt = { none: true, minSum: null, date: "" }; try { debt = dashDebtTile(); } catch (e7) {}
+    var debtNum = debt.none ? "No debt" : moneyWhole(debt.total);
+    var debtLine = !debt.none && debt.minSum != null ? "Minimums " + moneyWhole(debt.minSum) + "/mo" : "";
+    function tile(label, num, line, spark, attrs, extra) {
+      return '<button type="button" class="sofi-tile" ' + attrs + '><span class="sofi-k">' + esc(label) + '</span><span class="sofi-tile-amt mono">' + num + '</span><span class="sofi-sub">' + esc(line || "") + "</span>" +
+        (extra ? '<span class="sofi-sub">' + esc(extra) + "</span>" : "") + dashSparkSvg(spark, false) + "</button>";
     }
     html += '<div class="sofi-grid">' +
       tile("Savings rate", srText, srLine, srPts.map(function (p) { return p.v; }), 'data-act="sav-details" data-sav="month" data-year="' + state.year + '" data-month="' + state.month + '"') +
       tile("Income", inc ? moneyWhole(inc.amount) : "—", inc ? inc.line : "", incSeries, 'data-dash="income-open"') +
       tile("Emergency reserves", resNum, resLine, resSpark, 'data-dash="reserves-open"') +
+      tile("Debt", debtNum, debtLine, [], 'data-act="debt-open"', debt.none ? "" : debt.date) +
       "</div></div>";
     return html;
   }
 
   function dashboardHtml() {
-    var html = '<div class="dash" id="dash"><div class="nav-row"><h2>Dashboard</h2></div>' + dashTopHtml();
+    var html = '<div class="dash" id="dash"><div class="nav-row"><h2>Dashboard</h2></div>' + dashTopHtml() + dashSpendByCategoryHtml();
     // 1
     var nw = dashNetWorth();
     /* Nothing entered yet, so one Get started card instead of a stack of empty ones. */
@@ -5561,10 +5625,8 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
      * The snapshot strip and week streak stay above Grade. */
     var dMonth = ensureMonth(state.year, state.month), grade = null;
     if (!booksEmpty()) { try { grade = window.GradeMath.evaluate(buildGradeInput(dMonth)); } catch (e) {} }
-    var dm = null; try { dm = debtCalcModel(); } catch (e) {}
     html += '<div class="dash-snap" id="dash-snap">' +
-      '<div><span class="lbl">Grade</span><b>' + (grade ? grade.score : "—") + "</b></div>" +
-      '<div><span class="lbl">Debt-free</span><b>' + (!dm || !dm.loans.length ? "No debt" : dm.plan.length ? esc(debtMonthLabel(dm.withX.months)) : "—") + "</b></div></div>";
+      '<div><span class="lbl">Grade</span><b>' + (grade ? grade.score : "—") + "</b></div></div>";
     /* Weekly log streak sits right under Grade and Savings rate as a top-level stat. */
     html += weeklyStreakHtml();
     if (grade) {
@@ -5693,7 +5755,6 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
         (pw ? '<p class="caption dash-est-why">' + esc(nwProjAssumeLine(pw)) + "</p>" : "") +
         "</section>";
     }
-    html += '<p class="section-label dash-proj-label" id="dash-graphs">Graphs</p>' + dashTrendHtml() + dashSpendByCategoryHtml();
     html += dashTaxesHtml();
     if (isPremium() && worthHasData()) { try { html += taxTriangleHtml({ paycheckStrip: false, context: "worth" }).replace('<p class="section-label">Tax triangle</p>', ""); } catch (e) {} }
     html += '<p class="caption est-footer">Estimate, not advice.</p>';
@@ -5813,12 +5874,16 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     var label = MONTH_NAMES[month.month - 1] + " " + month.year;
     var html = '<section class="dash-card dash-spendcat" id="dash-spendcat"><p class="dash-k">Spending by category · ' + esc(label) + "</p>";
     if (!(pic.divisor > 0)) return html + '<p class="dash-big mono">$0</p><p class="caption">No planned income for this month, so there is nothing to divide.</p></section>';
-    var top = pic.slices[0];
-    html += '<p class="dash-big mono">' + (top && allocPct(top.amount, pic.divisor) != null ? pctWhole(allocPct(top.amount, pic.divisor)) : "—") + '</p>';
-    html += '<div class="dash-bars">' + pic.slices.map(function (s) {
+    var barSlices = pic.slices.slice();
+    if (barSlices.length > 6) {
+      var restAmt = roundCents(barSlices.slice(6).reduce(function (n, s) { return n + s.amount; }, 0));
+      barSlices = barSlices.slice(0, 6);
+      if (restAmt > 0) barSlices.push({ label: "Other", amount: restAmt, kind: "other" });
+    }
+    html += '<div class="dash-bars">' + barSlices.map(function (s) {
       var p = allocPct(s.amount, pic.divisor);
       var w = p == null ? 0 : Math.max(2, Math.min(100, Math.round(p * 100)));
-      return '<div class="dash-bar-row"><span class="dash-bar-lbl">' + esc(s.label) + '</span><span class="dash-bar-track"><span class="dash-bar-fill' + (s.kind === "gap" ? " dim" : "") +
+      return '<div class="dash-bar-row"><span class="dash-bar-lbl">' + esc(s.label) + '</span><span class="dash-bar-track"><span class="dash-bar-fill' + (s.kind === "gap" || s.kind === "other" ? " dim" : "") +
         '" style="width:' + w + '%"></span></span><span class="dash-bar-v mono">' + esc(moneyWhole(s.amount)) + " · " + (p == null ? "—" : pctWhole(p)) + "</span></div>";
     }).join("") + "</div>";
     var tail = pic.of.indexOf("paycheck") >= 0 ? " planned income + paycheck deductions" : " planned income";
@@ -5867,7 +5932,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   function dashApplyFolds(root) {
     if (!root) return;
     Array.prototype.forEach.call(root.children, function (sec, i) {
-      if (sec.tagName !== "SECTION" || sec.classList.contains("dash-start") || sec.classList.contains("dash-est")) return;
+      if (sec.tagName !== "SECTION" || sec.classList.contains("dash-start") || sec.classList.contains("dash-est") || sec.classList.contains("dash-spendcat")) return;
       var id = sec.id || "card-" + i;
       var head = sec.querySelector(":scope > .dash-head") || sec.querySelector(":scope > .dash-k, :scope > .kicker, :scope > .grade-hero-top, :scope > h3, :scope > .section-label");
       if (!head) return;
@@ -12855,7 +12920,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   }
   /* Range chips (5Y / 10Y / All). The chips only narrow what's drawn; stored history is never cut. */
   var TREND_RANGES = [{ id: "5", n: 5, label: "5Y" }, { id: "10", n: 10, label: "10Y" }, { id: "all", n: 0, label: "All" }];
-  function worthTrendHtml(years, year, trend, compact) {
+  function worthTrendHtml(years, year, trend, compact, embed) {
     years = worthFilledYears(years);
     if (years.filter(function (y) { var t = worthTotals(y); return t.assets !== 0 || t.liabilities !== 0; }).length < 2)
       return '<p class="empty">Your trend line appears once a second year has balances.</p>';
@@ -12891,17 +12956,10 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
         "\n\nGrowth can’t be measured from $0 or below, so when the range starts at or under $0 it’s measured from the first year above $0 (“since”). A part is hidden when fewer than 2 years in the range are above $0." +
         (crossYear != null && shown.indexOf(crossYear) >= 0 ? "\n\nThe ringed dot marks " + crossYear + ", the first year your net worth climbed above $0 after a year at or below it." : "") +
         "\n\nThe readout’s change is year over year: (this year − prior year) ÷ prior year, for net worth and income. It shows dollars instead when the prior year was $0 or less, and nothing for your first year.") + "</p>";
-    return '<section class="card' + (compact ? " dash-card dash-trend" : "") + '"' + (compact ? ' id="dash-trend"' : "") + ">" +
+    return '<section class="card' + (compact ? " dash-card dash-trend" : "") + (embed ? " sofi-chart" : "") + '"' + (compact ? ' id="dash-trend"' : "") + ">" +
       (compact ? '<p class="dash-k">Trend · net worth and income</p>' : "") +
-      chips + cagrHtml + lineChart(trend || worthTrendSeries(years), { interactive: true, selectedYear: sel, crossYear: crossYear }) +
+      chips + cagrHtml + lineChart(trend || worthTrendSeries(years), { interactive: true, selectedYear: sel, crossYear: crossYear, allYears: !!embed, height: embed ? 150 : 180 }) +
       '<p class="caption">' + (compact ? "Drag the line to a year." : "Drag the vertical line to a year. That year’s net worth and income appear under the graph.") + " Income is from your Income statement. " + helpQ(TREND_INCOME_HELP) + "</p></section>";
-  }
-  function dashTrendHtml() {
-    var years = (state.worth && state.worth.years || []).slice().sort(function (a, b) { return a - b; });
-    if (!years.length) return "";
-    var year = years.indexOf(state.worthYear) >= 0 ? state.worthYear : years[years.length - 1];
-    var inner = worthTrendHtml(years, year, null, true);
-    return inner.indexOf('class="empty"') >= 0 ? '<section class="dash-card dash-trend" id="dash-trend"><p class="dash-k">Trend</p>' + inner + "</section>" : inner;
   }
   function renderWorthAnalytics(years, year, current) {
     years = worthFilledYears(years);
@@ -19464,7 +19522,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   }
 
   /* V37.5.14 Profile › Data: Excel, PDF report, full backup / restore (all local) ---- */
-  var APP_VERSION = "37.5.142";
+  var APP_VERSION = "37.5.143";
   /* Feedback is a plain mailto: the user's own email app sends it; nothing is tracked or sent by the app. */
   function feedbackMailto() {
     var body = "What were you doing?\n\n\nWhat happened?\n\n\nWhat did you expect?\n\n";

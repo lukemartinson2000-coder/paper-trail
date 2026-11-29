@@ -4389,9 +4389,15 @@ body.night .sheet-delete,.night .sheet-delete{border-color:#ff8a80;color:#ff8a80
 .dash{padding:0 0 4px}
 .dash .nav-row h2{margin-bottom:4px}
 .dash-card{background:var(--card);border:1px solid var(--rule);border-radius:16px;padding:12px 14px;margin:0 0 12px;box-shadow:none}
+.sofi-hero-block .dash-card.sofi-chart{border:0;box-shadow:none;background:transparent;margin:0;padding:0 14px 12px;border-radius:0}
 .sofi-top{margin:0 0 14px}
 .sofi-hero,.sofi-tile{display:flex;flex-direction:column;align-items:flex-start;width:100%;text-align:left;background:var(--card);border:1px solid var(--rule);color:inherit;cursor:pointer;font:inherit}
 .sofi-hero{border-radius:22px;padding:16px 16px 12px;margin:0 0 10px}
+.sofi-hero-block{background:var(--card);border:1px solid var(--rule);border-radius:22px;margin:0 0 10px;overflow:hidden}
+.sofi-hero-block .sofi-hero{border:0;margin:0;background:transparent;border-radius:0}
+.sofi-chart{border:0;box-shadow:none;background:transparent;margin:0;padding:0 14px 12px;border-radius:0}
+.sofi-chart .chart{display:block;width:100%;height:auto}
+.sofi-chart .scrub-readout{white-space:pre-line}
 .sofi-k{display:block;font:600 calc(11px * var(--fs-scale)) var(--ui);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 .sofi-hero-amt{display:block;margin:4px 0 2px;font-family:var(--serif);font-size:calc(40px * var(--fs-scale-lg));font-weight:650;letter-spacing:-.03em;line-height:1.05;color:var(--ink)}
 .sofi-sub{display:block;min-height:1.15em;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:500 calc(13px * var(--fs-scale)) var(--ui);color:var(--muted)}
@@ -4913,7 +4919,7 @@ body.night .launch-splash .ls-trail circle { fill: #A585F0; }
 
 /* ===== v37.5.60 ===== */
 .plain-line{font-family:var(--ui);font-size:calc(13px * var(--fs-scale));line-height:1.4;color:var(--muted);margin:8px 0 0}
-.dash-snap{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:0 0 12px}
+.dash-snap{display:grid;grid-template-columns:1fr;gap:8px;margin:0 0 12px}
 .dash-snap>div{background:var(--card);border:1px solid var(--rule);border-radius:14px;padding:8px 10px;text-align:center}
 .dash-snap .lbl,.debt-tops .lbl{display:block;font-family:var(--ui);font-size:calc(11px * var(--fs-scale));color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
 .dash-snap b{font-family:var(--ui);font-size:calc(17px * var(--fs-scale))}
@@ -5218,8 +5224,10 @@ body.night .auth-intro-foot .primary{color:rgb(18,19,21)}
 .dash-folded .dash-headline .caption,.dash-folded .dash-headline .plain-line,.dash-folded .help-q{display:none!important}
 .dash-folded .dash-headline{margin-bottom:0}
 /* v37.5.70 free-tier graphs */
-.dash-bars{display:flex;flex-direction:column;gap:6px;margin:8px 0 2px}
-.dash-bar-row{display:grid;grid-template-columns:minmax(0,34%) 1fr auto;align-items:center;gap:8px;font-size:calc(13px * var(--fs-scale))}
+.dash-bars{display:flex;flex-direction:column;gap:8px;margin:8px 0 2px}
+.dash-bar-row{display:grid;grid-template-columns:minmax(72px,28%) minmax(0,1fr) auto;align-items:center;gap:8px;font-size:calc(13px * var(--fs-scale))}
+.dash-spendcat .dash-bar-track{height:10px;border-radius:5px}
+.dash-spendcat .dash-bar-fill{border-radius:5px}
 .dash-bar-lbl{overflow:hidden;color:var(--ink);line-height:1.25}
 .dash-bar-track{height:8px;border-radius:4px;background:var(--rule);overflow:hidden}
 .dash-bar-fill{display:block;height:100%;border-radius:4px;background:var(--moss)}

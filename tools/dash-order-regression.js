@@ -127,14 +127,23 @@ const FETCH_STUB = `(() => {
     })()`);
     const below = out.order.below.join(" | ");
     check(out.order.snap >= 0 && out.order.snap < out.order.grade, "snapshot strip stays above Grade");
-    const want = ["dash-nw", "dash-year", "Debt payoff", "dash-sav", "dash-reserves", "dash-ret", "dash-buys", "dash-proj", "dash-est", "dash-graphs", "dash-spendcat", "dash-taxes"];
+    const want = ["dash-nw", "dash-year", "Debt payoff", "dash-sav", "dash-reserves", "dash-ret", "dash-buys", "dash-proj", "dash-est", "dash-taxes"];
     let at = 0;
     want.forEach((id) => {
       const i = out.order.below.findIndex((x, n) => n >= at && (x === id || x.indexOf(id) === 0));
       if (i < 0) fail.push("missing " + id + " in " + below);
       else at = i + 1;
     });
-    check(below.indexOf("dash-taxes") > below.indexOf("dash-graphs") && below.indexOf("dash-graphs") > below.indexOf("dash-est"), "taxes follow graphs, graphs follow the 3-year estimate");
+    check(below.indexOf("dash-taxes") > below.indexOf("dash-est"), "taxes follow the 3-year estimate");
+    const spendAt = await cdp.eval(`(() => {
+      const dash = document.getElementById("dash");
+      const kids = [...dash.children];
+      const grade = kids.findIndex((el) => /grade-hero/.test(el.className || ""));
+      const spend = kids.findIndex((el) => el.id === "dash-spendcat");
+      return { spend, grade, trend: !!document.getElementById("dash-trend"), dup: kids.filter((el) => el.id === "dash-spendcat" || el.id === "dash-trend").length };
+    })()`);
+    check(spendAt.spend >= 0 && spendAt.spend < spendAt.grade, "spending by category sits above Grade");
+    check(!spendAt.trend && spendAt.dup === 1, "one spending section and no lower trend chart when fewer than 3 years");
     check((out.order.below.filter((x) => x === "dash-sav").length) === 1, "one savings section");
     await cdp.eval(`document.getElementById("screen").scrollTop = 0`);
     await cdp.shot("dash-order-top.png");
