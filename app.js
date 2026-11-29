@@ -950,6 +950,23 @@
       if (line.loanDebtType == null) line.loanDebtType = "";
     });
     migrateSplitRetirementAccounts(worth);
+    migrateDedupeBlankLoans(worth);
+  }
+  function migrateDedupeBlankLoans(worth) {
+    if (!worth || !worth.lines) return false;
+    var drop = {};
+    worth.lines.forEach(function (line) {
+      if (!line || line.kind !== "liability" || worthLineHasMoney(line)) return;
+      var stem = debtStem(line.name);
+      if (!stem) return;
+      var twin = worth.lines.some(function (other) {
+        return other && other !== line && other.kind === "liability" && worthLineHasMoney(other) && debtStemsMatch(debtStem(other.name), stem);
+      });
+      if (twin) drop[line.id] = true;
+    });
+    if (!Object.keys(drop).length) return false;
+    worth.lines = worth.lines.filter(function (line) { return !drop[line.id]; });
+    return true;
   }
 
   /* Combined 401k/IRA statement lines become two accounts. The old balance stays on 401k; IRA starts at $0. */
@@ -2289,6 +2306,13 @@
     var years = worthYearsList();
     if (state.worthYear && years.indexOf(state.worthYear) >= 0) return state.worthYear;
     return currentWorthYear();
+  }
+  function nwBalanceYear() {
+    var y = viewedWorthYear();
+    var cy = currentYearMonth().year;
+    if (Number(y) !== cy) return y;
+    var prior = worthYearsList().filter(function (yy) { return Number(yy) < cy; }).sort(function (a, b) { return a - b; });
+    return prior.length ? prior[prior.length - 1] : y;
   }
   /* First open in a new calendar year: a blank column, same treatment as Add prior year.
    * The prior year keeps the balances already stored. */
@@ -4643,6 +4667,11 @@
     var hMode = envelopeMode(), hKicker = "Planned", hAmt = totals.assigned, hTone = "ink";
     if (hMode === "remaining") { hKicker = "Remaining"; hAmt = totals.assigned - totals.spent; hTone = hAmt < 0 ? "rust" : tone(hAmt); }
     else if (hMode === "spent") { hKicker = "Spent"; hAmt = totals.spent; hTone = "ink"; }
+    if (totals.income > 0 && !(totals.assigned > 0) && !(totals.spent > 0)) {
+      hKicker = "Left to budget";
+      hAmt = ltb;
+      hTone = "moss";
+    }
     /* "Every dollar has a job" scrolls with the hero balance. Only a leftover / over line pins under the mode bar. */
     var everyJob = ltb === 0 && (totals.income > 0 || totals.assigned > 0);
     html += modeToggleHtml() +
@@ -5434,7 +5463,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     /* Months logged so far only (no dollars for months ahead): 12 months = the year; fewer = spread across the year, labelled an estimate. */
     var fyTH = yearTakeHomeSoFar(yr);
     if (fyTH.total > 0) inc = { year: yr, gross: inc ? inc.gross : null, takeHome: fyTH.estimate, avgTax: avg, full: fyTH.full, months: fyTH.months,
-      source: fyTH.full ? "Take-home: " + moneyWhole(fyTH.total) + " over 12 months" : "Estimate, based on " + fyTH.months + (fyTH.months === 1 ? " month" : " months") + ": " + moneyWhole(fyTH.total) + " so far, spread across the year" };
+      source: fyTH.full ? "Take-home: " + moneyWhole(fyTH.total) + " over 12 months" : "Estimate from the latest month’s planned income (" + moneyWhole(fyTH.latest) + "), times 12" };
     html += '<section class="dash-card dash-year" id="dash-year"><p class="dash-k">Income · this year · ' + yr + "</p>";
     if (inc) {
       /* Labels sit above each number and stay visible when the card is folded. */
@@ -6459,53 +6488,82 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     return names;
   }
 
+  function debtStem(name) {
+    return String(name || "").toLowerCase()
+      .replace(/\b(payments?|loans?|debts?|balances?|monthly|minimum)\b/g, " ")
+      .replace(/[^a-z0-9]+/g, " ").replace(/\s+/g, " ").trim();
+  }
+  function debtStemsMatch(a, b) {
+    if (!a || !b) return false;
+    if (a === b) return true;
+    var alias = { car: "auto", auto: "car", vehicle: "auto", vehicles: "auto" };
+    return alias[a] === b || alias[b] === a;
+  }
+  function liabilityDisplayBalance(line) {
+    if (!line) return 0;
+    if ((Number(line.loanBalance) || 0) > 0) return Number(line.loanBalance);
+    var years = ((state.worth && state.worth.years) || []).slice().sort(function (a, b) { return b - a; });
+    var i, amt;
+    for (i = 0; i < years.length; i++) {
+      if (worthBlank(years[i])) continue;
+      amt = lineAmount(line, years[i]);
+      if (amt > 0) return amt;
+    }
+    for (i = 0; i < years.length; i++) {
+      amt = lineAmount(line, years[i]);
+      if (amt > 0) return amt;
+    }
+    return 0;
+  }
+  function worthLineHasMoney(line) {
+    if (!line) return false;
+    if ((Number(line.loanBalance) || 0) > 0 || (Number(line.loanApr) || 0) > 0 || (Number(line.loanMinPayment) || 0) > 0) return true;
+    var am = line.amounts || {};
+    return Object.keys(am).some(function (y) { return Number(am[y]) > 0; });
+  }
   function collectLoans(month) {
     return collectListedDebts(month).filter(function (loan) {
-      /* A loan with an APR typed as 0% is still a debt to pay off. */
       return loan.balance > 0 && (loan.apr > 0 || (loan.apr === 0 && loan.aprSet)) && loan.min > 0;
     });
   }
-
   function collectListedDebts(month) {
-    var seen = {};
     var loans = [];
-    (month.categories || []).forEach(function (cat) {
-      if (!/^debt$/i.test(cat.name)) return;
-      (cat.lines || []).forEach(function (line) {
-        seen[String(line.name || "").toLowerCase()] = true;
-        loans.push({
-          id: line.id,
-          source: "envelope",
-          name: line.name,
-          balance: Number(line.loanBalance) || 0,
-          apr: Number(line.loanApr) || 0,
-          aprSet: line.loanApr !== "" && line.loanApr != null && isFinite(Number(line.loanApr)),
-          min: Number(line.loanMinPayment) || 0,
-          originalBalance: Number(line.loanOriginalBalance) || 0,
-          debtType: line.loanDebtType || ""
-        });
+    (state.worth.lines || []).forEach(function (line) {
+      if (!line || line.kind !== "liability") return;
+      var bal = liabilityDisplayBalance(line);
+      var apr = Number(line.loanApr) || 0;
+      var min = Number(line.loanMinPayment) || 0;
+      if (!(bal > 0) && !(apr > 0) && !(min > 0)) return;
+      loans.push({
+        id: line.id, source: "nw", name: line.name, stem: debtStem(line.name),
+        balance: bal, apr: apr,
+        aprSet: line.loanApr !== "" && line.loanApr != null && isFinite(Number(line.loanApr)),
+        min: min, originalBalance: Number(line.loanOriginalBalance) || 0, debtType: line.loanDebtType || ""
       });
     });
-    var year = currentWorthYear();
-    (state.worth.lines || []).forEach(function (line) {
-      if (line.kind !== "liability") return;
-      var key = String(line.name || "").toLowerCase();
-      if (seen[key]) return;
-      var nwAmount = lineAmount(line, year);
-      if ((Number(line.loanBalance) || 0) > 0 || (Number(line.loanApr) || 0) > 0 ||
-          (Number(line.loanMinPayment) || 0) > 0 || nwAmount > 0) {
+    (month && month.categories || []).forEach(function (cat) {
+      var debtCat = /^debt$/i.test(cat.name || "");
+      (cat.lines || []).forEach(function (line) {
+        var stem = debtStem(line.name);
+        var pay = Number(line.loanMinPayment) || Number(line.assigned) || 0;
+        var hit = null;
+        loans.forEach(function (loan) { if (!hit && debtStemsMatch(loan.stem, stem)) hit = loan; });
+        if (hit) {
+          if (!(hit.min > 0) && pay > 0) hit.min = pay;
+          if (!(hit.balance > 0) && (Number(line.loanBalance) || 0) > 0) hit.balance = Number(line.loanBalance);
+          return;
+        }
+        if (!debtCat) return;
+        var bal = Number(line.loanBalance) || 0;
+        var apr = Number(line.loanApr) || 0;
+        if (!(bal > 0) && !(apr > 0) && !(pay > 0)) return;
         loans.push({
-          id: line.id,
-          source: "nw",
-          name: line.name,
-          balance: (Number(line.loanBalance) || 0) > 0 ? Number(line.loanBalance) : nwAmount,
-          apr: Number(line.loanApr) || 0,
+          id: line.id, source: "envelope", name: line.name, stem: stem,
+          balance: bal, apr: apr,
           aprSet: line.loanApr !== "" && line.loanApr != null && isFinite(Number(line.loanApr)),
-          min: Number(line.loanMinPayment) || 0,
-          originalBalance: Number(line.loanOriginalBalance) || 0,
-          debtType: line.loanDebtType || ""
+          min: pay, originalBalance: Number(line.loanOriginalBalance) || 0, debtType: line.loanDebtType || ""
         });
-      }
+      });
     });
     return loans;
   }
@@ -6592,6 +6650,21 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     return month;
   }
 
+  function emergencyEnvelopeOnHand(month) {
+    var n = 0;
+    if (!month) return 0;
+    (month.categories || []).forEach(function (cat) {
+      var lines = cat.lines && cat.lines.length ? cat.lines : [{ id: cat.id, name: cat.name, assigned: cat.assigned }];
+      lines.forEach(function (line) {
+        if (!/emergency/i.test((line.name || "") + " " + (cat.name || ""))) return;
+        var assigned = Number(line.assigned) || 0;
+        var spent = 0;
+        try { if (line.id) spent = Number(spentOnLine(month, line.id)) || 0; } catch (e2) {}
+        n += Math.max(0, assigned - spent);
+      });
+    });
+    return roundCents(n);
+  }
   function cashOnHandForYear(year) {
     var cash = 0;
     ((state.worth && state.worth.lines) || []).forEach(function (line) {
@@ -9548,6 +9621,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       if (!(monthly > 0) && est.takeHome > 0) monthly = est.takeHome / 12;
       if (monthly > 0) {
         var onHand = (Number(foo.emergencyAmount) || 0) > 0 ? Number(foo.emergencyAmount) : cashOnHandForYear(currentWorthYear());
+        onHand += emergencyEnvelopeOnHand(month);
         var months = onHand / monthly;
         /* Folded: just the months of cover. Open: target, cash on hand and the plain line. */
         var mo = Math.round(months * 10) / 10;
@@ -10529,9 +10603,6 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       return sgCell("nw", "", y, c - p, { calc: true, text: t, on: y === sel, cls: c - p < 0 ? "neg" : "" });
     }), "sg-ratio", 'Change ' + helpQ("Change = (this year − the prior filled year) ÷ the prior year. Shown in dollars when the prior year was $0 or less. Blank years are skipped."));
     html += "</tbody></table></div>" + sgBar() +
-      '<div class="sg-actions"><button class="text-btn" type="button" data-act="add-nw-account">+ Add an account</button>' +
-      '<button class="text-btn" type="button" data-act="add-nw-loan">+ Add a loan</button>' +
-"</div>" +
       '<p class="caption quiet">Trend, 3-year estimates and the investable mix are on the Dashboard, under Projections.</p></div>';
     return html;
   }
@@ -10717,8 +10788,8 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     if (!so.months) return "";
     if (!d.thEst) return '<section class="card is-est-card"><p class="caption">No take-home entered for ' + y + ". Fill it by hand above, or:</p>" +
       '<button class="planner-apply" type="button" data-act="is-est-months" data-year="' + y + '">Estimate from my months so far</button>' +
-      '<p class="caption">Uses ' + so.months + (so.months === 1 ? " month" : " months") + " of your Budget (" + moneyWhole(so.total) + ")" + (so.full ? "." : ", spread across the year. Typing real numbers replaces it.") + "</p></section>";
-    return '<section class="card is-est-card"><p class="caption">' + (so.full ? "Take-home from all 12 months of your Budget: " + moneyWhole(so.total) + "." : "* Take-home is an estimate, based on " + so.months + " months: " + moneyWhole(so.total) + " so far, spread across the year. Typing real numbers replaces it.") + "</p>" +
+      '<p class="caption">Uses ' + so.months + (so.months === 1 ? " month" : " months") + " of your Budget (" + moneyWhole(so.total) + ")" + (so.full ? "." : ". The estimate is the latest month’s planned income, times 12.") + "</p></section>";
+    return '<section class="card is-est-card"><p class="caption">' + (so.full ? "Take-home from all 12 months of your Budget: " + moneyWhole(so.total) + "." : "* Take-home is an estimate from the latest month’s planned income (" + moneyWhole(so.latest) + "), times 12.") + "</p>" +
       '<button class="link-btn" type="button" data-act="is-est-clear" data-year="' + y + '">Clear estimate</button></section>';
   }
   function renderIncomeGrid(book, years) {
@@ -12824,9 +12895,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
         html += "</div>";
       });
     });
-    html += '<div class="nw-add-row"><button class="text-btn" type="button" data-act="add-nw-account">+ Add account</button>' +
-      '<button class="text-btn" type="button" data-act="add-nw-loan">+ Add loan</button>' +
-      '<p class="caption quiet">Adds a liability you can name and give a balance. Budget loan balances land here too — payment and balance stay separate.</p></div>';
+    html += '<p class="caption quiet">Use the + button to add an account or a loan. Budget loan balances land here too — payment and balance stay separate.</p>';
     html += '<p class="empty">Add year copies every line item into a new empty column (amounts start at $0). Annual return is (ending − prior − net additions) / prior. IRR treats each year’s net additions as outflows, then this year’s ending value as a separate final inflow.</p>';
     return html;
   }
@@ -13022,7 +13091,13 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     });
     var n = recs.length;
     total = roundCents(total);
-    return { total: total, months: n, full: n >= 12, estimate: n ? roundCents(n >= 12 ? total : total / n * 12) : 0 };
+    var latest = null;
+    recs.forEach(function (rec) {
+      if (!latest || rec.year > latest.year || (rec.year === latest.year && rec.month > latest.month)) latest = rec;
+    });
+    var latestPlanned = latest ? roundCents(sums(latest).income) : 0;
+    var estimate = n >= 12 ? total : (latestPlanned > 0 ? roundCents(latestPlanned * 12) : 0);
+    return { total: total, months: n, full: n >= 12, estimate: estimate, latest: latestPlanned };
   }
   function yearSavingsRate(year) {
     var recs = savYearRecs(year), c = canonicalSavings(recs);
@@ -14622,6 +14697,16 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     if (err) { e.preventDefault(); e.stopImmediatePropagation(); edUi.err = err; renderEdAdd(); return; }
     edUi = null;
   }, true);
+  function defaultTxDate(month) {
+    var now = appNow();
+    var cur = currentYearMonth();
+    month = month || { year: state.year, month: state.month };
+    if (Number(month.year) === cur.year && Number(month.month) === cur.month) {
+      return isoDate(now.getFullYear(), now.getMonth() + 1, now.getDate());
+    }
+    var last = new Date(month.year, month.month, 0).getDate();
+    return isoDate(month.year, month.month, Math.min(now.getDate(), last));
+  }
   function fillSpendDraft(tx) {
     if (tx) {
       spendDraft = {
@@ -14659,11 +14744,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
         incomeId: "",
         refundKind: "",
         payee: "",
-        // Local calendar day, not the month being viewed. Still editable.
-        date: (function () {
-          var now = new Date();
-          return isoDate(now.getFullYear(), now.getMonth() + 1, now.getDate());
-        })(),
+        date: defaultTxDate(ensureMonth(state.year, state.month)),
         note: "",
         amount: 0,
         legs: [{
@@ -17646,7 +17727,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       (up ? '<label class="field"><span>Confirm password</span><input id="acct-pass2" type="password" autocomplete="new-password" data-signup-check="1"></label>' +
         '<p class="caption" id="acct-pass-hint">At least 8 characters.</p>' +
         '<label class="consent-row"><input type="checkbox" id="acct-consent" data-signup-check="1"> <span>I agree to the <button type="button" class="link-btn" data-act="policy-open">Privacy Policy</button>.</span></label>' +
-        '<p class="caption" id="acct-consent-hint">Check the box to agree to the Privacy Policy.</p>' : '') +
+        '<p class="caption" id="acct-consent-hint" hidden>Check the box to agree to the Privacy Policy.</p>' : '') +
       '<div class="acct-actions"><button class="primary" type="button" id="acct-submit" data-act="' + (up ? "acct-signup" : "acct-signin") + '"' + (up ? " disabled" : "") + '>' + (up ? "Create account" : "Sign in") + '</button>' +
       (up ? '<button class="text-btn" type="button" data-act="acct-open-signin">Already have an account? Sign in</button>'
           : '<button class="text-btn" type="button" data-act="acct-forgot">Forgot password?</button><button class="text-btn" type="button" data-act="acct-open-signup">Create account</button>') + '</div>');
@@ -17658,8 +17739,9 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     var hint = document.getElementById("acct-pass-hint"), btn = document.getElementById("acct-submit");
     var msg = a.length < 8 ? "At least 8 characters." : (b && a !== b ? "Passwords don’t match." : (a === b ? "Passwords match." : "Type it again to confirm."));
     if (hint) { hint.textContent = msg; hint.classList.toggle("bad", !!b && a !== b); }
-    var ch = document.getElementById("acct-consent-hint"); if (ch) ch.style.visibility = ok ? "hidden" : ""; /* Keep its height so the sheet never jumps */
-    if (btn && !acctBusy) btn.disabled = !(a.length >= 8 && a === b && ok);
+    var ch = document.getElementById("acct-consent-hint");
+    if (ch && ok) ch.hidden = true;
+    if (btn && !acctBusy) btn.disabled = !(a.length >= 8 && a === b);
   }
   /* Emailed 6-digit codes are used to confirm the email at sign-up and to confirm account deletion. */
   var pendingOtp = null;
@@ -17999,7 +18081,11 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       if (act === "acct-signup" && weakPassword(pass)) return acctErr(weakPassword(pass));
       if (act === "acct-signup") {
         if (pass !== ((document.getElementById("acct-pass2") || {}).value || "")) return acctErr("Passwords don’t match.");
-        if (!(document.getElementById("acct-consent") || {}).checked) return acctErr("Please agree to the Privacy Policy to continue.");
+        if (!(document.getElementById("acct-consent") || {}).checked) {
+          var consentHint = document.getElementById("acct-consent-hint");
+          if (consentHint) { consentHint.hidden = false; consentHint.classList.add("is-asked"); }
+          return acctErr("Please agree to the Privacy Policy to continue.");
+        }
         policyAccept("signup");
       }
       acctErr("…");
@@ -18476,8 +18562,15 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     }
     /* The CAGR of net worth already contains the savings you added each year, so adding them again would double count. */
     if (useHist) { contrib = 0; source = ""; }
-    var rows = [], v = head.amount;
-    for (var n = 1; n <= 3; n++) { v = v * (1 + g) + contrib; rows.push({ year: head.year + n, total: v }); }
+    var totNow = worthTotals(head.year);
+    var a = Number(totNow.assets) || 0;
+    var l = Math.max(0, Number(totNow.liabilities) || 0);
+    var rows = [];
+    for (var n = 1; n <= 3; n++) {
+      if (a > 0) a = a * (1 + g) + Math.max(0, contrib);
+      else a = a + Math.max(0, contrib);
+      rows.push({ year: head.year + n, total: a - l });
+    }
     return { base: head.year, start: head.amount, contrib: contrib, source: source, rows: rows, rate: g, useHist: useHist, hist: hist, mode: A.growthMode };
   }
 
@@ -19061,7 +19154,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   }
 
   /* V37.5.14 Profile › Data: Excel, PDF report, full backup / restore (all local) ---- */
-  var APP_VERSION = "37.5.133";
+  var APP_VERSION = "37.5.134";
   /* Feedback is a plain mailto: the user's own email app sends it; nothing is tracked or sent by the app. */
   function feedbackMailto() {
     var body = "What were you doing?\n\n\nWhat happened?\n\n\nWhat did you expect?\n\n";
@@ -19894,8 +19987,21 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     /* Budget's green + in the top bar adds a transaction now, so the floating + shows on Transactions only. */
     var show = state.tab === "spend";
     el.hidden = !show;
+    var nwAdd = state.tab === "stats" && state.statsDoor === "worth";
+    var nwEl = document.getElementById("fab-nw");
+    if (nwEl) nwEl.hidden = !nwAdd;
     var scr = document.getElementById("screen");
-    if (scr) scr.classList.toggle("has-fab", show);
+    if (scr) scr.classList.toggle("has-fab", show || nwAdd);
+  }
+  function openNwAddMenu() {
+    var modal = document.getElementById("modal");
+    captureModalReturnScreenTop();
+    modal.hidden = false;
+    modal.innerHTML = '<div class="sheet nw-add-menu"><div class="sheet-top"><h3>Add to net worth</h3>' +
+      '<button type="button" class="sheet-x" data-act="close-modal" aria-label="Close">✕</button></div>' +
+      '<button type="button" class="primary nw-add-choice" data-act="add-nw-account">Add account</button>' +
+      '<button type="button" class="primary nw-add-choice" data-act="add-nw-loan">Add loan</button></div>';
+    armSheetA11y(modal);
   }
 
   function bindNwScrubber(root) {
@@ -22735,9 +22841,11 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
         saveState();
         render();
       }
-    } else if (act === "add-nw-account") {
+    } else if (act === "nw-add-menu") { openNwAddMenu(); }
+    else if (act === "add-nw-account") {
       /* Name + group only, same as the Account edit sheet. No per-year amount: balances are typed by
        * tapping the account's cell in a year on the grid. A new account starts blank (—) in every year, not $0. */
+      var balYear = nwBalanceYear();
       openSheet("Add account",
         field("Name", "name", "") +
         '<label class="field">Group<select name="group">' +
@@ -22745,7 +22853,8 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
           ["realEstate", "Property · home / real estate"], ["lifestyle", "Property · other"]].map(function (o) {
           return '<option value="' + o[0] + '">' + o[1] + "</option>";
         }).join("") + "</select></label>" +
-        '<p class="caption">Type balances by tapping this account’s cell in a year on the grid.</p>',
+        '<label class="field">Balance<input name="balance" class="cents-input" data-dollars="1" data-whole="1" data-allow-blank="1" inputmode="numeric" autocomplete="off" type="text" value="" placeholder="Optional"></label>' +
+        '<p class="caption">Opening balance for ' + balYear + '. Leave it blank to type each year on the grid.</p>',
         "save-nw-account");
     } else if (act === "add-nw-loan") {
       openSheet("Add loan",
@@ -23250,8 +23359,16 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
           acctGroup !== "realEstate" && acctGroup !== "lifestyle") {
         acctGroup = "cash";
       }
-      var acctAmounts = {}; // Blank in every year (no $0 placeholders)
+      var acctAmounts = {};
       var acctAdditions = {};
+      var balEl = form.elements.balance;
+      var balRaw = balEl && balEl.dataset && balEl.dataset.digits != null && balEl.dataset.digits !== "" ? balEl.dataset.digits : "";
+      if (balRaw) {
+        var openBal = moneyFromDigits(balRaw, true);
+        var balY = nwBalanceYear();
+        acctAmounts[balY] = openBal;
+        if (state.worth.blankYears && openBal) delete state.worth.blankYears[balY];
+      }
       state.worth.lines.push({
         id: nextId(),
         name: acctName,

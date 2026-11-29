@@ -714,11 +714,11 @@ button.stmt-row {
 
 .sheet {
   width: min(390px, 100%);
-  max-height: min(88vh, 640px);
+  max-height: 100%;
   overflow: auto;
   background: var(--paper);
   border-radius: 16px 16px 0 0;
-  padding: 16px 16px 28px;
+  padding: 16px 16px 0;
   border: 1px solid var(--rule);
 }
 
@@ -842,9 +842,15 @@ input[type="number"] { -moz-appearance: textfield; }
   display: flex;
   justify-content: flex-end;
   gap: 8px;
-  margin-top: 12px;
-  width: 100%;
+  margin: 12px -16px 0;
+  padding: 10px 16px 14px;
+  width: auto;
   clear: both;
+  position: sticky;
+  bottom: 0;
+  z-index: 4;
+  background: var(--paper);
+  border-top: 1px solid var(--rule);
 }
 
 .sheet > p.caption {
@@ -1368,6 +1374,10 @@ body.night .phone {
 }
 
 .fab-add[hidden] { display: none; }
+.fab-nw { background: var(--moss); color: #f7f4ee; border-color: var(--moss); z-index: 6; }
+.fab-nw::before, .fab-nw::after { background: #f7f4ee; }
+body.night .fab-nw::before, body.night .fab-nw::after { background: #10241c; }
+.nw-add-choice { display: block; width: 100%; margin: 0 0 8px; min-height: 48px; }
 
 .grade-hero .grade-hero-top,
 .grade-hero-score {
@@ -5005,6 +5015,7 @@ button.danger,.danger-btn{color:var(--danger);border-color:var(--danger)}
 .pw-eye:hover,.pw-eye[aria-pressed="true"]{color:var(--ink,currentColor)}
 .pw-eye:focus-visible{outline:2px solid var(--accent,currentColor);outline-offset:-4px;border-radius:10px}
 #acct-pass-hint,#acct-consent-hint{min-height:1.4em;line-height:1.4em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#acct-consent-hint.is-asked{color:var(--danger)}
 .acct-sheet .acct-err{min-height:2.8em;line-height:1.4em;margin:6px 0 0}
 .acct-sheet{overflow-anchor:none}
 .acct-sheet .acct-err{min-height:4.2em}
@@ -5332,8 +5343,9 @@ body.ed-add-open .modal:not(.wrap-open){align-items:stretch;justify-content:flex
 .sheet.ed-add{position:absolute;top:0;left:0;right:0;width:100%;max-height:none;overscroll-behavior:contain}
 .sheet.ed-add .ed-scroll,.sheet.ed-add .ed-picker,.sheet.ed-add .ed-picker-list{overscroll-behavior:contain}
 .sheet.ed-add input,.sheet.ed-add select,.sheet.ed-add textarea,.sheet.ed-add .ed-search{font-size:16px !important}
-.sheet.ed-add .ed-head{margin-bottom:0}
-.sheet.ed-add .ed-head .sheet-top{padding-top:8px;padding-bottom:4px}
+.sheet.ed-add .ed-head{margin-top:0;margin-bottom:0}
+.sheet.ed-add .ed-head .sheet-top{padding-top:12px;padding-bottom:4px}
+.sheet.ed-add .ed-close{top:8px}
 .sheet.ed-add .ed-switch{margin-bottom:4px}
 .sheet.ed-add .ed-switch button{padding:4px 6px}
 .sheet.ed-add .ed-row{padding:7px 12px}
