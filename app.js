@@ -5904,7 +5904,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       var pct = p == null ? "—" : pctWhole(p);
       return '<button type="button" class="spend-col' + (on ? " on" : "") + '" data-dash="spend-pick" data-key="' + esc(s.label) + '" aria-pressed="' + (on ? "true" : "false") + '" aria-label="' + esc(s.label + ", " + moneyWhole(s.amount) + ", " + pct) + '">' +
         '<span class="spend-track"><span class="spend-stack"><span class="spend-amt mono">' + esc(moneyWhole(s.amount)) + '</span>' +
-        '<span class="spend-bar' + (s.kind === "gap" || s.kind === "other" ? " dim" : "") + '" style="height:' + h + 'px"></span></span></span>' +
+        '<span class="spend-bar" style="height:' + h + 'px"></span></span></span>' +
         '<span class="spend-foot"><span class="spend-pct">' + esc(pct) + '</span>' +
         '<span class="spend-lbl">' + esc(s.label) + "</span></span></button>";
     }).join("") + "</div></div>";
@@ -19609,7 +19609,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   }
 
   /* V37.5.14 Profile › Data: Excel, PDF report, full backup / restore (all local) ---- */
-  var APP_VERSION = "37.5.149";
+  var APP_VERSION = "37.5.150";
   /* Feedback is a plain mailto: the user's own email app sends it; nothing is tracked or sent by the app. */
   function feedbackMailto() {
     var body = "What were you doing?\n\n\nWhat happened?\n\n\nWhat did you expect?\n\n";
