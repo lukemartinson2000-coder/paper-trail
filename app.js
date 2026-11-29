@@ -6682,16 +6682,29 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     });
     return roundCents(n);
   }
+  /* Liquid reserves are the Cash group on the Net worth statement: checking, savings,
+   * and any other cash account. Retirement, brokerage, home, car, and goal funds stay out. */
+  function isLiquidReserveLine(line) {
+    return !!(line && line.kind !== "liability" && line.group !== "debt" && line.group === "cash");
+  }
   function cashOnHandForYear(year) {
     var cash = 0;
     ((state.worth && state.worth.lines) || []).forEach(function (line) {
-      if (line.group !== "cash") return;
-      var name = String(line.name || "").toLowerCase();
-      if (name === "checking" || name === "saving" || name === "savings") {
-        cash += lineAmount(line, year);
-      }
+      if (!isLiquidReserveLine(line)) return;
+      cash += lineAmount(line, year);
     });
-    return cash;
+    return roundCents(cash);
+  }
+  /* The in-progress calendar year is hidden on the statement and is often still $0.
+   * Use the newest year that actually has cash, so last year's savings are not read as zero. */
+  function reservesCashYear() {
+    var years = ((state.worth && state.worth.years) || []).slice().sort(function (a, b) { return b - a; });
+    var i;
+    for (i = 0; i < years.length; i++) {
+      if (worthBlank(years[i])) continue;
+      if (cashOnHandForYear(years[i]) > 0) return years[i];
+    }
+    return currentWorthYear();
   }
 
   function completedStatementMeta() {
@@ -9637,15 +9650,20 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       var monthly = window.GradeMath.monthlySpend(budgetLinesFromMonth(month));
       if (!(monthly > 0) && est.takeHome > 0) monthly = est.takeHome / 12;
       if (monthly > 0) {
-        var onHand = (Number(foo.emergencyAmount) || 0) > 0 ? Number(foo.emergencyAmount) : cashOnHandForYear(currentWorthYear());
+        var typedCash = Number(foo.emergencyAmount) || 0;
+        var onHand = typedCash > 0 ? typedCash : cashOnHandForYear(reservesCashYear());
         onHand += emergencyEnvelopeOnHand(month);
         var months = onHand / monthly;
         /* Folded: just the months of cover. Open: target, cash on hand and the plain line. */
         var mo = Math.round(months * 10) / 10;
-        html += '<details class="card insight-card reserves-card" id="dash-reserves"><summary><h3>Emergency reserves</h3>' +
+        var reservesHelp = "Emergency reserves is cash divided by one month of planned spending.\n\n" +
+          "Cash is every account in the Cash group on your Net worth statement: checking, savings, and any other cash account. The latest year that has a balance is used. Retirement, brokerage, home, and car accounts are not included. If a budget envelope this month has “emergency” in its name, the amount still in it is added." +
+          (typedCash > 0 ? " A cash amount already entered for the emergency step is used instead of the statement." : "") +
+          "\n\nOne month of spending is what this month’s budget assigns, not counting money set aside in Savings. If nothing is assigned, take-home pay divided by 12 is used instead.";
+        html += '<details class="card insight-card reserves-card" id="dash-reserves"><summary><h3>Emergency reserves ' + helpQ(reservesHelp) + "</h3>" +
           '<span class="reserves-months mono">' + mo + (mo === 1 ? " month" : " months") + '</span><span class="chev" aria-hidden="true">›</span></summary>' +
           "<p>" + esc("3–6 month target " + moneyWhole(monthly * 3) + " – " + moneyWhole(monthly * 6) + ". On hand " + moneyWhole(onHand) + ".") + "</p>" +
-          '<p class="plain-line">' + esc("Your cash would cover about " + mo + " months of spending if your pay stopped.") + "</p></details>";
+          '<p class="plain-line">' + esc("Cash on the statement covers about " + mo + " months of this month’s planned spending.") + "</p></details>";
       }
       if (SHELVED_FEATURES.taxFreeRoom) html += taxFreeRoomCard(est, foo);
     } catch (e) {}
@@ -19208,7 +19226,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   }
 
   /* V37.5.14 Profile › Data: Excel, PDF report, full backup / restore (all local) ---- */
-  var APP_VERSION = "37.5.138";
+  var APP_VERSION = "37.5.139";
   /* Feedback is a plain mailto: the user's own email app sends it; nothing is tracked or sent by the app. */
   function feedbackMailto() {
     var body = "What were you doing?\n\n\nWhat happened?\n\n\nWhat did you expect?\n\n";
