@@ -9822,6 +9822,31 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     }).join("");
     return '<p class="sheet-label">' + esc(title) + "</p>" + (rows || '<p class="caption">None included.</p>');
   }
+  function savMonthRate(year, month) {
+    var rec = state.months && state.months[ymKey(year, month)];
+    if (!rec) return null;
+    var c = canonicalSavings([rec]);
+    return c && c.rate != null ? c.rate : null;
+  }
+  /* Difference of the two rates already shown, in whole percentage points. */
+  function savPtDiff(now, then) {
+    var d = Math.round(now * 100) - Math.round(then * 100);
+    if (d === 0) return "0 pts";
+    return (d > 0 ? "+" : "−") + Math.abs(d) + (Math.abs(d) === 1 ? " pt" : " pts");
+  }
+  function savCmpHtml() {
+    var y = state.year, m = state.month, prev = offsetMonth(y, m, -1);
+    var nowM = savMonthRate(y, m), lastM = savMonthRate(prev.year, prev.month);
+    var nowY = yearSavingsRate(y), lastY = yearSavingsRate(y - 1);
+    function row(title, text) {
+      return '<div class="sav-cmp"><p class="sheet-label">' + esc(title) + '</p><p class="sav-cmp-line">' + esc(text) + "</p></div>";
+    }
+    var monthText = nowM == null || lastM == null ? "No data yet" : MONTH_NAMES[m - 1] + " " + pctWhole(nowM) + " · " + MONTH_NAMES[prev.month - 1] + " " + pctWhole(lastM) + " · " + savPtDiff(nowM, lastM);
+    var yearOk = nowY && nowY.rate != null && lastY && lastY.rate != null;
+    var yearEst = yearOk && (nowY.partial || (nowY.canonical && nowY.canonical.partial));
+    var yearText = yearOk ? y + " " + pctWhole(nowY.rate) + (yearEst ? " estimate" : "") + " · " + (y - 1) + " " + pctWhole(lastY.rate) + " · " + savPtDiff(nowY.rate, lastY.rate) : "No data yet";
+    return row("This month vs last month", monthText) + row("This year vs last year", yearText);
+  }
   function openSavDetails(kind, year, month) {
     var recs = kind === "year" ? savYearRecs(year) : [state.months[ymKey(year, month)] || ensureMonth(year, month)];
     var c = canonicalSavings(recs);
@@ -9829,6 +9854,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     var modal = document.getElementById("modal");
     modal.hidden = false;
     modal.innerHTML = '<div class="sheet sav-details"><div class="sheet-top"><h3>' + esc(c.label) + '</h3><button type="button" class="sheet-x" data-act="close-modal" aria-label="Close">✕</button></div>' +
+      savCmpHtml() +
       '<p class="caption">' + esc(c.period) + "</p>" +
       '<p class="hero-amount">' + (c.rate == null ? "—" : pctWhole(c.rate)) + "</p>" +
       savGroupHtml("From your budget", c.budgetItems) + savGroupHtml("From your paycheck", c.paycheckItems) + savGroupHtml("From your employer", c.employerItems) +
@@ -19559,7 +19585,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   }
 
   /* V37.5.14 Profile › Data: Excel, PDF report, full backup / restore (all local) ---- */
-  var APP_VERSION = "37.5.145";
+  var APP_VERSION = "37.5.146";
   /* Feedback is a plain mailto: the user's own email app sends it; nothing is tracked or sent by the app. */
   function feedbackMailto() {
     var body = "What were you doing?\n\n\nWhat happened?\n\n\nWhat did you expect?\n\n";
