@@ -6682,16 +6682,64 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     });
     return roundCents(n);
   }
+  /* Liquid reserves are the Cash group on the Net worth statement: checking, savings,
+   * and any other cash account. Retirement, brokerage, home, car, and goal funds stay out. */
+  function isLiquidReserveLine(line) {
+    return !!(line && line.kind !== "liability" && line.group !== "debt" && line.group === "cash");
+  }
   function cashOnHandForYear(year) {
     var cash = 0;
     ((state.worth && state.worth.lines) || []).forEach(function (line) {
-      if (line.group !== "cash") return;
-      var name = String(line.name || "").toLowerCase();
-      if (name === "checking" || name === "saving" || name === "savings") {
-        cash += lineAmount(line, year);
-      }
+      if (!isLiquidReserveLine(line)) return;
+      cash += lineAmount(line, year);
     });
-    return cash;
+    return roundCents(cash);
+  }
+  /* Unchecked cash accounts. Missing key means counted. Keyed by id so a rename keeps the choice. */
+  function reserveKey(line) {
+    if (!line) return "";
+    if (line.id) return "id:" + line.id;
+    return "name:" + String(line.name || "").replace(/^\s+|\s+$/g, "").toLowerCase();
+  }
+  function reserveOffMap() {
+    if (!state.reserveCashOff || typeof state.reserveCashOff !== "object" || Array.isArray(state.reserveCashOff)) state.reserveCashOff = {};
+    return state.reserveCashOff;
+  }
+  function pruneReserveCashOff() {
+    var map = reserveOffMap();
+    var live = {};
+    ((state.worth && state.worth.lines) || []).forEach(function (line) {
+      if (isLiquidReserveLine(line)) live[reserveKey(line)] = 1;
+    });
+    Object.keys(map).forEach(function (k) { if (!live[k]) delete map[k]; });
+  }
+  function reserveCounts(line) {
+    if (!isLiquidReserveLine(line)) return false;
+    return !reserveOffMap()[reserveKey(line)];
+  }
+  function reserveCashLines() {
+    return ((state.worth && state.worth.lines) || []).filter(isLiquidReserveLine).slice().sort(function (a, b) {
+      return String(a.name || "").localeCompare(String(b.name || ""));
+    });
+  }
+  function reservesIncludedOnHand(year) {
+    var cash = 0;
+    reserveCashLines().forEach(function (line) {
+      if (!reserveCounts(line)) return;
+      cash += lineAmount(line, year);
+    });
+    return roundCents(cash);
+  }
+  /* The in-progress calendar year is hidden on the statement and is often still $0.
+   * Use the newest year that actually has cash, so last year's savings are not read as zero. */
+  function reservesCashYear() {
+    var years = ((state.worth && state.worth.years) || []).slice().sort(function (a, b) { return b - a; });
+    var i;
+    for (i = 0; i < years.length; i++) {
+      if (worthBlank(years[i])) continue;
+      if (cashOnHandForYear(years[i]) > 0) return years[i];
+    }
+    return currentWorthYear();
   }
 
   function completedStatementMeta() {
@@ -9629,23 +9677,110 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       (plain ? '<p class="plain-line">' + esc(plain) + "</p>" : "") + "</section>";
   }
 
+  var RESERVE_CHECK_SVG = '<svg class="sav-check" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3 8.2 6.2 11.4 13 4.2" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  var reserveCountOpen = false;
+  function reservesModel(month) {
+    var est = estimateCompensation(state.compensation || defaultCompensation()), foo = migrateFoo(state.foo);
+    var monthly = window.GradeMath.monthlySpend(budgetLinesFromMonth(month));
+    var fromTakeHome = false;
+    if (!(monthly > 0) && est.takeHome > 0) { monthly = est.takeHome / 12; fromTakeHome = true; }
+    pruneReserveCashOff();
+    var year = reservesCashYear();
+    var typedCash = Number(foo.emergencyAmount) || 0;
+    var statement = reservesIncludedOnHand(year);
+    var env = emergencyEnvelopeOnHand(month);
+    var onHand = (typedCash > 0 ? typedCash : statement) + env;
+    var mo = monthly > 0 ? Math.round((onHand / monthly) * 10) / 10 : null;
+    return { monthly: monthly, fromTakeHome: fromTakeHome, year: year, typedCash: typedCash, onHand: onHand, mo: mo, lines: reserveCashLines() };
+  }
+  function reservesHelpText(model) {
+    return "Emergency reserves is the cash you choose divided by one month of planned spending.\n\n" +
+      "Checked accounts in the Cash group are included. Uncheck one here or on Net worth to leave it out. A new cash account starts checked. The balance is from the latest year that has cash on the statement. Retirement, brokerage, home, and car accounts are not listed. If a budget envelope this month has “emergency” in its name, the amount still in it is added." +
+      (model && model.typedCash > 0 ? " A cash amount already entered for the emergency step is used instead of these accounts." : "") +
+      "\n\nOne month of spending is what this month’s budget assigns, not counting money set aside in Savings. If nothing is assigned, take-home pay divided by 12 is used instead.";
+  }
+  function reserveMarkHtml(line, folded) {
+    var on = reserveCounts(line), name = line.name || "Account";
+    return '<button type="button" class="sav-mark' + (on ? " on" : " off") + '" data-act="reserve-mark" data-key="' + esc(reserveKey(line)) + '" aria-pressed="' + (on ? "true" : "false") + '" aria-label="' + esc((on ? "Counted in emergency reserves, " : "Not counted in emergency reserves, ") + name) + '"' +
+      (folded ? ' aria-hidden="true" tabindex="-1"' : "") + ">" + (on ? RESERVE_CHECK_SVG : "") + "</button>";
+  }
+  function reserveLinesHtml(lines, year, folded) {
+    var html = "";
+    lines.forEach(function (line) {
+      html += '<div class="envelope-line"><div class="envelope-line-head">' + reserveMarkHtml(line, folded) +
+        '<span class="line-name"><span class="line-name-ink">' + esc(line.name || "Account") + "</span></span>" +
+        '<span class="line-assigned-btn mono">' + money(lineAmount(line, year)) + "</span></div></div>";
+    });
+    return html;
+  }
+  /* Same collapsible check column as Budget › Savings › Count towards savings rate. */
+  function reserveCountBlock() {
+    var lines = reserveCashLines();
+    if (!lines.length) return "";
+    var year = reservesCashYear();
+    var open = reserveCountOpen;
+    return '<div class="envelope sav-envelope reserve-count' + (open ? " sav-count-open" : "") + '" id="reserve-count-nw">' +
+      '<p class="sav-count-h"><button type="button" class="sav-count-toggle" data-act="reserve-count-toggle" aria-expanded="' + (open ? "true" : "false") + '" aria-controls="reserve-count-nw" aria-label="' + esc(open ? "Hide which accounts count towards emergency reserves" : "Show which accounts count towards emergency reserves") + '"><span class="sav-count-chev" aria-hidden="true">›</span></button>Count towards emergency reserves ' +
+      helpQ(reservesHelpText(reservesModel(ensureMonth(state.year, state.month)))) + "</p>" +
+      reserveLinesHtml(lines, year, !open) + "</div>";
+  }
+  function openReservesHelp() {
+    closeHelpPopup();
+    var model = reservesModel(ensureMonth(state.year, state.month));
+    var el = document.createElement("div");
+    el.id = "help-pop";
+    el.className = "help-pop";
+    el.setAttribute("role", "dialog");
+    el.setAttribute("aria-modal", "true");
+    el.setAttribute("aria-label", "Emergency reserves");
+    var list = model.lines.length
+      ? '<div class="envelope sav-envelope sav-count-open reserve-count">' + reserveLinesHtml(model.lines, model.year, false) + "</div>"
+      : '<p class="caption">No Cash accounts on this statement.</p>';
+    el.innerHTML = '<div class="help-card reserves-help"><h3>Emergency reserves</h3>' + list +
+      "<p></p><button type=\"button\" class=\"planner-apply\" data-help-ok=\"1\">OK</button></div>";
+    el.querySelector("p").textContent = reservesHelpText(model);
+    document.body.appendChild(el);
+    var card = el.querySelector(".help-card");
+    el.scrollTop = 0; if (card) card.scrollTop = 0;
+  }
+  function paintReserveMarks() {
+    Array.prototype.forEach.call(document.querySelectorAll("[data-act=reserve-mark]"), function (btn) {
+      var line = null;
+      reserveCashLines().some(function (item) { if (reserveKey(item) === btn.getAttribute("data-key")) { line = item; return true; } return false; });
+      if (!line) return;
+      var on = reserveCounts(line);
+      btn.classList.toggle("on", on);
+      btn.classList.toggle("off", !on);
+      btn.setAttribute("aria-pressed", on ? "true" : "false");
+      btn.setAttribute("aria-label", (on ? "Counted in emergency reserves, " : "Not counted in emergency reserves, ") + (line.name || "Account"));
+      btn.innerHTML = on ? RESERVE_CHECK_SVG : "";
+    });
+  }
+  function paintReservesMonths() {
+    var card = document.getElementById("dash-reserves");
+    if (!card) return;
+    var model = reservesModel(ensureMonth(state.year, state.month));
+    if (!(model.monthly > 0) || model.mo == null) return;
+    var label = model.mo + (model.mo === 1 ? " month" : " months");
+    var num = card.querySelector(".reserves-months");
+    if (num) num.textContent = label;
+    var paras = card.querySelectorAll(":scope > p");
+    if (paras[0]) paras[0].textContent = "3–6 month target " + moneyWhole(model.monthly * 3) + " – " + moneyWhole(model.monthly * 6) + ". On hand " + moneyWhole(model.onHand) + ".";
+    if (paras[1]) paras[1].textContent = "The cash you count covers about " + model.mo + " months of this month’s planned spending.";
+  }
   /* Emergency reserves (+ Roth / HSA room, shelved in v37.5.70; see SHELVED_FEATURES). */
   function dashReservesHtml(month) {
     var html = "";
     try {
       var est = estimateCompensation(state.compensation || defaultCompensation()), foo = migrateFoo(state.foo);
-      var monthly = window.GradeMath.monthlySpend(budgetLinesFromMonth(month));
-      if (!(monthly > 0) && est.takeHome > 0) monthly = est.takeHome / 12;
-      if (monthly > 0) {
-        var onHand = (Number(foo.emergencyAmount) || 0) > 0 ? Number(foo.emergencyAmount) : cashOnHandForYear(currentWorthYear());
-        onHand += emergencyEnvelopeOnHand(month);
-        var months = onHand / monthly;
-        /* Folded: just the months of cover. Open: target, cash on hand and the plain line. */
-        var mo = Math.round(months * 10) / 10;
-        html += '<details class="card insight-card reserves-card" id="dash-reserves"><summary><h3>Emergency reserves</h3>' +
+      var model = reservesModel(month);
+      if (model.monthly > 0 && model.mo != null) {
+        var mo = model.mo;
+        html += '<details class="card insight-card reserves-card" id="dash-reserves"><summary><h3>Emergency reserves ' +
+          '<button class="help-q" type="button" data-act="reserves-help" aria-label="More info">?</button></h3>' +
           '<span class="reserves-months mono">' + mo + (mo === 1 ? " month" : " months") + '</span><span class="chev" aria-hidden="true">›</span></summary>' +
-          "<p>" + esc("3–6 month target " + moneyWhole(monthly * 3) + " – " + moneyWhole(monthly * 6) + ". On hand " + moneyWhole(onHand) + ".") + "</p>" +
-          '<p class="plain-line">' + esc("Your cash would cover about " + mo + " months of spending if your pay stopped.") + "</p></details>";
+          "<p>" + esc("3–6 month target " + moneyWhole(model.monthly * 3) + " – " + moneyWhole(model.monthly * 6) + ". On hand " + moneyWhole(model.onHand) + ".") + "</p>" +
+          '<p class="plain-line">' + esc("The cash you count covers about " + mo + " months of this month’s planned spending.") + "</p></details>";
       }
       if (SHELVED_FEATURES.taxFreeRoom) html += taxFreeRoomCard(est, foo);
     } catch (e) {}
@@ -10585,7 +10720,8 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       return out;
     }
     var html = '<div class="sg-pass">' + statsSegmentHtml("worth") +
-      '<div class="sg-title"><h2>Net worth</h2>' + helpQ("Year-end balances for completed years. Tap any amount to edit it; cents fill in from the right. Swipe left for older years; + adds the year before your earliest. The year still in progress is kept for syncs and is not a column here until the year closes. Tap › on an account for its Added, Employer match and Return rows; tap its name to rename it, change its group or delete it. One dropdown opens at a time.\n\n" + NW_GOAL_HELP) + "</div>";
+      '<div class="sg-title"><h2>Net worth</h2>' + helpQ("Year-end balances for completed years. Tap any amount to edit it; cents fill in from the right. Swipe left for older years; + adds the year before your earliest. The year still in progress is kept for syncs and is not a column here until the year closes. Tap › on an account for its Added, Employer match and Return rows; tap its name to rename it, change its group or delete it. One dropdown opens at a time.\n\n" + NW_GOAL_HELP) + "</div>" +
+      reserveCountBlock();
     if (!lines.length) {
       html += '<section class="empty-card worth-empty"><p><strong>Your first Net worth starts here.</strong></p><p>Add what you own and what you owe. Each one becomes a row you can fill in by year.</p></section>';
     }
@@ -19208,7 +19344,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   }
 
   /* V37.5.14 Profile › Data: Excel, PDF report, full backup / restore (all local) ---- */
-  var APP_VERSION = "37.5.138";
+  var APP_VERSION = "37.5.140";
   /* Feedback is a plain mailto: the user's own email app sends it; nothing is tracked or sent by the app. */
   function feedbackMailto() {
     var body = "What were you doing?\n\n\nWhat happened?\n\n\nWhat did you expect?\n\n";
@@ -21995,6 +22131,37 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       openItTrueSetup();
     } else if (act === "sav-details") {
       openSavDetails(actEl.getAttribute("data-sav") === "year" ? "year" : "month", Number(actEl.getAttribute("data-year")) || state.year, Number(actEl.getAttribute("data-month")) || state.month);
+    } else if (act === "reserves-help") {
+      event.preventDefault();
+      event.stopPropagation();
+      openReservesHelp();
+    } else if (act === "reserve-count-toggle") {
+      reserveCountOpen = !reserveCountOpen;
+      var resEnv = actEl.closest(".reserve-count");
+      if (resEnv) {
+        resEnv.classList.toggle("sav-count-open", reserveCountOpen);
+        actEl.setAttribute("aria-expanded", reserveCountOpen ? "true" : "false");
+        actEl.setAttribute("aria-label", reserveCountOpen ? "Hide which accounts count towards emergency reserves" : "Show which accounts count towards emergency reserves");
+        Array.prototype.forEach.call(resEnv.querySelectorAll(".sav-mark"), function (m) {
+          if (reserveCountOpen) { m.removeAttribute("aria-hidden"); m.removeAttribute("tabindex"); }
+          else { m.setAttribute("aria-hidden", "true"); m.setAttribute("tabindex", "-1"); }
+        });
+      }
+    } else if (act === "reserve-mark") {
+      event.preventDefault();
+      event.stopPropagation();
+      var rk = actEl.getAttribute("data-key") || "";
+      var rLine = null;
+      reserveCashLines().some(function (item) { if (reserveKey(item) === rk) { rLine = item; return true; } return false; });
+      if (rLine) {
+        var rMap = reserveOffMap();
+        if (rMap[rk]) delete rMap[rk];
+        else rMap[rk] = 1;
+        pruneReserveCashOff();
+        saveState();
+        paintReserveMarks();
+        paintReservesMonths();
+      }
     } else if (act === "sav-count-toggle") {
       savCountOpen = !savCountOpen;
       var savEnv = actEl.closest(".sav-envelope");

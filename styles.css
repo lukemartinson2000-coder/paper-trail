@@ -5853,6 +5853,11 @@ body.fx-paused .season-santa { animation-play-state: paused; }
   .season-bulb { animation: none; opacity: 1; }
 }
 .sav-count-h { margin: 2px 0 0; display: flex; align-items: center; gap: 0; font: 600 calc(13px * var(--fs-scale)) var(--ui); color: var(--muted); }
+.reserve-count .line-name { flex: 1; min-width: 0; text-align: left; background: transparent; color: var(--ink); }
+.reserve-count .line-assigned-btn { flex: none; margin-left: 12px; }
+.help-card .reserve-count.envelope { padding: 0 0 8px; margin: 0 0 12px; border-bottom: 1px solid var(--rule); }
+.help-card h3 { margin: 0 0 8px; font-size: calc(18px * var(--fs-scale)); }
+.help-card.reserves-help { max-height: min(640px, 78vh); }
 .bar-menu { position: relative; flex: none; }
 .bar-menu .icon-btn svg { width: 22px; height: 22px; }
 .bar-menu-pop { position: absolute; right: 0; top: calc(100% + 6px); z-index: 40; min-width: 210px; max-width: min(280px, calc(100vw - 24px)); background: var(--card); color: var(--ink); border: 1px solid var(--rule); border-radius: 12px; box-shadow: 0 12px 28px rgba(0,0,0,.14); padding: 6px; display: flex; flex-direction: column; }
