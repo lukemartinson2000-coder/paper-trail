@@ -384,7 +384,22 @@ body.night .stamp-emblem .shadow { opacity: 0.4; }
   font-size: calc(22px * var(--fs-scale));
   font-weight: 650;
   letter-spacing: -0.02em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
+.envelope-head .mono,
+.envelope-head .env-flat-amt,
+.envelope-line-head .line-assigned-btn { white-space: nowrap; flex-shrink: 0; }
+.envelope-line-head button.line-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hero-amount.rust,
+.envelope-head .mono.rust,
+.line-assigned-btn.rust,
+.left-to-budget .mono.rust { color: var(--danger); }
+body.night .line-assigned-btn.rust,
+body.night .envelope-head .mono.rust,
+body.night .hero-amount.rust,
+.envelope-head button.line-assigned-btn.env-flat-amt.rust { color: var(--danger) !important; }
 
 .envelope-main {
   flex: 1;
