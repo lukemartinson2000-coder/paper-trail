@@ -764,6 +764,15 @@
     if (mode === "spent") return spent;
     return assigned - spent;
   }
+  /* Income row follows the same three views. Remaining counts down as income transactions land. */
+  function incomeShown(planned, received) {
+    var mode = envelopeMode();
+    planned = roundCents(Number(planned) || 0);
+    received = roundCents(Number(received) || 0);
+    if (mode === "planned") return planned;
+    if (mode === "spent") return received;
+    return roundCents(planned - received);
+  }
 
   function txMatches(month, tx, query) {
     var q = String(query || "").replace(/^\s+|\s+$/g, "").toLowerCase();
@@ -4687,16 +4696,20 @@
         : !month.closedAt && ltb === 0 && (totals.income > 0 || totals.assigned > 0) ? stampSlotHtml() : "") +
       "</section>" + wrapMonthHtml(month, totals);
     var incOpen = !!state.budgetIncomeOpen;
+    var incShown = incomeShown(totals.income, totals.received);
+    var incOver = envelopeMode() === "remaining" && incShown < -0.004;
     html += '<div class="income-fold' + (incOpen ? " open" : "") + '">' +
       '<button class="income-fold-head" type="button" data-act="toggle-budget-income" aria-expanded="' + incOpen + '">' +
       '<span class="income-fold-label"><span class="income-fold-chev" aria-hidden="true">' + (incOpen ? "▾" : "▸") + "</span> Income</span>" +
-      '<span class="mono moss">' + money(totals.income) + "</span></button>";
+      '<span class="mono ' + (incOver ? "rust" : "moss") + '" id="income-remaining">' + money(incShown) + "</span></button>";
     if (incOpen) {
-      html += '<p class="section-label">Take-home paychecks ' + helpQ("What lands in your account after tax. Gross pay lives on your Income statement.") + "</p>";
+      html += '<p class="section-label">Take-home paychecks ' + helpQ("What lands in your account after tax. Gross pay lives on your Income statement. Remaining is planned minus the income you’ve logged.") + "</p>";
       (month.incomes || []).forEach(function (item) {
+        var lineShown = incomeShown(item.amount, receivedFor(month, item.id));
+        var lineOver = envelopeMode() === "remaining" && lineShown < -0.004;
         html += '<div class="income-row-wrap"><button class="row-btn income-row" type="button" data-act="edit-income" data-id="' + esc(item.id) + '">' +
           '<div class="row"><div><div class="name">' + esc(item.name || "Paycheck 1") + "</div></div>" +
-          "<span class='mono moss' role='button' tabindex='0' data-act='edit-income' data-focus='amount' data-id='" + item.id + "' aria-label='Edit " + esc(item.name || "Paycheck 1") + " amount'>" + money(item.amount) + "</span></div></button>" +
+          "<span class='mono " + (lineOver ? "rust" : "moss") + "' role='button' tabindex='0' data-act='edit-income' data-focus='amount' data-id='" + item.id + "' aria-label='" + esc(envelopeMode() + " " + money(lineShown) + " for " + (item.name || "Paycheck 1")) + "'>" + money(lineShown) + "</span></div></button>" +
           docCueHtml("income") + "</div>";
       });
       html += '<button class="add-line income-add" type="button" data-act="add-income">+ Add paycheck</button>';
@@ -19155,7 +19168,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   }
 
   /* V37.5.14 Profile › Data: Excel, PDF report, full backup / restore (all local) ---- */
-  var APP_VERSION = "37.5.135";
+  var APP_VERSION = "37.5.136";
   /* Feedback is a plain mailto: the user's own email app sends it; nothing is tracked or sent by the app. */
   function feedbackMailto() {
     var body = "What were you doing?\n\n\nWhat happened?\n\n\nWhat did you expect?\n\n";
