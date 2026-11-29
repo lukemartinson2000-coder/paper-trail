@@ -18697,6 +18697,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   }
   /* v37.5.72 (owner): one plain line under the 3-year net worth estimate saying what it assumes. */
   function nwProjAssumeLine(proj) {
+    if (!(proj.start > 0)) return "Get to a positive net worth to see growth projections.";
     return "Assumes " + moneyWhole(proj.start) + " today" + (proj.contrib > 0 ? ", plus " + moneyWhole(proj.contrib) + " added each year" : ", nothing added") +
       ", growing " + Math.round(proj.rate * 100) + "% a year (" + (proj.useHist ? "your history" : "your manual setting") + "). Not a guarantee.";
   }
@@ -18717,7 +18718,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
         incomeGrowthHtml(proj, a) +
         '<p class="caption quiet">Estimate, not a guarantee. ' + helpQ("Starts from your " + proj.base + (proj.manualSalary ? " Manual" : " stub") + " salary, bonus and 401k match, growing " +
           (proj.useHist ? (proj.rate * 100).toFixed(1) + "% a year (your income CAGR)" : Math.round(proj.rate * 100) + "% a year (manual raise)") + ". Variable pay isn’t projected.\n\n" + ESTIMATE_DISCLAIMER) + "</p>";
-    } else {
+    } else if (proj.start > 0) {
       var H = proj.hist;
       html += '<div class="est-seg-row"><span class="est-seg-label">Growth source</span><div class="sd-seg" role="group" aria-label="Growth source">' +
         '<button type="button" class="' + (proj.useHist ? "" : "on") + '" data-proj-mode="manual" aria-pressed="' + (proj.useHist ? "false" : "true") + '">Manual</button>' +
@@ -19154,7 +19155,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   }
 
   /* V37.5.14 Profile › Data: Excel, PDF report, full backup / restore (all local) ---- */
-  var APP_VERSION = "37.5.134";
+  var APP_VERSION = "37.5.135";
   /* Feedback is a plain mailto: the user's own email app sends it; nothing is tracked or sent by the app. */
   function feedbackMailto() {
     var body = "What were you doing?\n\n\nWhat happened?\n\n\nWhat did you expect?\n\n";
