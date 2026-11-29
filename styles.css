@@ -5246,10 +5246,6 @@ input.money-fixed{width:100%;max-width:100%;box-sizing:border-box;font-variant-n
 .cmp-pct-scale{display:flex;justify-content:space-between;font-size:11px;opacity:.6;margin-top:6px}
 .cmp-pct-note{font-size:14px;margin:8px 0 0}
 .wrap-source{font-size:11px;line-height:1.35;opacity:.62;margin:14px 0 0}
-/* v37.5.72: quiet "received more than planned" offer on Budget. */
-.extra-inc-nudge{margin:10px 0 14px;padding:12px 14px;border:1px dashed color-mix(in srgb,var(--moss,#3f7d4e) 55%,transparent);border-radius:12px;background:color-mix(in srgb,var(--moss,#3f7d4e) 7%,transparent)}
-.extra-inc-nudge p{margin:0 0 10px;font-size:15px;line-height:1.35}
-.extra-inc-btns{display:flex;justify-content:flex-end;align-items:center;gap:14px}
 .debt-minonly{margin:4px 0 8px;opacity:.75}
 /* v37.5.72: picker rows: tap the name for one item, tick boxes (up to 4) to split. */
 .ed-item-row{display:grid;grid-template-columns:1fr 52px;align-items:stretch;border-bottom:1px solid var(--rule)}
