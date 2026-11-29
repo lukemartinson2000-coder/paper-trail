@@ -5868,11 +5868,11 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   function dashSpendByCategoryHtml() {
     var view = dashSpendPeriod();
     var pic = view.pic;
-    var html = '<section class="dash-card dash-spendcat spend-hero" id="dash-spendcat"><div class="spend-head"><p class="dash-k">Spending by category</p>' +
+    var html = '<section class="dash-card dash-spendcat spend-hero" id="dash-spendcat" data-dash="spend-clear"><div class="spend-head"><p class="dash-k">Spending by category</p>' +
       '<div class="spend-seg" role="group" aria-label="Spending period">' +
       '<button type="button" data-dash="spend-span" data-span="month" aria-pressed="' + (view.year ? "false" : "true") + '"' + (view.year ? "" : ' class="on"') + '>Month</button>' +
       '<button type="button" data-dash="spend-span" data-span="year" aria-pressed="' + (view.year ? "true" : "false") + '"' + (view.year ? ' class="on"' : "") + '>Year</button>' +
-      "</div></div><p class=\"spend-when\">" + esc(view.title + (view.year && view.partial ? " · estimate" : "")) + "</p>";
+      "</div></div>";
     if (!(pic.divisor > 0)) return html + '<p class="spend-empty">No planned income for this ' + (view.year ? "year" : "month") + ", so there is nothing to divide.</p></section>";
     var barSlices = pic.slices.slice();
     if (barSlices.length > 6) {
@@ -5883,22 +5883,40 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     if (dashSpendPick && !barSlices.some(function (s) { return s.label === dashSpendPick; })) dashSpendPick = null;
     var maxAmt = Math.max.apply(null, barSlices.map(function (s) { return s.amount; }).concat([1]));
     var ofWhat = view.year ? "the year's income" : (pic.of.indexOf("paycheck") >= 0 ? "planned income + paycheck deductions" : "planned income");
-    html += '<div class="spend-cols" role="group" aria-label="Spending by category">' + barSlices.map(function (s) {
-      var p = allocPct(s.amount, pic.divisor);
-      var h = Math.max(12, Math.round((s.amount / maxAmt) * 112));
-      var on = s.label === dashSpendPick;
-      var pct = p == null ? "—" : pctWhole(p);
-      return '<button type="button" class="spend-col' + (s.kind === "gap" || s.kind === "other" ? " dim" : "") + (on ? " on" : "") + '" data-dash="spend-pick" data-key="' + esc(s.label) + '" aria-pressed="' + (on ? "true" : "false") + '" aria-label="' + esc(s.label + ", " + money(s.amount) + ", " + pct) + '">' +
-        '<span class="spend-amt mono">' + esc(moneyWhole(s.amount)) + '</span>' +
-        '<span class="spend-bar" style="height:' + h + 'px"></span>' +
-        '<span class="spend-pct">' + esc(pct) + '</span>' +
-        '<span class="spend-lbl">' + esc(s.label) + "</span></button>";
-    }).join("") + "</div>";
     var picked = barSlices.filter(function (s) { return s.label === dashSpendPick; })[0];
+    var totalAmt = roundCents(barSlices.reduce(function (n, s) { return n + s.amount; }, 0));
+    var headAmt = picked ? picked.amount : totalAmt;
+    var headCap = picked
+      ? picked.label + " · " + view.title + (view.year && view.partial ? " · estimate" : "")
+      : (view.year ? (view.partial ? "The year so far · estimate" : "Planned " + view.title) : "Planned " + view.title);
+    var headPct = "";
     if (picked) {
       var pp = allocPct(picked.amount, pic.divisor);
-      html += '<p class="spend-detail on">' + esc(picked.label + " · " + formatMoney(picked.amount, 2) + " · " + (pp == null ? "—" : pctWhole(pp)) + " of " + ofWhat) + "</p>";
-    } else html += '<p class="spend-detail">Tap a bar for details</p>';
+      headPct = (pp == null ? "—" : pctWhole(pp)) + " of " + ofWhat;
+    }
+    html += '<p class="spend-hero-amt mono">' + esc(moneyWhole(headAmt)) + '</p><p class="spend-hero-cap">' + esc(headCap) + "</p>" +
+      (headPct ? '<p class="spend-hero-pct">' + esc(headPct) + "</p>" : "");
+    var barMax = 112;
+    var avgAmt = barSlices.length ? totalAmt / barSlices.length : 0;
+    var avgPx = maxAmt > 0 ? Math.max(2, Math.round((avgAmt / maxAmt) * barMax)) : 2;
+    html += '<div class="spend-plot' + (picked ? " has-pick" : "") + '"><div class="spend-cols" role="group" aria-label="Spending by category">' + barSlices.map(function (s) {
+      var p = allocPct(s.amount, pic.divisor);
+      var h = Math.max(12, Math.round((s.amount / maxAmt) * barMax));
+      var on = s.label === dashSpendPick;
+      var pct = p == null ? "—" : pctWhole(p);
+      return '<button type="button" class="spend-col' + (on ? " on" : "") + '" data-dash="spend-pick" data-key="' + esc(s.label) + '" aria-pressed="' + (on ? "true" : "false") + '" aria-label="' + esc(s.label + ", " + moneyWhole(s.amount) + ", " + pct) + '">' +
+        '<span class="spend-track"><span class="spend-stack"><span class="spend-amt mono">' + esc(moneyWhole(s.amount)) + '</span>' +
+        '<span class="spend-bar' + (s.kind === "gap" || s.kind === "other" ? " dim" : "") + '" style="height:' + h + 'px"></span></span></span>' +
+        '<span class="spend-foot"><span class="spend-pct">' + esc(pct) + '</span>' +
+        '<span class="spend-lbl">' + esc(s.label) + "</span></span></button>";
+    }).join("") + "</div>" +
+      (picked ? "" : '<div class="spend-avg" style="bottom:' + (36 + avgPx) + 'px" aria-hidden="true"><span class="spend-avg-pill mono">' + esc(moneyWhole(avgAmt) + " (avg)") + "</span></div>") +
+      "</div>";
+    html += '<ul class="spend-sum">' + barSlices.map(function (s) {
+      var p = allocPct(s.amount, pic.divisor);
+      var on = s.label === dashSpendPick;
+      return '<li' + (on ? ' class="on"' : "") + '><span class="spend-sum-name">' + esc(s.label) + '</span><span class="mono spend-sum-amt">' + esc(moneyWhole(s.amount)) + " · " + esc(p == null ? "—" : pctWhole(p)) + "</span></li>";
+    }).join("") + "</ul>";
     var tail = pic.of.indexOf("paycheck") >= 0 ? " planned income + paycheck deductions" : " planned income";
     var foot = view.year
       ? ((view.partial ? "Estimate, based on " + view.months + (view.months === 1 ? " month" : " months") + ". " : "") + "Each percent is of " + moneyWhole(pic.divisor) + " of the year's income. Amounts are not scaled to 100%.")
@@ -6039,6 +6057,16 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     if (!t || t.tagName === "INPUT") return;
     var k = t.getAttribute("data-dash"), d = dashState();
     e.preventDefault(); e.stopPropagation();
+    if (k === "spend-clear") {
+      if (!dashSpendPick) return;
+      var screenC = document.getElementById("screen");
+      var holdC = screenC ? screenC.scrollTop : 0;
+      dashSpendPick = null;
+      render();
+      var scC = document.getElementById("screen");
+      if (scC) scC.scrollTop = holdC;
+      return;
+    }
     if (k === "spend-span") {
       var span = t.getAttribute("data-span") === "year" ? "year" : "month";
       if (dashSpendSpan === span) return;
@@ -19585,7 +19613,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   }
 
   /* V37.5.14 Profile › Data: Excel, PDF report, full backup / restore (all local) ---- */
-  var APP_VERSION = "37.5.146";
+  var APP_VERSION = "37.5.147";
   /* Feedback is a plain mailto: the user's own email app sends it; nothing is tracked or sent by the app. */
   function feedbackMailto() {
     var body = "What were you doing?\n\n\nWhat happened?\n\n\nWhat did you expect?\n\n";
