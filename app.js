@@ -5431,8 +5431,117 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       '" data-full="' + esc(Number(value) + "%") + '" aria-label="' + esc(label) + '"></label>';
   }
 
+  function dashSparkSvg(values, down) {
+    if (!values || values.length < 2) return "";
+    var w = 120, h = 28, min = Math.min.apply(null, values), max = Math.max.apply(null, values);
+    var span = max - min;
+    if (!(span > 0)) return ""; /* a flat line is not a trend */
+    var pts = values.map(function (v, i) {
+      var x = (i / (values.length - 1)) * (w - 2) + 1;
+      var y = (h - 3) - ((v - min) / span) * (h - 6);
+      return x.toFixed(1) + "," + y.toFixed(1);
+    }).join(" ");
+    return '<svg class="sofi-spark' + (down ? " down" : "") + '" viewBox="0 0 ' + w + " " + h + '" preserveAspectRatio="none" aria-hidden="true"><polyline points="' + pts + '" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  }
+  /* Annual net worth points. Percent is latest vs the point 3 years back, or the longest shorter span. */
+  function dashNwAnnualTrend() {
+    var years = worthFilledYears((state.worth && state.worth.years) || []).slice().sort(function (a, b) { return a - b; });
+    var pts = [];
+    years.forEach(function (y) {
+      if (worthBlank(y)) return;
+      var has = (state.worth.lines || []).some(function (line) {
+        var a = line.amounts && line.amounts[y];
+        return a != null && a !== "" && (Number(a) || 0) !== 0;
+      });
+      if (!has) return;
+      pts.push({ year: Number(y), v: worthTotals(y).equity });
+    });
+    if (pts.length < 2) return { text: "", spark: [], down: false };
+    var latest = pts[pts.length - 1].year;
+    var windowed = pts.filter(function (p) { return latest - p.year <= 3; });
+    var use = windowed.length >= 2 ? windowed : pts;
+    var first = use[0], last = use[use.length - 1], span = last.year - first.year;
+    if (!(span > 0)) return { text: "", spark: [], down: false };
+    var pct = first.v > 0 ? (last.v - first.v) / first.v : null;
+    var text = pct == null ? "since " + first.year : ((pct >= 0 ? "+" : "−") + Math.round(Math.abs(pct) * 100) + "% over " + span + (span === 1 ? " year" : " years"));
+    return { text: text, spark: use.map(function (p) { return p.v; }), down: pct != null && pct < 0 };
+  }
+  function dashSrSeries() {
+    var cym = currentYearMonth(), pts = [];
+    for (var m = 1; m <= cym.month; m++) {
+      var rec = state.months && state.months[ymKey(cym.year, m)];
+      if (!rec) continue;
+      var r = null; try { r = dashSavingsRate(rec); } catch (e) {}
+      if (r && r.rate != null && isFinite(r.rate)) pts.push({ m: m, v: r.rate });
+    }
+    return pts;
+  }
+  function dashIncomeShown() {
+    var inc = dashIncome(), yr = inc ? inc.year : currentYearMonth().year, fy = null;
+    try { fy = yearTakeHomeSoFar(yr); } catch (e) {}
+    if (fy && fy.total > 0) return { year: yr, amount: fy.estimate, line: fy.full ? "Take-home · full year" : "Take-home · estimate" };
+    if (inc && inc.takeHome > 0) return { year: yr, amount: inc.takeHome, line: "Take-home · " + yr };
+    return null;
+  }
+  function dashIncomeSeries(year) {
+    var cym = currentYearMonth(), last = Number(year) === cym.year ? cym.month : 12, vals = [];
+    for (var m = 1; m <= last; m++) {
+      var rec = state.months && state.months[ymKey(Number(year), m)];
+      if (!rec) continue;
+      var n = 0; try { n = sums(rec).income; } catch (e) {}
+      if (n > 0) vals.push(n);
+    }
+    return vals;
+  }
+  function dashReserveSeries(onHand) {
+    var cym = currentYearMonth(), vals = [];
+    for (var m = 1; m <= cym.month; m++) {
+      var rec = state.months && state.months[ymKey(cym.year, m)];
+      if (!rec) continue;
+      var spend = 0; try { spend = window.GradeMath.monthlySpend(budgetLinesFromMonth(rec)); } catch (e) {}
+      if (spend > 0) vals.push(onHand / spend);
+    }
+    return vals;
+  }
+  function dashTopHtml() {
+    var nw = null; try { nw = dashNetWorth(); } catch (e) {}
+    var trend = { text: "", spark: [], down: false }; try { trend = dashNwAnnualTrend(); } catch (e2) {}
+    var amt = nw ? moneyWhole(nw.now) : "—";
+    var html = '<div class="sofi-top">' +
+      '<button type="button" class="sofi-hero" data-act="stats-door" data-door="worth">' +
+      '<span class="sofi-k">Net worth</span><span class="sofi-hero-amt mono">' + amt + "</span>" +
+      (trend.text ? '<span class="sofi-sub ' + (trend.down ? "rust" : "moss") + '">' + esc(trend.text) + "</span>" : '<span class="sofi-sub"></span>') +
+      dashSparkSvg(trend.spark, trend.down) + "</button>";
+    var dsr = null; try { dsr = dashSavingsRate(); } catch (e3) {}
+    var srText = dashSavingsRateText(dsr);
+    var srPts = []; try { srPts = dashSrSeries(); } catch (e4) {}
+    var srLine = "";
+    if (srText !== "—" && srPts.length >= 2) {
+      var prev = srPts[srPts.length - 2];
+      srLine = "vs " + MONTH_NAMES[prev.m - 1].slice(0, 3) + " " + pctWhole(prev.v);
+    } else if (srText !== "—" && dsr && dsr.canonical && dsr.canonical.period) srLine = dsr.canonical.period;
+    var inc = null; try { inc = dashIncomeShown(); } catch (e5) {}
+    var incSeries = inc ? dashIncomeSeries(inc.year) : [];
+    var res = null; try { res = reservesModel(ensureMonth(state.year, state.month)); } catch (e6) {}
+    var resNum = "—", resLine = "", resSpark = [];
+    if (res && res.mo != null && res.monthly > 0) {
+      resNum = res.mo + " mo";
+      resLine = moneyWhole(res.onHand) + " on hand";
+      resSpark = dashReserveSeries(res.typedCash > 0 ? res.typedCash : res.onHand);
+    }
+    function tile(label, num, line, spark, attrs) {
+      return '<button type="button" class="sofi-tile" ' + attrs + '><span class="sofi-k">' + esc(label) + '</span><span class="sofi-tile-amt mono">' + num + '</span><span class="sofi-sub">' + esc(line || "") + "</span>" + dashSparkSvg(spark, false) + "</button>";
+    }
+    html += '<div class="sofi-grid">' +
+      tile("Savings rate", srText, srLine, srPts.map(function (p) { return p.v; }), 'data-act="sav-details" data-sav="month" data-year="' + state.year + '" data-month="' + state.month + '"') +
+      tile("Income", inc ? moneyWhole(inc.amount) : "—", inc ? inc.line : "", incSeries, 'data-dash="income-open"') +
+      tile("Emergency reserves", resNum, resLine, resSpark, 'data-dash="reserves-open"') +
+      "</div></div>";
+    return html;
+  }
+
   function dashboardHtml() {
-    var html = '<div class="dash" id="dash"><div class="nav-row"><h2>Dashboard</h2></div>';
+    var html = '<div class="dash" id="dash"><div class="nav-row"><h2>Dashboard</h2></div>' + dashTopHtml();
     // 1
     var nw = dashNetWorth();
     /* Nothing entered yet, so one Get started card instead of a stack of empty ones. */
@@ -5455,8 +5564,6 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     var dm = null; try { dm = debtCalcModel(); } catch (e) {}
     html += '<div class="dash-snap" id="dash-snap">' +
       '<div><span class="lbl">Grade</span><b>' + (grade ? grade.score : "—") + "</b></div>" +
-      '<div><button type="button" class="dash-sr-hit" data-act="sav-details" data-sav="month" data-year="' + state.year + '" data-month="' + state.month + '"><span class="lbl">' + esc((dashSavingsRate().canonical || {}).label || "Savings rate") + '</span><b>' + dashSavingsRateText(dashSavingsRate()) + '</b></button><span class="dash-snap-sub">' +
-        (function () { var t = currentYearMonth(); return Number(state.year) === t.year && Number(state.month) === t.month ? "this month" : esc(MONTH_NAMES[state.month - 1].slice(0, 3) + " " + state.year); })() + "</span></div>" +
       '<div><span class="lbl">Debt-free</span><b>' + (!dm || !dm.loans.length ? "No debt" : dm.plan.length ? esc(debtMonthLabel(dm.withX.months)) : "—") + "</b></div></div>";
     /* Weekly log streak sits right under Grade and Savings rate as a top-level stat. */
     html += weeklyStreakHtml();
@@ -5859,6 +5966,18 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     if (!t || t.tagName === "INPUT") return;
     var k = t.getAttribute("data-dash"), d = dashState();
     e.preventDefault(); e.stopPropagation();
+    if (k === "reserves-open" || k === "income-open") {
+      Object.keys(dashFoldOpen).forEach(function (id) { dashFoldOpen[id] = false; });
+      if (k === "reserves-open") dashFoldOpen["dash-reserves"] = true;
+      else dashFoldOpen["dash-year"] = true;
+      render();
+      var opened = document.getElementById(k === "reserves-open" ? "dash-reserves" : "dash-year");
+      if (opened) {
+        if (k === "reserves-open") opened.open = true;
+        if (opened.scrollIntoView) opened.scrollIntoView({ block: "nearest" });
+      }
+      return;
+    }
     if (k === "est-toggle") {
       var estWill = !dashEstOpen, estBefore = t.getBoundingClientRect().top;
       if (estWill) {
