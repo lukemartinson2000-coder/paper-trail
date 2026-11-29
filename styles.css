@@ -4442,8 +4442,22 @@ body.night .sheet-delete,.night .sheet-delete{border-color:#ff8a80;color:#ff8a80
 .spend-col.on .spend-lbl{font-weight:700}
 .spend-pct{font-size:calc(10px * var(--fs-scale));line-height:1.1;color:var(--muted)}
 .spend-lbl{display:block;width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center;font-size:calc(11px * var(--fs-scale));line-height:1.15;color:var(--ink)}
+.spend-break{margin:8px 0 0;border-top:1px solid var(--rule)}
+.spend-break-btn{display:flex;width:100%;align-items:center;justify-content:space-between;gap:8px;margin:0;padding:10px 2px;border:0;background:transparent;color:var(--ink);font:650 calc(14px * var(--fs-scale)) var(--ui);text-align:left;cursor:pointer;min-height:40px}
+.spend-break-btn:focus-visible{outline:2px solid var(--moss);outline-offset:2px;border-radius:8px}
+.spend-break-chev{flex:0 0 auto;width:10px;height:10px;margin-right:2px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;color:var(--ink);transform:translateY(-3px) rotate(45deg);transition:transform .22s ease}
+.spend-break.open .spend-break-chev{transform:translateY(2px) rotate(225deg)}
+.spend-break-body{display:grid;grid-template-rows:0fr;transition:grid-template-rows .22s ease}
+.spend-break.open .spend-break-body{grid-template-rows:1fr}
+.spend-break-inner{overflow:hidden;min-height:0}
+.spend-break .caption{margin:8px 2px 2px}
+@media (prefers-reduced-motion:reduce){
+  .spend-break-body,.spend-break-chev{transition:none}
+}
 .spend-sum{list-style:none;margin:8px 0 0;padding:0}
 .spend-sum li{display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding:7px 2px;border-top:1px solid var(--rule);font:calc(14px * var(--fs-scale)) var(--ui);color:var(--ink)}
+.spend-break .spend-sum{margin:0}
+.spend-break .spend-sum li:first-child{border-top:0}
 .spend-sum li.on{background:color-mix(in srgb, var(--moss) 18%, transparent);border-radius:8px;padding:7px 8px;font-weight:650}
 .spend-sum-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .spend-sum-amt{flex:0 0 auto;color:var(--muted);font-size:calc(13px * var(--fs-scale))}

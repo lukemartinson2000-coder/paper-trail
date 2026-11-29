@@ -5856,6 +5856,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   }
   var dashSpendPick = null;
   var dashSpendSpan = "month";
+  var dashSpendBreak = false; /* session-only; the list and footnote start collapsed */
   function dashSpendPeriod() {
     var month = ensureMonth(state.year, state.month);
     if (dashSpendSpan !== "year") {
@@ -5908,7 +5909,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
         '<span class="spend-foot"><span class="spend-pct">' + esc(pct) + '</span>' +
         '<span class="spend-lbl">' + esc(s.label) + "</span></span></button>";
     }).join("") + "</div></div>";
-    html += '<ul class="spend-sum">' + barSlices.map(function (s) {
+    var sum = '<ul class="spend-sum">' + barSlices.map(function (s) {
       var p = allocPct(s.amount, pic.divisor);
       var on = s.label === dashSpendPick;
       return '<li' + (on ? ' class="on"' : "") + '><span class="spend-sum-name">' + esc(s.label) + '</span><span class="mono spend-sum-amt">' + esc(moneyWhole(s.amount)) + " · " + esc(p == null ? "—" : pctWhole(p)) + "</span></li>";
@@ -5917,9 +5918,14 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     var foot = view.year
       ? ((view.partial ? "Estimate, based on " + view.months + (view.months === 1 ? " month" : " months") + ". " : "") + "Each percent is of " + moneyWhole(pic.divisor) + " of the year's income. Amounts are not scaled to 100%.")
       : ("Planned for " + (pic.period || view.title) + ". Each percent is of " + moneyWhole(pic.divisor) + tail + ". Amounts are not scaled to 100%.");
-    html += '<p class="caption">' + esc(foot) + "</p>";
-    if (pic.incomeWarn) html += '<p class="caption">Planned income may already include deductions; check your budget income.</p>';
-    if (pic.shortfall > 0) html += '<p class="caption">Shortfall ' + moneyWhole(pic.shortfall) + ": planned amounts are over what this chart divides by.</p>";
+    var notes = '<p class="caption">' + esc(foot) + "</p>";
+    if (pic.incomeWarn) notes += '<p class="caption">Planned income may already include deductions; check your budget income.</p>';
+    if (pic.shortfall > 0) notes += '<p class="caption">Shortfall ' + moneyWhole(pic.shortfall) + ": planned amounts are over what this chart divides by.</p>";
+    html += '<div class="spend-break' + (dashSpendBreak ? " open" : "") + '">' +
+      '<button type="button" class="spend-break-btn" data-dash="spend-break" aria-expanded="' + (dashSpendBreak ? "true" : "false") + '" aria-controls="spend-break-body">' +
+      '<span class="spend-break-label">Breakdown</span><span class="spend-break-chev" aria-hidden="true"></span></button>' +
+      '<div class="spend-break-body" id="spend-break-body"' + (dashSpendBreak ? "" : ' aria-hidden="true"') + '><div class="spend-break-inner">' +
+      sum + notes + "</div></div></div>";
     return html + "</section>";
   }
   function dashSavingsTrendHtml(embed) {
@@ -6053,6 +6059,18 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     if (!t || t.tagName === "INPUT") return;
     var k = t.getAttribute("data-dash"), d = dashState();
     e.preventDefault(); e.stopPropagation();
+    if (k === "spend-break") {
+      dashSpendBreak = !dashSpendBreak;
+      var wrapB = t.closest(".spend-break");
+      var bodyB = wrapB && wrapB.querySelector(".spend-break-body");
+      if (wrapB && bodyB) {
+        wrapB.classList.toggle("open", dashSpendBreak);
+        t.setAttribute("aria-expanded", dashSpendBreak ? "true" : "false");
+        if (dashSpendBreak) bodyB.removeAttribute("aria-hidden");
+        else bodyB.setAttribute("aria-hidden", "true");
+      }
+      return;
+    }
     if (k === "spend-clear") {
       if (!dashSpendPick) return;
       var screenC = document.getElementById("screen");
@@ -19609,7 +19627,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   }
 
   /* V37.5.14 Profile › Data: Excel, PDF report, full backup / restore (all local) ---- */
-  var APP_VERSION = "37.5.150";
+  var APP_VERSION = "37.5.151";
   /* Feedback is a plain mailto: the user's own email app sends it; nothing is tracked or sent by the app. */
   function feedbackMailto() {
     var body = "What were you doing?\n\n\nWhat happened?\n\n\nWhat did you expect?\n\n";
