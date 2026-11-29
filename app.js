@@ -5897,8 +5897,6 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     html += '<p class="spend-hero-amt mono">' + esc(moneyWhole(headAmt)) + '</p><p class="spend-hero-cap">' + esc(headCap) + "</p>" +
       (headPct ? '<p class="spend-hero-pct">' + esc(headPct) + "</p>" : "");
     var barMax = 112;
-    var avgAmt = barSlices.length ? totalAmt / barSlices.length : 0;
-    var avgPx = maxAmt > 0 ? Math.max(2, Math.round((avgAmt / maxAmt) * barMax)) : 2;
     html += '<div class="spend-plot' + (picked ? " has-pick" : "") + '"><div class="spend-cols" role="group" aria-label="Spending by category">' + barSlices.map(function (s) {
       var p = allocPct(s.amount, pic.divisor);
       var h = Math.max(12, Math.round((s.amount / maxAmt) * barMax));
@@ -5909,9 +5907,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
         '<span class="spend-bar' + (s.kind === "gap" || s.kind === "other" ? " dim" : "") + '" style="height:' + h + 'px"></span></span></span>' +
         '<span class="spend-foot"><span class="spend-pct">' + esc(pct) + '</span>' +
         '<span class="spend-lbl">' + esc(s.label) + "</span></span></button>";
-    }).join("") + "</div>" +
-      (picked ? "" : '<div class="spend-avg" style="bottom:' + (36 + avgPx) + 'px" aria-hidden="true"><span class="spend-avg-pill mono">' + esc(moneyWhole(avgAmt) + " (avg)") + "</span></div>") +
-      "</div>";
+    }).join("") + "</div></div>";
     html += '<ul class="spend-sum">' + barSlices.map(function (s) {
       var p = allocPct(s.amount, pic.divisor);
       var on = s.label === dashSpendPick;
@@ -19613,7 +19609,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   }
 
   /* V37.5.14 Profile › Data: Excel, PDF report, full backup / restore (all local) ---- */
-  var APP_VERSION = "37.5.148";
+  var APP_VERSION = "37.5.149";
   /* Feedback is a plain mailto: the user's own email app sends it; nothing is tracked or sent by the app. */
   function feedbackMailto() {
     var body = "What were you doing?\n\n\nWhat happened?\n\n\nWhat did you expect?\n\n";
