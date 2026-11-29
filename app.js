@@ -3664,6 +3664,19 @@
     return state.months[ymKey(state.year, state.month)];
   }
 
+  /* Most recent month before this one that already has a budget. Skipped months are not required. */
+  function earlierBudgetMonth(year, month) {
+    var best = null;
+    Object.keys(state.months || {}).forEach(function (k) {
+      var m = state.months[k];
+      if (!m || !(Number(m.year) > 0) || !(Number(m.month) >= 1 && Number(m.month) <= 12)) return;
+      if (!(m.year < year || (m.year === year && m.month < month))) return;
+      if (!(m.categories || []).length && !(m.incomes || []).length) return;
+      if (!best || m.year > best.year || (m.year === best.year && m.month > best.month)) best = m;
+    });
+    return best;
+  }
+
   function ensureMonth(year, month) {
     var key = ymKey(year, month);
     if (state.months[key]) {
@@ -3672,6 +3685,22 @@
       settleFlat(state.months[key]);
       syncAllBudgetLoansToNetWorth(state.months[key]);
       return state.months[key];
+    }
+
+    /* A month with no budget yet starts as a copy of the most recent earlier plan.
+     * Planned income lines, envelopes, lines, and planned amounts come over. Transactions do not,
+     * so received amounts stay on the month they were logged. No earlier month: the usual empty plan. */
+    var prior = earlierBudgetMonth(year, month);
+    if (prior) {
+      copyPlanFromTo(prior, { year: year, month: month });
+      state.planCopyAsked = state.planCopyAsked || {};
+      if (!state.planCopyAsked[key]) state.planCopyAsked[key] = "auto";
+      var copied = state.months[key];
+      migrateIncome(copied);
+      migrateTransactions(copied);
+      settleFlat(copied);
+      syncAllBudgetLoansToNetWorth(copied);
+      return copied;
     }
 
     var templates = DEFAULT_ENVELOPES.map(function (name) {
@@ -4496,6 +4525,10 @@
   function maybeOfferPlanCopy(fromRec, toYM) {
     var key = ymKey(toYM.year, toYM.month), dest = state.months[key];
     state.planCopyAsked = state.planCopyAsked || {};
+    if (dest && dest.freshStart) {
+      if (!state.planCopyAsked[key]) state.planCopyAsked[key] = "fresh";
+      return;
+    }
     if (!fromRec || state.planCopyAsked[key] || !(fromRec.categories || []).length) return;
     var from = MONTH_NAMES[fromRec.month - 1], to = MONTH_NAMES[toYM.month - 1];
     var modal = document.getElementById("modal");
@@ -4737,6 +4770,7 @@
     }
     /* Adding a category lives here, after the last envelope; the green + in the top bar adds a transaction. */
     html += '<button class="add-category-btn" type="button" data-act="add-category">+ Add category</button>';
+    html += '<button class="start-fresh" type="button" data-act="start-fresh">Start fresh</button>';
     return html;
   }
 
@@ -13158,6 +13192,42 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     })[0] || null;
   }
 
+  /* Zeros planned income and envelope amounts. Items, transactions, and loan fields stay. */
+  function openStartFresh() {
+    var month = monthRecord();
+    if (!month) return;
+    captureModalReturnScreenTop();
+    var label = MONTH_NAMES[month.month - 1] + " " + month.year;
+    var modal = document.getElementById("modal");
+    modal.hidden = false;
+    modal.innerHTML = '<div class="sheet start-fresh-sheet" role="dialog" aria-labelledby="start-fresh-title">' +
+      '<div class="sheet-top"><h3 id="start-fresh-title">Start fresh?</h3><button type="button" class="sheet-x" data-act="close-modal" aria-label="Close">✕</button></div>' +
+      '<p class="empty">This sets every planned amount in ' + esc(label) + " to $0. Income lines, envelopes, and transactions stay.</p>" +
+      '<div class="sheet-actions"><button type="button" data-act="close-modal">Cancel</button>' +
+      '<button class="primary" type="button" data-act="start-fresh-yes">Start fresh</button></div></div>';
+    armSheetA11y(modal);
+  }
+  function confirmStartFresh() {
+    var month = monthRecord();
+    if (!month) return;
+    (month.incomes || []).forEach(function (item) {
+      item.amount = 0;
+      delete item.autoCopy;
+    });
+    (month.categories || []).forEach(function (cat) {
+      cat.assigned = 0;
+      delete cat.autoCopy;
+      (cat.lines || []).forEach(function (line) {
+        line.assigned = 0;
+        delete line.autoCopy;
+      });
+    });
+    month.freshStart = true;
+    closeModal();
+    saveState();
+    render();
+  }
+
   function copyLastMonthOntoCurrent() {
     var src = previousPlanMonth();
     if (!src) {
@@ -19138,7 +19208,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   }
 
   /* V37.5.14 Profile › Data: Excel, PDF report, full backup / restore (all local) ---- */
-  var APP_VERSION = "37.5.137";
+  var APP_VERSION = "37.5.138";
   /* Feedback is a plain mailto: the user's own email app sends it; nothing is tracked or sent by the app. */
   function feedbackMailto() {
     var body = "What were you doing?\n\n\nWhat happened?\n\n\nWhat did you expect?\n\n";
@@ -21593,23 +21663,37 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     var planned = (m.incomes || []).reduce(function (n, i) { return n + (Number(i.amount) || 0); }, 0);
     return assigned <= 0 && planned <= 0 && !(m.transactions || []).length;
   }
+  function monthWasCopied(m) {
+    if (!m) return false;
+    var copied = false;
+    (m.categories || []).forEach(function (c) {
+      if (c && c.autoCopy) copied = true;
+      ((c && c.lines) || []).forEach(function (l) { if (l && l.autoCopy) copied = true; });
+    });
+    (m.incomes || []).forEach(function (i) { if (i && i.autoCopy) copied = true; });
+    return copied;
+  }
 
   function ensureCurrentMonthFromPlan(now) {
     now = now || currentYearMonth();
     var key = ymKey(now.year, now.month);
     var existing = state.months[key];
-    if (existing && !monthPlanIsBlank(existing)) return existing;
+    if (!existing) return ensureMonth(now.year, now.month);
+    /* Start fresh and an already-copied plan stay put, even when every amount is $0. */
+    if (existing.freshStart || monthWasCopied(existing) || !monthPlanIsBlank(existing)) return ensureMonth(now.year, now.month);
     var prior = Object.keys(state.months).map(function (k) { return state.months[k]; }).filter(function (m) {
-      return m && (m.year < now.year || (m.year === now.year && m.month < now.month)) && !monthPlanIsBlank(m);
+      return m && m !== existing && (m.year < now.year || (m.year === now.year && m.month < now.month)) && !monthPlanIsBlank(m);
     }).sort(function (a, b) {
       if (a.year !== b.year) return b.year - a.year;
       return b.month - a.month;
     })[0];
-    if (prior && (!existing || monthPlanIsBlank(existing))) {
+    if (prior) {
       copyPlanFromTo(prior, now);
-      return state.months[key];
+      state.planCopyAsked = state.planCopyAsked || {};
+      if (!state.planCopyAsked[key]) state.planCopyAsked[key] = "auto";
+      return ensureMonth(now.year, now.month);
     }
-    return ensureMonth(now.year, now.month);
+    return existing;
   }
 
   /* Create every skipped month between the latest stored month and now. */
@@ -22371,6 +22455,8 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     } else if (act === "open-settings" || act === "open-profile") openProfile();
     else if (act === "copy-month") copyBudgetOntoNext();
     else if (act === "copy-last-month") copyLastMonthOntoCurrent();
+    else if (act === "start-fresh") openStartFresh();
+    else if (act === "start-fresh-yes") confirmStartFresh();
     else if (act === "start-month") openRitual();
     else if (act === "wrap-month") { if (wrapWindowOpen(monthRecord())) openWrapMonth(); }
     else if (act === "wrap-prev-month") { var cw = carryWrapMonth(monthRecord()); if (cw) { state.year = cw.year; state.month = cw.month; saveState(); render(); openWrapMonth(); } }
