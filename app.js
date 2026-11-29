@@ -764,6 +764,15 @@
     if (mode === "spent") return spent;
     return assigned - spent;
   }
+  /* Income row follows the same three views. Remaining counts down as income transactions land. */
+  function incomeShown(planned, received) {
+    var mode = envelopeMode();
+    planned = roundCents(Number(planned) || 0);
+    received = roundCents(Number(received) || 0);
+    if (mode === "planned") return planned;
+    if (mode === "spent") return received;
+    return roundCents(planned - received);
+  }
 
   function txMatches(month, tx, query) {
     var q = String(query || "").replace(/^\s+|\s+$/g, "").toLowerCase();
@@ -4460,35 +4469,6 @@
       }, reduce || !first ? 0 : 280);
     }, hold);
   }
-  /* v37.5.72 (owner): received more than planned → one quiet, dismissible offer to raise planned income so the extra
-   * dollars can get a job. Hand-editing still works; "Not now" hides it for that month. */
-  function extraIncomeAmount(month, totals) {
-    if (!month || month.closedAt || month.extraIncomeDismissed) return 0;
-    var d = roundCents((Number(totals.received) || 0) - (Number(totals.income) || 0));
-    return d >= 1 ? d : 0;
-  }
-  function extraIncomeNudgeHtml(month, totals) {
-    var d = extraIncomeAmount(month, totals);
-    if (!d) return "";
-    return '<div class="extra-inc-nudge" role="status"><p>You received <b class="mono moss">' + esc(money(d)) + "</b> more than planned. Add it to your budget so it gets a job?</p>" +
-      '<div class="extra-inc-btns"><button type="button" class="link-btn" data-act="extra-income-dismiss">Not now</button>' +
-      '<button type="button" class="primary small" data-act="extra-income-add">Add ' + esc(money(d)) + " to income</button></div></div>";
-  }
-  function extraIncomeAnswer(add) {
-    var month = monthRecord(), d = extraIncomeAmount(month, sums(month));
-    if (add && d) {
-      month.incomes = month.incomes || [];
-      var line = month.incomes.filter(function (i) { return i.extraIncome; })[0];
-      if (line) line.amount = roundCents((Number(line.amount) || 0) + d);
-      else {
-        var now = new Date(), last = new Date(month.year, month.month, 0).getDate();
-        var day = now.getFullYear() === month.year && now.getMonth() + 1 === month.month ? now.getDate() : last;
-        month.incomes.push({ id: nextId(), name: "Extra income", amount: d, date: isoDate(month.year, month.month, day), extraIncome: true });
-      }
-      showToast("Added " + money(d) + " to income. Give it a job below.");
-    } else month.extraIncomeDismissed = true;
-    saveState(); render();
-  }
   /* After a wrap-up rolls into a new month that's still empty, ask once: copy the plan, or start blank. */
   function monthIsUntouchedPlan(m) {
     if (!m || (m.transactions || []).length) return false;
@@ -4687,22 +4667,25 @@
         : !month.closedAt && ltb === 0 && (totals.income > 0 || totals.assigned > 0) ? stampSlotHtml() : "") +
       "</section>" + wrapMonthHtml(month, totals);
     var incOpen = !!state.budgetIncomeOpen;
+    var incShown = incomeShown(totals.income, totals.received);
+    var incOver = envelopeMode() === "remaining" && incShown < -0.004;
     html += '<div class="income-fold' + (incOpen ? " open" : "") + '">' +
       '<button class="income-fold-head" type="button" data-act="toggle-budget-income" aria-expanded="' + incOpen + '">' +
       '<span class="income-fold-label"><span class="income-fold-chev" aria-hidden="true">' + (incOpen ? "▾" : "▸") + "</span> Income</span>" +
-      '<span class="mono moss">' + money(totals.income) + "</span></button>";
+      '<span class="mono ' + (incOver ? "rust" : "moss") + '" id="income-remaining">' + money(incShown) + "</span></button>";
     if (incOpen) {
-      html += '<p class="section-label">Take-home paychecks ' + helpQ("What lands in your account after tax. Gross pay lives on your Income statement.") + "</p>";
+      html += '<p class="section-label">Take-home paychecks ' + helpQ("What lands in your account after tax. Gross pay lives on your Income statement. Remaining is planned minus the income you’ve logged.") + "</p>";
       (month.incomes || []).forEach(function (item) {
+        var lineShown = incomeShown(item.amount, receivedFor(month, item.id));
+        var lineOver = envelopeMode() === "remaining" && lineShown < -0.004;
         html += '<div class="income-row-wrap"><button class="row-btn income-row" type="button" data-act="edit-income" data-id="' + esc(item.id) + '">' +
           '<div class="row"><div><div class="name">' + esc(item.name || "Paycheck 1") + "</div></div>" +
-          "<span class='mono moss' role='button' tabindex='0' data-act='edit-income' data-focus='amount' data-id='" + item.id + "' aria-label='Edit " + esc(item.name || "Paycheck 1") + " amount'>" + money(item.amount) + "</span></div></button>" +
+          "<span class='mono " + (lineOver ? "rust" : "moss") + "' role='button' tabindex='0' data-act='edit-income' data-focus='amount' data-id='" + item.id + "' aria-label='" + esc(envelopeMode() + " " + money(lineShown) + " for " + (item.name || "Paycheck 1")) + "'>" + money(lineShown) + "</span></div></button>" +
           docCueHtml("income") + "</div>";
       });
       html += '<button class="add-line income-add" type="button" data-act="add-income">+ Add paycheck</button>';
     }
     html += "</div>";
-    html += extraIncomeNudgeHtml(month, totals);
     html +=
       '<p class="section-label">Envelopes ' + helpQ("Tap a line’s name or assigned amount to change it. Hold an envelope’s name to edit it; ⇅ at the top reorders envelopes and moves lines between them. Stamp rule: income > 0 and leftover exactly $0. On an empty month, copy last month’s assigned dollars and paychecks. Spending never copies.") + '</p>';
     var ordered = sortedCategories(month);
@@ -19155,7 +19138,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   }
 
   /* V37.5.14 Profile › Data: Excel, PDF report, full backup / restore (all local) ---- */
-  var APP_VERSION = "37.5.135";
+  var APP_VERSION = "37.5.137";
   /* Feedback is a plain mailto: the user's own email app sends it; nothing is tracked or sent by the app. */
   function feedbackMailto() {
     var body = "What were you doing?\n\n\nWhat happened?\n\n\nWhat did you expect?\n\n";
@@ -22470,7 +22453,6 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       [].forEach.call(document.querySelectorAll("[data-act=set-theme]"), function (b) { var on = b === actEl; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on ? "true" : "false"); });
     }
     else if (act === "debt-open") { openDebtCalc(); }
-    else if (act === "extra-income-add" || act === "extra-income-dismiss") extraIncomeAnswer(act === "extra-income-add");
     else if (act === "plan-copy-yes" || act === "plan-copy-blank" || act === "plan-copy-keep") {
       answerPlanCopy(act === "plan-copy-yes" ? true : act === "plan-copy-keep" ? "keep" : false);
     }
