@@ -4444,7 +4444,7 @@ body.night .sheet-delete,.night .sheet-delete{border-color:#ff8a80;color:#ff8a80
 .spend-pct{font-size:calc(10px * var(--fs-scale));line-height:1.1;color:var(--muted)}
 .spend-lbl{display:block;width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center;font-size:calc(11px * var(--fs-scale));line-height:1.15;color:var(--ink)}
 .spend-avg{position:absolute;left:0;right:0;border-top:1.5px dashed var(--muted);pointer-events:none}
-.spend-avg-pill{position:absolute;right:0;top:0;transform:translateY(-50%);padding:2px 6px;border-radius:999px;background:var(--ink);color:var(--paper);font-size:calc(10px * var(--fs-scale));line-height:1.3;white-space:nowrap}
+.spend-avg-pill{position:absolute;left:0;top:0;transform:translateY(-100%);margin-top:-3px;padding:2px 6px;border-radius:999px;background:var(--ink);color:var(--paper);font-size:calc(10px * var(--fs-scale));line-height:1.3;white-space:nowrap}
 .spend-sum{list-style:none;margin:8px 0 0;padding:0}
 .spend-sum li{display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding:7px 2px;border-top:1px solid var(--rule);font:calc(14px * var(--fs-scale)) var(--ui);color:var(--ink)}
 .spend-sum li.on{background:color-mix(in srgb, var(--moss) 18%, transparent);border-radius:8px;padding:7px 8px;font-weight:650}
