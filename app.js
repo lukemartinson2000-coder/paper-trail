@@ -2479,7 +2479,7 @@
     return line;
   }
 
-  function syncBudgetLoanToNetWorth(debtLine, oldName) {
+  function syncBudgetLoanToNetWorth(debtLine, oldName, force) {
     if (!debtLine || !state.worth) return null;
     var balance = Number(debtLine.loanBalance) || 0;
     var byOld = oldName ? findNwLiabilityByName(oldName) : null;
@@ -2491,6 +2491,9 @@
     }
     var existing = byOld || byNew;
     if (!existing && !(balance > 0)) return null;
+    /* Opening a month used to copy a Debt line's old balance onto the latest statement year,
+     * which put a paid-off loan back. A later $0 or a missing year stays $0 unless this save is explicit. */
+    if (existing && !force && !(liabilityDisplayBalance(existing) > 0) && liabilityEverOwed(existing)) return existing;
     var line = existing || ensureBudgetNwLiability(debtLine, oldName || debtLine.name);
     if (!line) return null;
     var year = currentWorthYear();
@@ -5574,7 +5577,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       resSpark = dashReserveSeries(res.typedCash > 0 ? res.typedCash : res.onHand);
     }
     var debt = { none: true, minSum: null, date: "" }; try { debt = dashDebtTile(); } catch (e7) {}
-    var debtNum = debt.none ? "No debt" : moneyWhole(debt.total);
+    var debtNum = debt.none ? "Debt free" : moneyWhole(debt.total);
     var debtLine = !debt.none && debt.minSum != null ? "Minimums " + moneyWhole(debt.minSum) + "/mo" : "";
     function tile(label, num, line, spark, attrs, extra) {
       return '<button type="button" class="sofi-tile" ' + attrs + '><span class="sofi-k">' + esc(label) + '</span><span class="sofi-tile-amt mono">' + num + '</span><span class="sofi-sub">' + esc(line || "") + "</span>" +
@@ -5856,6 +5859,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   }
   var dashSpendPick = null;
   var dashSpendSpan = "month";
+  var dashSpendBreak = false; /* session-only; the list and footnote start collapsed */
   function dashSpendPeriod() {
     var month = ensureMonth(state.year, state.month);
     if (dashSpendSpan !== "year") {
@@ -5908,7 +5912,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
         '<span class="spend-foot"><span class="spend-pct">' + esc(pct) + '</span>' +
         '<span class="spend-lbl">' + esc(s.label) + "</span></span></button>";
     }).join("") + "</div></div>";
-    html += '<ul class="spend-sum">' + barSlices.map(function (s) {
+    var sum = '<ul class="spend-sum">' + barSlices.map(function (s) {
       var p = allocPct(s.amount, pic.divisor);
       var on = s.label === dashSpendPick;
       return '<li' + (on ? ' class="on"' : "") + '><span class="spend-sum-name">' + esc(s.label) + '</span><span class="mono spend-sum-amt">' + esc(moneyWhole(s.amount)) + " · " + esc(p == null ? "—" : pctWhole(p)) + "</span></li>";
@@ -5917,9 +5921,14 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     var foot = view.year
       ? ((view.partial ? "Estimate, based on " + view.months + (view.months === 1 ? " month" : " months") + ". " : "") + "Each percent is of " + moneyWhole(pic.divisor) + " of the year's income. Amounts are not scaled to 100%.")
       : ("Planned for " + (pic.period || view.title) + ". Each percent is of " + moneyWhole(pic.divisor) + tail + ". Amounts are not scaled to 100%.");
-    html += '<p class="caption">' + esc(foot) + "</p>";
-    if (pic.incomeWarn) html += '<p class="caption">Planned income may already include deductions; check your budget income.</p>';
-    if (pic.shortfall > 0) html += '<p class="caption">Shortfall ' + moneyWhole(pic.shortfall) + ": planned amounts are over what this chart divides by.</p>";
+    var notes = '<p class="caption">' + esc(foot) + "</p>";
+    if (pic.incomeWarn) notes += '<p class="caption">Planned income may already include deductions; check your budget income.</p>';
+    if (pic.shortfall > 0) notes += '<p class="caption">Shortfall ' + moneyWhole(pic.shortfall) + ": planned amounts are over what this chart divides by.</p>";
+    html += '<div class="spend-break' + (dashSpendBreak ? " open" : "") + '">' +
+      '<button type="button" class="spend-break-btn" data-dash="spend-break" aria-expanded="' + (dashSpendBreak ? "true" : "false") + '" aria-controls="spend-break-body">' +
+      '<span class="spend-break-label">Breakdown</span><span class="spend-break-chev" aria-hidden="true"></span></button>' +
+      '<div class="spend-break-body" id="spend-break-body"' + (dashSpendBreak ? "" : ' aria-hidden="true"') + '><div class="spend-break-inner">' +
+      sum + notes + "</div></div></div>";
     return html + "</section>";
   }
   function dashSavingsTrendHtml(embed) {
@@ -6053,6 +6062,18 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     if (!t || t.tagName === "INPUT") return;
     var k = t.getAttribute("data-dash"), d = dashState();
     e.preventDefault(); e.stopPropagation();
+    if (k === "spend-break") {
+      dashSpendBreak = !dashSpendBreak;
+      var wrapB = t.closest(".spend-break");
+      var bodyB = wrapB && wrapB.querySelector(".spend-break-body");
+      if (wrapB && bodyB) {
+        wrapB.classList.toggle("open", dashSpendBreak);
+        t.setAttribute("aria-expanded", dashSpendBreak ? "true" : "false");
+        if (dashSpendBreak) bodyB.removeAttribute("aria-hidden");
+        else bodyB.setAttribute("aria-hidden", "true");
+      }
+      return;
+    }
     if (k === "spend-clear") {
       if (!dashSpendPick) return;
       var screenC = document.getElementById("screen");
@@ -6756,21 +6777,42 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     var alias = { car: "auto", auto: "car", vehicle: "auto", vehicles: "auto" };
     return alias[a] === b || alias[b] === a;
   }
-  function liabilityDisplayBalance(line) {
-    if (!line) return 0;
-    if ((Number(line.loanBalance) || 0) > 0) return Number(line.loanBalance);
+  /* Current balance is the latest real net-worth year, not the last year that was still above $0.
+   * A blank column (the year in progress, or a year added before anyone typed) is not a payoff.
+   * An all-zero column with no typed stamp is the same: Add year must not wipe every loan.
+   * Once a later year has other balances, a $0 or missing cell is paid off and older years stay history. */
+  function liabilityAsOfYear(line) {
     var years = ((state.worth && state.worth.years) || []).slice().sort(function (a, b) { return b - a; });
-    var i, amt;
+    var i;
     for (i = 0; i < years.length; i++) {
       if (worthBlank(years[i])) continue;
-      amt = lineAmount(line, years[i]);
-      if (amt > 0) return amt;
+      var stamped = !!(line && line.balDates && line.balDates[years[i]]);
+      var raw = line && line.amounts ? line.amounts[years[i]] : null;
+      var present = raw != null && raw !== "";
+      var totals = { assets: 0, liabilities: 0 };
+      try { totals = worthTotals(years[i]); } catch (e) {}
+      var emptyCol = totals.assets === 0 && totals.liabilities === 0 && !stamped;
+      if (emptyCol && !(present && Number(raw) > 0)) continue;
+      return years[i];
     }
-    for (i = 0; i < years.length; i++) {
-      amt = lineAmount(line, years[i]);
-      if (amt > 0) return amt;
+    return null;
+  }
+  function liabilityEverOwed(line) {
+    if (!line) return false;
+    if ((Number(line.loanBalance) || 0) > 0 || (Number(line.loanOriginalBalance) || 0) > 0) return true;
+    var am = line.amounts || {};
+    return Object.keys(am).some(function (y) { return Number(am[y]) > 0; });
+  }
+  function liabilityDisplayBalance(line) {
+    if (!line) return 0;
+    var year = liabilityAsOfYear(line);
+    if (year != null) {
+      var amt = line.amounts ? line.amounts[year] : null;
+      if (amt == null || amt === "" || !(Number(amt) > 0)) return 0;
+      if ((Number(line.loanBalance) || 0) > 0) return Number(line.loanBalance);
+      return Number(amt);
     }
-    return 0;
+    return (Number(line.loanBalance) || 0) > 0 ? Number(line.loanBalance) : 0;
   }
   function worthLineHasMoney(line) {
     if (!line) return false;
@@ -6785,14 +6827,24 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   }
   function collectListedDebts(month) {
     var loans = [];
+    var settled = {};
+    function isSettled(stem) {
+      var keys = Object.keys(settled), i;
+      for (i = 0; i < keys.length; i++) if (debtStemsMatch(keys[i], stem)) return true;
+      return false;
+    }
     (state.worth.lines || []).forEach(function (line) {
       if (!line || line.kind !== "liability") return;
       var bal = liabilityDisplayBalance(line);
+      var stem = debtStem(line.name);
+      if (!(bal > 0)) {
+        if (liabilityEverOwed(line) || (Number(line.loanMinPayment) || 0) > 0 || (Number(line.loanApr) || 0) > 0) settled[stem] = true;
+        return;
+      }
       var apr = Number(line.loanApr) || 0;
       var min = Number(line.loanMinPayment) || 0;
-      if (!(bal > 0) && !(apr > 0) && !(min > 0)) return;
       loans.push({
-        id: line.id, source: "nw", name: line.name, stem: debtStem(line.name),
+        id: line.id, source: "nw", name: line.name, stem: stem,
         balance: bal, apr: apr,
         aprSet: line.loanApr !== "" && line.loanApr != null && isFinite(Number(line.loanApr)),
         min: min, originalBalance: Number(line.loanOriginalBalance) || 0, debtType: line.loanDebtType || ""
@@ -6803,6 +6855,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       (cat.lines || []).forEach(function (line) {
         var stem = debtStem(line.name);
         var pay = Number(line.loanMinPayment) || Number(line.assigned) || 0;
+        if (isSettled(stem)) return;
         var hit = null;
         loans.forEach(function (loan) { if (!hit && debtStemsMatch(loan.stem, stem)) hit = loan; });
         if (hit) {
@@ -6812,8 +6865,8 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
         }
         if (!debtCat) return;
         var bal = Number(line.loanBalance) || 0;
+        if (!(bal > 0)) return;
         var apr = Number(line.loanApr) || 0;
-        if (!(bal > 0) && !(apr > 0) && !(pay > 0)) return;
         loans.push({
           id: line.id, source: "envelope", name: line.name, stem: stem,
           balance: bal, apr: apr,
@@ -7823,8 +7876,17 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       if (l.source === "nw") {
         var raw = String((document.getElementById("debt-e-bal") || {}).value || "").trim();
         if (!raw) line.loanBalance = 0;
-        else if (Math.abs(bal - l.balance) > 0.005 || l.typed) line.loanBalance = bal;
-      } else line.loanBalance = bal;
+        else if (!(bal > 0)) {
+          /* Typing 0 is paid off. Clearing the field still means "use the net worth year." */
+          line.loanBalance = 0;
+          var payYear = liabilityAsOfYear(line);
+          if (payYear == null) payYear = currentWorthYear();
+          if (!line.amounts) line.amounts = {};
+          line.amounts[payYear] = 0;
+          nwStamp(line, payYear);
+        } else if (Math.abs(bal - l.balance) > 0.005 || l.typed) line.loanBalance = bal;
+      } else if (!(bal > 0)) line.loanBalance = 0;
+      else line.loanBalance = bal;
     } else {
       var name = String((document.getElementById("debt-e-name") || {}).value || "").trim() || "Loan";
       var yr = viewedWorthYear(), amounts = {}; amounts[yr] = bal;
@@ -9336,7 +9398,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     };
     debt.lines.push(newDebtLine);
     reindexLines(debt);
-    syncBudgetLoanToNetWorth(newDebtLine);
+    syncBudgetLoanToNetWorth(newDebtLine, "", true);
     saveState();
     render();
   }
@@ -19609,7 +19671,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   }
 
   /* V37.5.14 Profile › Data: Excel, PDF report, full backup / restore (all local) ---- */
-  var APP_VERSION = "37.5.150";
+  var APP_VERSION = "37.5.152";
   /* Feedback is a plain mailto: the user's own email app sends it; nothing is tracked or sent by the app. */
   function feedbackMailto() {
     var body = "What were you doing?\n\n\nWhat happened?\n\n\nWhat did you expect?\n\n";
@@ -23600,7 +23662,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
         parent.lines.push(createdLine);
         if (Object.prototype.hasOwnProperty.call(data, "feedsAccount")) setLineFeed(createdLine.name, data.feedsAccount || "");
         reindexLines(parent);
-        if (/^debt$/i.test(parent.name)) syncBudgetLoanToNetWorth(createdLine);
+        if (/^debt$/i.test(parent.name)) syncBudgetLoanToNetWorth(createdLine, "", true);
       }
     } else if (act === "save-line-item") {
       // An empty line name says so instead of silently keeping the old one.
@@ -23625,7 +23687,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
           if (Object.prototype.hasOwnProperty.call(data, "loanDebtType")) {
             editFound.line.loanDebtType = data.loanDebtType || "";
           }
-          syncBudgetLoanToNetWorth(editFound.line, priorDebtName);
+          syncBudgetLoanToNetWorth(editFound.line, priorDebtName, true);
         }
       }
     } else if (act === "save-income") {
