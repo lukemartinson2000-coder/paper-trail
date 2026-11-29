@@ -4678,7 +4678,7 @@
     /* Income folds to one line (open state saved). */
     var ltb = roundCents(totals.leftover); /* float dust (e.g. -0.0000001) read "$0.00 over budget" */
     var hMode = envelopeMode(), hKicker = "Planned", hAmt = totals.assigned, hTone = "ink";
-    if (hMode === "remaining") { hKicker = "Remaining"; hAmt = totals.assigned - totals.spent; hTone = hAmt < 0 ? "rust" : tone(hAmt); }
+    if (hMode === "remaining") { hKicker = "Remaining"; hAmt = totals.assigned - totals.spent; hTone = tone(roundCents(hAmt)); }
     else if (hMode === "spent") { hKicker = "Spent"; hAmt = totals.spent; hTone = "ink"; }
     if (totals.income > 0 && !(totals.assigned > 0) && !(totals.spent > 0)) {
       hKicker = "Left to budget";
@@ -4690,7 +4690,7 @@
     html += modeToggleHtml() +
       '<p class="left-to-budget' + (ltb < 0 ? " over" : everyJob ? " zero" : "") + (!everyJob && ltb !== 0 && !month.closedAt ? " ltb-pin" : "") + '" id="left-to-budget">' +
       (ltb > 0 ? '<span class="mono moss">' + money(ltb) + "</span> left to budget"
-        : ltb < 0 ? '<span class="mono rust">' + money(-ltb) + "</span> over budget"
+        : ltb < 0 ? '<span class="mono rust">' + money(ltb) + "</span> over budget"
         : everyJob ? "Every dollar has a job" : "") + "</p>"; /* No line on an empty month */
     html +=
       '<section class="hero budget-hero" data-mode="' + hMode + '">' +
@@ -4726,7 +4726,7 @@
       var assigned = catAssigned(cat);
       var spent = spentFor(month, cat.id);
       var shown = envelopeAmount(assigned, spent);
-      var amountClass = envelopeMode() === "remaining" && shown >= 0 ? tone(shown) : "ink";
+      var amountClass = envelopeMode() === "remaining" ? tone(roundCents(shown)) : "ink";
       /* The inclusion column sits under the Savings total, on the left. It stays collapsed until the chevron opens it. A green check means the line counts. */
       var savGroup = cat.system === "savings";
       var savOpen = savGroup && savCountOpen;
@@ -4744,6 +4744,7 @@
       (isFlat(cat) ? [] : sortedLines(cat)).forEach(function (line, lineIndex) {
         var lineSpent = spentOnLine(month, line.id);
         var lineShown = envelopeAmount(Number(line.assigned) || 0, lineSpent);
+        var lineClass = envelopeMode() === "remaining" ? tone(roundCents(lineShown)) : "ink";
         html += '<div class="envelope-line">';
         html += '<div class="envelope-line-head">';
         if (savShowMarker(cat, line)) html += savMarkHtml(cat, line);
@@ -4754,7 +4755,7 @@
           : /401/.test(String(line.name || "").toLowerCase()) ? "k401"
           : "";
         if (cueKind) html += docCueHtml(cueKind, line.id, line.name);
-        html += '<button class="line-assigned-btn" type="button" data-act="edit-line-item" data-focus="assigned" data-id="' +
+        html += '<button class="line-assigned-btn ' + lineClass + '" type="button" data-act="edit-line-item" data-focus="assigned" data-id="' +
           line.id + '" aria-label="' + esc(envelopeMode() + " " + money(lineShown) + " for " + line.name) + '">' +
           money(lineShown) + "</button>";
         html += "</div>";
@@ -19344,7 +19345,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   }
 
   /* V37.5.14 Profile › Data: Excel, PDF report, full backup / restore (all local) ---- */
-  var APP_VERSION = "37.5.140";
+  var APP_VERSION = "37.5.141";
   /* Feedback is a plain mailto: the user's own email app sends it; nothing is tracked or sent by the app. */
   function feedbackMailto() {
     var body = "What were you doing?\n\n\nWhat happened?\n\n\nWhat did you expect?\n\n";
