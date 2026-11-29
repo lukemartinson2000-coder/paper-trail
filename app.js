@@ -5446,16 +5446,6 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     }).join(" ");
     return '<svg class="sofi-spark' + (down ? " down" : "") + '" viewBox="0 0 ' + w + " " + h + '" preserveAspectRatio="none" aria-hidden="true"><polyline points="' + pts + '" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   }
-  function dashSrSeries() {
-    var cym = currentYearMonth(), pts = [];
-    for (var m = 1; m <= cym.month; m++) {
-      var rec = state.months && state.months[ymKey(cym.year, m)];
-      if (!rec) continue;
-      var r = null; try { r = dashSavingsRate(rec); } catch (e) {}
-      if (r && r.rate != null && isFinite(r.rate)) pts.push({ m: m, v: r.rate });
-    }
-    return pts;
-  }
   function dashIncomeShown() {
     var inc = dashIncome(), yr = inc ? inc.year : currentYearMonth().year, fy = null;
     try { fy = yearTakeHomeSoFar(yr); } catch (e) {}
@@ -5567,14 +5557,13 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       (nwText ? '<span class="sofi-sub ' + (nwDown ? "rust" : "moss") + '">' + esc(nwText) + "</span>" : '<span class="sofi-sub"></span>') +
       "</button>" +
       '<div class="sofi-top">';
-    var dsr = null; try { dsr = dashSavingsRate(); } catch (e3) {}
-    var srText = dashSavingsRateText(dsr);
-    var srPts = []; try { srPts = dashSrSeries(); } catch (e4) {}
+    var ysr = null; try { ysr = yearSavingsRate(state.year); } catch (e3) {}
+    var srText = ysr && ysr.rate != null ? pctWhole(ysr.rate) : "—";
     var srLine = "";
-    if (srText !== "—" && srPts.length >= 2) {
-      var prev = srPts[srPts.length - 2];
-      srLine = "vs " + MONTH_NAMES[prev.m - 1].slice(0, 3) + " " + pctWhole(prev.v);
-    } else if (srText !== "—" && dsr && dsr.canonical && dsr.canonical.period) srLine = dsr.canonical.period;
+    if (ysr && ysr.canonical && ysr.rate != null) {
+      var src = ysr.canonical.source;
+      srLine = src === "stub" ? "from your pay stub" : src === "typed" ? "Typed-in pay" : (ysr.canonical.partial || ysr.partial ? "This year · estimate" : "This year");
+    }
     var inc = null; try { inc = dashIncomeShown(); } catch (e5) {}
     var incSeries = inc ? dashIncomeSeries(inc.year) : [];
     var res = null; try { res = reservesModel(ensureMonth(state.year, state.month)); } catch (e6) {}
@@ -5592,7 +5581,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
         (extra ? '<span class="sofi-sub">' + esc(extra) + "</span>" : "") + dashSparkSvg(spark, false) + "</button>";
     }
     html += '<div class="sofi-grid">' +
-      tile("Savings rate", srText, srLine, srPts.map(function (p) { return p.v; }), 'data-act="sav-details" data-sav="month" data-year="' + state.year + '" data-month="' + state.month + '"') +
+      tile("Savings rate", srText, srLine, [], 'data-act="sav-details" data-sav="year" data-year="' + state.year + '"') +
       tile("Income", inc ? moneyWhole(inc.amount) : "—", inc ? inc.line : "", incSeries, 'data-dash="income-open"') +
       tile("Emergency reserves", resNum, resLine, resSpark, 'data-dash="reserves-open"') +
       tile("Debt", debtNum, debtLine, [], 'data-act="debt-open"', debt.none ? "" : debt.date) +
@@ -5866,12 +5855,25 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     return amount / divisor;
   }
   var dashSpendPick = null;
-  function dashSpendByCategoryHtml() {
+  var dashSpendSpan = "month";
+  function dashSpendPeriod() {
     var month = ensureMonth(state.year, state.month);
-    var pic = allocMonth(month);
-    var label = MONTH_NAMES[month.month - 1] + " " + month.year;
-    var html = '<section class="dash-card dash-spendcat spend-hero" id="dash-spendcat"><p class="dash-k">Spending by category · ' + esc(label) + "</p>";
-    if (!(pic.divisor > 0)) return html + '<p class="spend-empty">No planned income for this month, so there is nothing to divide.</p></section>';
+    if (dashSpendSpan !== "year") {
+      var pic = allocMonth(month);
+      return { pic: pic, title: MONTH_NAMES[month.month - 1] + " " + month.year, year: false, partial: false, months: 1 };
+    }
+    var yPic = allocYear(month.year);
+    return { pic: { slices: yPic.slices, divisor: yPic.divisor, period: String(month.year), of: yPic.of || "", incomeWarn: false, shortfall: 0 }, title: String(month.year), year: true, partial: !!yPic.partial, months: yPic.months };
+  }
+  function dashSpendByCategoryHtml() {
+    var view = dashSpendPeriod();
+    var pic = view.pic;
+    var html = '<section class="dash-card dash-spendcat spend-hero" id="dash-spendcat"><div class="spend-head"><p class="dash-k">Spending by category</p>' +
+      '<div class="spend-seg" role="group" aria-label="Spending period">' +
+      '<button type="button" data-dash="spend-span" data-span="month" aria-pressed="' + (view.year ? "false" : "true") + '"' + (view.year ? "" : ' class="on"') + '>Month</button>' +
+      '<button type="button" data-dash="spend-span" data-span="year" aria-pressed="' + (view.year ? "true" : "false") + '"' + (view.year ? ' class="on"' : "") + '>Year</button>' +
+      "</div></div><p class=\"spend-when\">" + esc(view.title + (view.year && view.partial ? " · estimate" : "")) + "</p>";
+    if (!(pic.divisor > 0)) return html + '<p class="spend-empty">No planned income for this ' + (view.year ? "year" : "month") + ", so there is nothing to divide.</p></section>";
     var barSlices = pic.slices.slice();
     if (barSlices.length > 6) {
       var restAmt = roundCents(barSlices.slice(6).reduce(function (n, s) { return n + s.amount; }, 0));
@@ -5880,7 +5882,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     }
     if (dashSpendPick && !barSlices.some(function (s) { return s.label === dashSpendPick; })) dashSpendPick = null;
     var maxAmt = Math.max.apply(null, barSlices.map(function (s) { return s.amount; }).concat([1]));
-    var ofWhat = pic.of.indexOf("paycheck") >= 0 ? "planned income + paycheck deductions" : "planned income";
+    var ofWhat = view.year ? "the year's income" : (pic.of.indexOf("paycheck") >= 0 ? "planned income + paycheck deductions" : "planned income");
     html += '<div class="spend-cols" role="group" aria-label="Spending by category">' + barSlices.map(function (s) {
       var p = allocPct(s.amount, pic.divisor);
       var h = Math.max(12, Math.round((s.amount / maxAmt) * 112));
@@ -5898,7 +5900,10 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       html += '<p class="spend-detail on">' + esc(picked.label + " · " + formatMoney(picked.amount, 2) + " · " + (pp == null ? "—" : pctWhole(pp)) + " of " + ofWhat) + "</p>";
     } else html += '<p class="spend-detail">Tap a bar for details</p>';
     var tail = pic.of.indexOf("paycheck") >= 0 ? " planned income + paycheck deductions" : " planned income";
-    html += '<p class="caption">Planned for ' + esc(pic.period || label) + ". Each percent is of " + moneyWhole(pic.divisor) + tail + ". Amounts are not scaled to 100%.</p>";
+    var foot = view.year
+      ? ((view.partial ? "Estimate, based on " + view.months + (view.months === 1 ? " month" : " months") + ". " : "") + "Each percent is of " + moneyWhole(pic.divisor) + " of the year's income. Amounts are not scaled to 100%.")
+      : ("Planned for " + (pic.period || view.title) + ". Each percent is of " + moneyWhole(pic.divisor) + tail + ". Amounts are not scaled to 100%.");
+    html += '<p class="caption">' + esc(foot) + "</p>";
     if (pic.incomeWarn) html += '<p class="caption">Planned income may already include deductions; check your budget income.</p>';
     if (pic.shortfall > 0) html += '<p class="caption">Shortfall ' + moneyWhole(pic.shortfall) + ": planned amounts are over what this chart divides by.</p>";
     return html + "</section>";
@@ -6034,6 +6039,17 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     if (!t || t.tagName === "INPUT") return;
     var k = t.getAttribute("data-dash"), d = dashState();
     e.preventDefault(); e.stopPropagation();
+    if (k === "spend-span") {
+      var span = t.getAttribute("data-span") === "year" ? "year" : "month";
+      if (dashSpendSpan === span) return;
+      var screenS = document.getElementById("screen");
+      var holdS = screenS ? screenS.scrollTop : 0;
+      dashSpendSpan = span;
+      render();
+      var scS = document.getElementById("screen");
+      if (scS) scS.scrollTop = holdS;
+      return;
+    }
     if (k === "spend-pick") {
       var pick = t.getAttribute("data-key");
       var screen = document.getElementById("screen");
@@ -19543,7 +19559,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   }
 
   /* V37.5.14 Profile › Data: Excel, PDF report, full backup / restore (all local) ---- */
-  var APP_VERSION = "37.5.144";
+  var APP_VERSION = "37.5.145";
   /* Feedback is a plain mailto: the user's own email app sends it; nothing is tracked or sent by the app. */
   function feedbackMailto() {
     var body = "What were you doing?\n\n\nWhat happened?\n\n\nWhat did you expect?\n\n";

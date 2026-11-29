@@ -4415,6 +4415,12 @@ body.night .sheet-delete,.night .sheet-delete{border-color:#ff8a80;color:#ff8a80
 .sofi-chart-wrap{margin:0 0 14px}
 .sofi-chart-wrap .sofi-chart{background:var(--card);border:1px solid var(--rule);border-radius:18px;padding:12px 14px 14px;margin:0}
 .spend-hero{border-radius:22px;padding:16px 12px 12px;margin:0 0 10px}
+.spend-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.spend-head .dash-k{margin:0;min-width:0}
+.spend-when{margin:2px 0 0;font:500 calc(12px * var(--fs-scale)) var(--ui);color:var(--muted)}
+.spend-seg{display:inline-flex;flex:0 0 auto;border:1px solid var(--rule);border-radius:999px;padding:2px;background:var(--paper)}
+.spend-seg button{border:0;background:transparent;border-radius:999px;padding:4px 10px;font:600 calc(12px * var(--fs-scale)) var(--ui);color:var(--muted);cursor:pointer}
+.spend-seg button.on{background:var(--card);color:var(--ink);box-shadow:0 0 0 1px var(--rule)}
 .spend-empty{margin:10px 2px 4px;color:var(--muted);font:calc(15px * var(--fs-scale)) var(--ui)}
 .spend-cols{display:flex;align-items:flex-end;gap:4px;height:200px;margin:8px 0 2px}
 .spend-col{flex:1 1 0;min-width:0;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:2px;border:0;background:transparent;color:inherit;padding:0;cursor:pointer;font:inherit}
