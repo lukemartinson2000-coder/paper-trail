@@ -391,7 +391,7 @@ body.night .stamp-emblem .shadow { opacity: 0.4; }
 .envelope-head .mono,
 .envelope-head .env-flat-amt,
 .envelope-line-head .line-assigned-btn { white-space: nowrap; flex-shrink: 0; }
-.envelope-line-head button.line-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.envelope-line-head button.line-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
 .hero-amount.rust,
 .envelope-head .mono.rust,
 .line-assigned-btn.rust,
