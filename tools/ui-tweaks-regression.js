@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* Narrow checks for the sheet tweaks through 37.5.165. Synthetic demo numbers only.
+/* Narrow checks for the sheet tweaks through 37.5.166. Synthetic demo numbers only.
  * Savings rows line up with other envelopes until the count toggle opens.
  * Transactions has one add control. The transaction sheet puts the budget
  * item above the note and keeps its frame steady.
@@ -161,7 +161,7 @@ function versionLockstep() {
   const a = (app.match(/APP_VERSION = "([^"]+)"/) || [])[1];
   const s = (sw.match(/VERSION = "([^"]+)"/) || [])[1];
   const h = [...new Set(html.match(/(?<![\d.])37\.\d+\.\d+(?:\.\d+)?(?!\d|\.\d)/g) || [])];
-  return { app: a, sw: s, index: h, ok: a === "37.5.165" && a === s && h.length === 1 && h[0] === a };
+  return { app: a, sw: s, index: h, ok: a === "37.5.166" && a === s && h.length === 1 && h[0] === a };
 }
 
 (async () => {
@@ -280,13 +280,13 @@ function versionLockstep() {
       if (!near(sv.folded.nameDelta, 0)) fail.push("closed savings names are not aligned with Food " + sv.folded.nameDelta);
       if (!near(sv.folded.amtDelta, 0)) fail.push("closed savings amounts are not aligned " + sv.folded.amtDelta);
       if (!sv.folded.hidden || sv.folded.width > 2) fail.push("checks take space while closed " + JSON.stringify(sv.folded));
-      if (sv.folded.expanded !== "false" || sv.folded.label !== "Show which lines count towards the savings rate") fail.push("toggle label " + sv.folded.label);
-      if (!/Count towards savings rate/.test(sv.folded.header) || !sv.folded.help) fail.push("header/help changed " + sv.folded.header);
+      if (sv.folded.expanded !== "false" || sv.folded.label !== "Show which lines count towards retirement savings") fail.push("toggle label " + sv.folded.label);
+      if (!/Count towards retirement savings/.test(sv.folded.header) || !sv.folded.help) fail.push("header/help changed " + sv.folded.header);
       if (!(sv.opened.shifted >= 16 && sv.opened.shifted <= 30)) fail.push("open shift " + sv.opened.shifted);
       if (!sv.opened.amtStill || !sv.opened.foodAmtStill || !sv.opened.headStill || !sv.opened.scroll) fail.push("open moved header, other amounts, or scroll " + JSON.stringify(sv.opened));
       if (!(sv.opened.mid > 0.05 && sv.opened.mid < 0.98) || !sv.opened.midMoved) fail.push("shift/fade was not in progress " + sv.opened.mid);
       if (sv.opened.header !== sv.folded.header || !sv.opened.help) fail.push("header changed when opened");
-      if (sv.opened.expanded !== "true" || sv.opened.label !== "Hide which lines count towards the savings rate") fail.push("open label " + sv.opened.label);
+      if (sv.opened.expanded !== "true" || sv.opened.label !== "Hide which lines count towards retirement savings") fail.push("open label " + sv.opened.label);
       const house = sv.opened.marks.filter((m) => m.name === "House fund")[0];
       const vac = sv.opened.marks.filter((m) => m.name === "Vacation")[0];
       if (!house || !house.check || !house.shown || house.pressed !== "true" || /\b(In|Out)\b/.test(house.text)) fail.push("counted check " + JSON.stringify(house));

@@ -4485,19 +4485,22 @@ body.night .sheet-delete,.night .sheet-delete{border-color:#ff8a80;color:#ff8a80
 .spend-hero-cap{margin:2px 0 0;font:600 calc(11px * var(--fs-scale)) var(--ui);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 .spend-hero-pct{margin:2px 0 0;font:500 calc(13px * var(--fs-scale)) var(--ui);color:var(--ink)}
 .spend-plot{position:relative;margin:8px 0 2px}
-.spend-cols{display:flex;align-items:stretch;gap:4px;height:176px}
+.spend-cols{display:flex;align-items:stretch;gap:8px;height:184px}
 .spend-col{flex:1 1 0;min-width:0;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;border:0;background:transparent;color:inherit;padding:0;cursor:pointer;font:inherit}
 .spend-track{height:128px;width:100%;display:flex;align-items:flex-end;justify-content:center}
 .spend-stack{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;width:100%}
-.spend-amt{max-width:100%;overflow:hidden;font-size:calc(10px * var(--fs-scale));line-height:1.1;color:var(--ink);white-space:nowrap}
+.spend-amt{max-width:100%;overflow:visible;font-size:calc(13px * var(--fs-scale));font-weight:650;line-height:1.15;letter-spacing:-.02em;color:var(--ink);white-space:nowrap}
 .spend-bar{display:block;width:min(26px,78%);border-radius:7px 7px 3px 3px;background:var(--moss)}
-.spend-foot{height:36px;width:100%;display:flex;flex-direction:column;align-items:center}
+.spend-foot{min-height:44px;width:100%;display:flex;flex-direction:column;align-items:center;gap:2px}
 .spend-plot.has-pick .spend-col:not(.on) .spend-bar{opacity:.28}
 .spend-plot.has-pick .spend-col:not(.on) .spend-amt,.spend-plot.has-pick .spend-col:not(.on) .spend-lbl,.spend-plot.has-pick .spend-col:not(.on) .spend-pct{opacity:.45}
 .spend-col.on .spend-bar{box-shadow:0 0 0 2px var(--ink)}
 .spend-col.on .spend-lbl{font-weight:700}
-.spend-pct{font-size:calc(10px * var(--fs-scale));line-height:1.1;color:var(--muted)}
-.spend-lbl{display:block;width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center;font-size:calc(11px * var(--fs-scale));line-height:1.15;color:var(--ink)}
+.spend-pct{font-size:calc(12px * var(--fs-scale));line-height:1.15;color:var(--muted)}
+.spend-lbl{display:block;width:100%;overflow:hidden;text-align:center;font-size:calc(11px * var(--fs-scale));line-height:1.15;color:var(--ink);white-space:normal}
+.spend-other{margin:10px 2px 0;padding-top:8px;border-top:1px solid var(--rule)}
+.spend-other-h{margin:0 0 2px;font:650 calc(14px * var(--fs-scale)) var(--ui);color:var(--ink)}
+.tax-bars .spend-bar{width:min(36px,70%)}
 .spend-break{margin:8px 0 0;border-top:1px solid var(--rule)}
 .spend-break-btn{display:flex;width:100%;align-items:center;justify-content:space-between;gap:8px;margin:0;padding:10px 2px;border:0;background:transparent;color:var(--ink);font:650 calc(14px * var(--fs-scale)) var(--ui);text-align:left;cursor:pointer;min-height:40px}
 .spend-break-btn:focus-visible{outline:2px solid var(--moss);outline-offset:2px;border-radius:8px}
@@ -4994,7 +4997,9 @@ button.left-to-budget { display: block; width: calc(100% - 32px); border: 0; bac
 .budget-ltb-row { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0 12px 10px; min-height: 56px; position: relative; }
 .budget-ltb-row .left-to-budget { margin: 0; flex: 1; }
 .budget-ltb-row button.left-to-budget { width: auto; }
-.budget-ltb-row.has-stamp .stamp { position: absolute; right: 0; top: 0; }
+/* The stamp sits in the row, not on top of the holly strip or the card below. */
+.budget-ltb-row.has-stamp { margin: 12px 12px 18px; padding: 6px 2px; z-index: 2; overflow: visible; align-items: center; }
+.budget-ltb-row.has-stamp .stamp { position: relative; top: auto; right: auto; flex: 0 0 auto; margin: 2px 0 2px 8px; z-index: 2; }
 .b-card-head-row { display: flex; align-items: center; gap: 8px; }
 .b-card-head-row .b-card-head { flex: 1; width: auto; }
 .b-card-amt { margin-left: auto; border: 0; background: transparent; padding: 6px 2px; min-height: 44px; font: 650 calc(18px * var(--fs-scale)) var(--ui); font-variant-numeric: tabular-nums; cursor: pointer; color: inherit; }
@@ -5008,8 +5013,8 @@ button.left-to-budget { display: block; width: calc(100% - 32px); border: 0; bac
   50% { opacity: .75; }
   100% { transform: translate3d(16px, 72vh, 0) rotate(70deg); opacity: 0; }
 }
-.b-card { position: relative; z-index: 1; margin: 0 12px 10px; background: var(--card); border: 1px solid var(--rule); border-radius: 16px; padding: 8px 12px 6px; }
-.b-card.envelope { display: block; border-bottom: 0; }
+.b-card { position: relative; z-index: 1; margin: 0 12px 10px; background: var(--card); border: 1px solid color-mix(in srgb, var(--ink) 34%, var(--rule)); border-radius: 16px; padding: 8px 12px 6px; box-shadow: none; }
+.b-card.envelope { display: block; border-bottom: 1px solid color-mix(in srgb, var(--ink) 34%, var(--rule)); }
 .b-card-head { display: flex; width: 100%; align-items: baseline; justify-content: space-between; gap: 10px; min-height: 44px; border: 0; background: transparent; color: inherit; padding: 4px 2px; cursor: pointer; text-align: left; font: inherit; }
 .b-card-name { font-family: var(--serif); font-size: calc(20px * var(--fs-scale)); font-weight: 650; letter-spacing: -.02em; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .b-card-head .mono { font-size: calc(18px * var(--fs-scale)); font-weight: 650; }
@@ -6077,7 +6082,7 @@ body.season-bg.season-dec .tab-bar { background: rgba(252, 248, 242, 0.96); }
 .season-sprig { width: 22px; height: 16px; display: inline-block; margin-right: 4px; vertical-align: -2px; }
 .season-sprig svg { width: 100%; height: 100%; display: block; }
 .season-acc.s-holly { width: 26px; height: 20px; } .season-acc.s-flake { width: 16px; height: 16px; }
-.season-santa { position: absolute; top: 22px; left: 0; width: 132px; height: 62px; pointer-events: none; z-index: 5; animation: santa-cross 8s linear both; }
+.season-santa { position: absolute; top: 88px; left: 0; width: 132px; height: 62px; pointer-events: none; z-index: 4; animation: santa-cross 8s linear both; }
 .season-santa svg { width: 100%; height: 100%; display: block; }
 @keyframes santa-cross { from { transform: translateX(-160px); } to { transform: translateX(420px); } }
 .season-santa svg, .season-santa .sleigh-spark { animation: santa-bob 1.8s ease-in-out infinite; }
@@ -6160,3 +6165,38 @@ body.night .ed-pad .ed-done { color: rgb(18, 19, 21); }
 .season-fx-p { transition: opacity 2.5s ease; }
 .season-fx.fx-stop .season-fx-p { opacity: 0; }
 .season-fx.fx-dead .season-fx-p { animation: none; will-change: auto; opacity: 0; }
+
+/* Preview-only palettes. Turned on with ?mock= and never saved as the theme. */
+html[data-mock="sofi-light"] body {
+  --paper: #F3F6F8; --card: #FFFFFF; --highlight: #E7F6F5;
+  --ink: #12181C; --muted: #5C6E78; --rule: #C5D2D8;
+  --moss: #008C8A; --gold: #0B6E6C; --plum: #3D6F8F;
+  --stamp: #008C8A; --rose: #C4475B; --berry: #C4475B; --danger: #C4475B; --rust: #C4475B;
+  --shadow: rgba(16, 40, 48, 0.12);
+  color-scheme: light; background: #E7EEF1; color: var(--ink);
+}
+html[data-mock="sofi-dark"] body {
+  --paper: #0E1519; --card: #182228; --highlight: #203038;
+  --ink: #F4F8F8; --muted: #9BB0B8; --rule: #2E424C;
+  --moss: #2ED3C6; --gold: #7EE0D6; --plum: #8FB8D8;
+  --stamp: #2ED3C6; --rose: #F0A0B0; --berry: #F0A0B0; --danger: #F0A0B0; --rust: #F0A0B0;
+  --shadow: rgba(0, 0, 0, 0.45);
+  color-scheme: dark; background: #0E1519; color: var(--ink);
+}
+html[data-mock="mg-light"] body {
+  --paper: #F7F3EA; --card: #FFFBF3; --highlight: #F0E6D2;
+  --ink: #1C2820; --muted: #6A5C46; --rule: #D9CDB6;
+  --moss: #1B6B43; --gold: #A67C14; --plum: #3E5C4A;
+  --stamp: #1B6B43; --rose: #A33B3B; --berry: #A33B3B; --danger: #A33B3B; --rust: #A33B3B;
+  --shadow: rgba(40, 32, 16, 0.12);
+  color-scheme: light; background: #EFE6D6; color: var(--ink);
+}
+html[data-mock="mg-dark"] body {
+  --paper: #101612; --card: #1A2420; --highlight: #24302A;
+  --ink: #F6F1E6; --muted: #C4B59A; --rule: #334038;
+  --moss: #3DDC84; --gold: #E2C16B; --plum: #8FBF9A;
+  --stamp: #E2C16B; --rose: #E7A0A0; --berry: #E7A0A0; --danger: #E7A0A0; --rust: #E7A0A0;
+  --shadow: rgba(0, 0, 0, 0.45);
+  color-scheme: dark; background: #101612; color: var(--ink);
+}
+html[data-mock] .phone { background: var(--paper); }
