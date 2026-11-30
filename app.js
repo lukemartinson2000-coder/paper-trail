@@ -4712,8 +4712,8 @@
     var modal = document.getElementById("modal");
     modal.hidden = false;
     modal.innerHTML = '<div class="sheet"><div class="sheet-top"><h3>Income this month</h3><button type="button" class="sheet-x" data-act="close-modal" aria-label="Close">✕</button></div>' +
-      '<p class="caption">What was planned and what came in for ' + esc(MONTH_NAMES[month.month - 1]) + " " + month.year + ".</p>" +
-      rows + '<p class="section-label">Transactions</p>' + txHtml +
+      '<div class="sheet-scroll"><p class="caption">What was planned and what came in for ' + esc(MONTH_NAMES[month.month - 1]) + " " + month.year + ".</p>" +
+      rows + '<p class="section-label">Transactions</p>' + txHtml + "</div>" +
       '<div class="sheet-actions"><button type="button" data-act="close-modal">Close</button></div></div>';
     document.body.classList.add("sheet-nav-hide");
     armSheetA11y(modal);
@@ -4751,11 +4751,12 @@
       '<div class="sheet-top inc-item-top"><h3>' + esc(item.name || "Paycheck") + "</h3>" +
       '<div class="inc-item-rem"><span class="inc-rem-k">Remaining</span><strong class="mono ' + tone + '">' + money(left) + "</strong></div>" +
       '<button type="button" class="sheet-x" data-act="close-modal" aria-label="Close">✕</button></div>' +
+      '<div class="sheet-scroll">' +
       '<p class="inc-of"><span class="mono">' + money(got) + '</span> received of <span class="inc-plan-wrap">' + planHtml + " planned</span></p>" +
       '<section class="card inc-activity"><p class="section-label">Activity this month</p>' + activity + "</section>" +
       '<div class="inc-remain-foot"><span>Remaining</span><strong class="mono ' + tone + '">' + money(left) + "</strong></div>" +
-      noteHtml +
-      '<div class="sheet-actions"><button type="button" data-act="close-modal">Close</button></div></div>';
+      noteHtml + "</div>" +
+      '<div class="ed-actions"><button type="button" class="primary ed-save" data-act="income-item-save" data-id="' + esc(item.id) + '">Save</button></div></div>';
     document.body.classList.add("sheet-nav-hide");
     bindMoneyInputs(modal);
     armSheetA11y(modal);
@@ -14768,7 +14769,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   function edPadHtml() {
     return '<div class="ed-pad" role="group" aria-label="Number pad"' + (edUi && edUi.pad ? "" : ' aria-hidden="true"') + ">" +
       ["1", "2", "3", "4", "5", "6", "7", "8", "9", "00", "0", "⌫"].map(function (k) { return '<button type="button" data-ed="key" data-k="' + k + '">' + k + "</button>"; }).join("") +
-      '<button type="button" class="ed-done ed-next" data-ed="next">Next</button></div>';
+      "</div>";
   }
   function edPickerRowsHtml(month) {
     var q = (edUi.q || "").toLowerCase(), sel = {}, h = "", lastCat = null;
@@ -14834,7 +14835,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       '<div class="ed-card">' +
       '<label class="ed-row"><span class="lbl">' + (inc ? "From" : "Merchant") + '</span><input type="text" data-ed-in="payee" autocomplete="off" enterkeyhint="next" aria-label="' + (inc ? "From" : "Merchant") + '" value="' + esc(d.payee || "") + '"></label>' +
       '<div class="ed-row ed-amt-row"><span class="lbl">Amount</span><button type="button" class="ed-amt' + (edUi.pad ? " active" : "") + '" data-ed="pad" aria-label="' + esc(amtShown ? "Amount, " + amtShown : "Amount") + '"><span class="ed-amt-v' + (edAmtLen() > 10 ? " long" : "") + '">' + edAmountText() + "</span></button></div>" +
-      '<label class="ed-row"><span class="lbl">Date</span><input type="date" data-ed-in="date" aria-label="Date" class="' + (dateVal ? "" : "ed-date-empty") + '" value="' + esc(dateVal) + '"></label></div>';
+      '<label class="ed-row"><span class="lbl">Date</span><input type="date" data-ed-in="date" enterkeyhint="next" aria-label="Date" class="' + (dateVal ? "" : "ed-date-empty") + '" value="' + esc(dateVal) + '"></label></div>';
     if (inc) {
       h += '<label class="field">Income item<select data-ed-in="incomeId"><option value="">Next paycheck (auto)</option>' +
         (month.incomes || []).map(function (i) { return '<option value="' + esc(i.id) + '"' + (String(d.incomeId) === String(i.id) ? " selected" : "") + ">" + esc(i.name || "Income") + "</option>"; }).join("") + "</select></label>";
@@ -14842,7 +14843,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       h += edItemsHtml(month);
     }
     h += '<div class="ed-note' + (noteOpen ? " is-open" : "") + '"><button type="button" class="ed-add-note" data-ed="note-open" aria-expanded="' + (edUi.noteOpen ? "true" : "false") + '" aria-controls="ed-note-box"' + (edUi.noteOpen ? ' tabindex="-1" aria-hidden="true"' : "") + '>Add note</button>' +
-      '<div class="ed-note-box" id="ed-note-box"' + (edUi.noteOpen ? "" : ' aria-hidden="true"') + '><label class="ed-row"><span class="lbl">Note</span><input type="text" name="note" data-ed-in="note" maxlength="200" autocomplete="off" aria-label="Note" tabindex="' + (edUi.noteOpen ? "0" : "-1") + '" value="' + esc(d.note || "") + '"></label></div></div>';
+      '<div class="ed-note-box" id="ed-note-box"' + (edUi.noteOpen ? "" : ' aria-hidden="true"') + '><label class="ed-row"><span class="lbl">Note</span><input type="text" name="note" data-ed-in="note" maxlength="200" autocomplete="off" enterkeyhint="done" aria-label="Note" tabindex="' + (edUi.noteOpen ? "0" : "-1") + '" value="' + esc(d.note || "") + '"></label></div></div>';
     if (edUi.err) h += '<p class="sheet-field-error ed-err" role="alert">' + esc(edUi.err) + "</p>";
     var gap = edSplitGap();
     h += "</div>" + edMerchHtml() + edPadHtml() +
@@ -15211,6 +15212,24 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     if (!t || !t.closest || !t.closest("#modal .sheet.ed-add")) return;
     if (window.scrollY) { try { window.scrollTo(0, 0); } catch (err) {} }
     if (t.getAttribute && t.getAttribute("data-ed-in") === "payee") edApplyAuto(ensureMonth(state.year, state.month));
+  });
+  /* Return / Done on the keyboard moves to the next field, or dismisses on the last one.
+     The on-screen Next button is gone; this is the keyboard path. */
+  document.addEventListener("keydown", function (e) {
+    if (e.key !== "Enter" && e.key !== "Done") return;
+    var t = e.target;
+    if (!t || !t.closest || !t.closest("#modal .sheet.ed-add") || !t.matches || !t.matches("input, select, textarea")) return;
+    if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
+    if (t.tagName === "TEXTAREA") return;
+    var fields = [].slice.call(document.querySelectorAll("#modal .sheet.ed-add input, #modal .sheet.ed-add select, #modal .sheet.ed-add textarea")).filter(function (el) {
+      return !el.disabled && el.tabIndex !== -1 && el.offsetParent !== null;
+    });
+    var i = fields.indexOf(t);
+    if (i < 0) return;
+    e.preventDefault();
+    var next = fields[i + 1];
+    if (next) { try { next.focus({ preventScroll: true }); } catch (err) { next.focus(); } }
+    else { try { t.blur(); } catch (err2) {} }
   });
   if (window.visualViewport) {
     window.visualViewport.addEventListener("resize", edFit);
@@ -19837,7 +19856,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   }
 
   /* V37.5.14 Profile › Data: Excel, PDF report, full backup / restore (all local) ---- */
-  var APP_VERSION = "37.5.154";
+  var APP_VERSION = "37.5.156";
   /* Feedback is a plain mailto: the user's own email app sends it; nothing is tracked or sent by the app. */
   function feedbackMailto() {
     var body = "What were you doing?\n\n\nWhat happened?\n\n\nWhat did you expect?\n\n";
@@ -21607,7 +21626,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       /* Sticky top bar with a close X so long sheets (budget line, category, income) close without scrolling; bottom Cancel stays. */
       '<div class="sheet-top"><h3>' + esc(title) + "</h3>" +
       (lockTx ? "" : '<button type="button" class="sheet-x" data-act="close-modal" aria-label="Close">✕</button>') +
-      "</div>" + fieldsHtml +
+      '</div><div class="sheet-scroll">' + fieldsHtml + "</div>" +
       '<div class="sheet-actions">' +
       (lockTx ? "" : '<button type="button" data-act="close-modal">Cancel</button>') +
       '<button class="primary" type="submit">Save</button></div></form>';
@@ -23736,6 +23755,27 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       openIncomeItem(month, actEl.getAttribute("data-id") || "");
     } else if (act === "income-plan-edit") {
       openIncomeItem(month, actEl.getAttribute("data-id") || "", { editPlan: true });
+    } else if (act === "income-item-save") {
+      var saveId = actEl.getAttribute("data-id");
+      var saveItem = incomeById(month, saveId);
+      if (saveItem) {
+        var planInput = document.querySelector("#modal .inc-plan-input");
+        var noteEl = document.querySelector("#modal [data-income-note]");
+        var nextAmt = planInput ? centsFromDigits(planInput.value) : Number(saveItem.amount) || 0;
+        var hadNote = String(saveItem.note || "").replace(/^\s+|\s+$/g, "");
+        var nextNote = noteEl ? String(noteEl.value || "").replace(/^\s+|\s+$/g, "") : hadNote;
+        if (roundCents(nextAmt) !== roundCents(saveItem.amount) || nextNote !== hadNote) {
+          var patch = { id: saveItem.id, name: saveItem.name, amount: nextAmt, date: saveItem.date };
+          if (noteEl || hadNote) patch.note = nextNote;
+          applyIncomeSave(month, patch);
+          saveState();
+        }
+        if (planInput) planInput.dataset.planSaved = "1";
+      }
+      pendingScreenUi = captureScreenUi();
+      closeModal();
+      render();
+      return;
     } else if (act === "edit-income") {
       var income = month.incomes.filter(function (item) { return item.id === actEl.getAttribute("data-id"); })[0];
       if (!income) return;
