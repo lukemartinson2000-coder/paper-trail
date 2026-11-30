@@ -4712,8 +4712,8 @@
     var modal = document.getElementById("modal");
     modal.hidden = false;
     modal.innerHTML = '<div class="sheet"><div class="sheet-top"><h3>Income this month</h3><button type="button" class="sheet-x" data-act="close-modal" aria-label="Close">✕</button></div>' +
-      '<p class="caption">What was planned and what came in for ' + esc(MONTH_NAMES[month.month - 1]) + " " + month.year + ".</p>" +
-      rows + '<p class="section-label">Transactions</p>' + txHtml +
+      '<div class="sheet-scroll"><p class="caption">What was planned and what came in for ' + esc(MONTH_NAMES[month.month - 1]) + " " + month.year + ".</p>" +
+      rows + '<p class="section-label">Transactions</p>' + txHtml + "</div>" +
       '<div class="sheet-actions"><button type="button" data-act="close-modal">Close</button></div></div>';
     document.body.classList.add("sheet-nav-hide");
     armSheetA11y(modal);
@@ -4751,11 +4751,12 @@
       '<div class="sheet-top inc-item-top"><h3>' + esc(item.name || "Paycheck") + "</h3>" +
       '<div class="inc-item-rem"><span class="inc-rem-k">Remaining</span><strong class="mono ' + tone + '">' + money(left) + "</strong></div>" +
       '<button type="button" class="sheet-x" data-act="close-modal" aria-label="Close">✕</button></div>' +
+      '<div class="sheet-scroll">' +
       '<p class="inc-of"><span class="mono">' + money(got) + '</span> received of <span class="inc-plan-wrap">' + planHtml + " planned</span></p>" +
       '<section class="card inc-activity"><p class="section-label">Activity this month</p>' + activity + "</section>" +
       '<div class="inc-remain-foot"><span>Remaining</span><strong class="mono ' + tone + '">' + money(left) + "</strong></div>" +
-      noteHtml +
-      '<div class="sheet-actions"><button type="button" data-act="close-modal">Close</button></div></div>';
+      noteHtml + "</div>" +
+      '<div class="ed-actions"><button type="button" class="primary ed-save" data-act="income-item-save" data-id="' + esc(item.id) + '">Save</button></div></div>';
     document.body.classList.add("sheet-nav-hide");
     bindMoneyInputs(modal);
     armSheetA11y(modal);
@@ -19837,7 +19838,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   }
 
   /* V37.5.14 Profile › Data: Excel, PDF report, full backup / restore (all local) ---- */
-  var APP_VERSION = "37.5.154";
+  var APP_VERSION = "37.5.155";
   /* Feedback is a plain mailto: the user's own email app sends it; nothing is tracked or sent by the app. */
   function feedbackMailto() {
     var body = "What were you doing?\n\n\nWhat happened?\n\n\nWhat did you expect?\n\n";
@@ -21607,7 +21608,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       /* Sticky top bar with a close X so long sheets (budget line, category, income) close without scrolling; bottom Cancel stays. */
       '<div class="sheet-top"><h3>' + esc(title) + "</h3>" +
       (lockTx ? "" : '<button type="button" class="sheet-x" data-act="close-modal" aria-label="Close">✕</button>') +
-      "</div>" + fieldsHtml +
+      '</div><div class="sheet-scroll">' + fieldsHtml + "</div>" +
       '<div class="sheet-actions">' +
       (lockTx ? "" : '<button type="button" data-act="close-modal">Cancel</button>') +
       '<button class="primary" type="submit">Save</button></div></form>';
@@ -23736,6 +23737,27 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       openIncomeItem(month, actEl.getAttribute("data-id") || "");
     } else if (act === "income-plan-edit") {
       openIncomeItem(month, actEl.getAttribute("data-id") || "", { editPlan: true });
+    } else if (act === "income-item-save") {
+      var saveId = actEl.getAttribute("data-id");
+      var saveItem = incomeById(month, saveId);
+      if (saveItem) {
+        var planInput = document.querySelector("#modal .inc-plan-input");
+        var noteEl = document.querySelector("#modal [data-income-note]");
+        var nextAmt = planInput ? centsFromDigits(planInput.value) : Number(saveItem.amount) || 0;
+        var hadNote = String(saveItem.note || "").replace(/^\s+|\s+$/g, "");
+        var nextNote = noteEl ? String(noteEl.value || "").replace(/^\s+|\s+$/g, "") : hadNote;
+        if (roundCents(nextAmt) !== roundCents(saveItem.amount) || nextNote !== hadNote) {
+          var patch = { id: saveItem.id, name: saveItem.name, amount: nextAmt, date: saveItem.date };
+          if (noteEl || hadNote) patch.note = nextNote;
+          applyIncomeSave(month, patch);
+          saveState();
+        }
+        if (planInput) planInput.dataset.planSaved = "1";
+      }
+      pendingScreenUi = captureScreenUi();
+      closeModal();
+      render();
+      return;
     } else if (act === "edit-income") {
       var income = month.incomes.filter(function (item) { return item.id === actEl.getAttribute("data-id"); })[0];
       if (!income) return;

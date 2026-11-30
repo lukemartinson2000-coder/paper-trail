@@ -4243,8 +4243,43 @@ button.line-assigned-btn, .envelope-line button.line-assigned-btn {
 
 /* Compensation › From your pay stub */
 
-/* Bottom sheets leave the tab bar uncovered (tap a tab = clear the screen). Full-screen Wrapped keeps covering. */
+/* Bottom sheets leave the tab bar uncovered (tap a tab = clear the screen). Full-screen Wrapped keeps covering.
+   Sheets that hide the tab bar cover that slot themselves, so the list does not show through an empty band. */
 .modal:not(.wrap-open) { bottom: var(--tabbar-h, 0px); }
+body.sheet-nav-hide .modal:not(.wrap-open),
+body.ed-add-open .modal:not(.wrap-open),
+body.tx-editor-open .modal:not(.wrap-open) {
+  bottom: 0;
+  background: var(--paper);
+}
+body.sheet-nav-hide .modal:not(.wrap-open) { align-items: stretch; }
+body.sheet-nav-hide .modal:not(.wrap-open) > .sheet:not(.ed-add),
+body.sheet-nav-hide .modal:not(.wrap-open) > form.sheet:not(.ed-add) {
+  flex: 1 1 auto;
+  height: 100%;
+  max-height: none;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding-bottom: 0;
+}
+body.sheet-nav-hide .sheet:not(.ed-add) > .sheet-top { flex: none; }
+body.sheet-nav-hide .sheet:not(.ed-add) > .sheet-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+body.sheet-nav-hide .sheet:not(.ed-add) > .sheet-actions,
+.inc-item > .ed-actions {
+  flex: none;
+  margin: 0 -12px 0;
+  position: static;
+  padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px));
+  background: var(--paper);
+  border-top: 1px solid var(--rule);
+}
 
 /* Shared year tiles sit in flow under the big numbers on every screen (never sticky). */
 .year-slider-bar.year-tiles{position:static;top:auto;border-bottom:0;box-shadow:none;margin:0 0 8px;padding:4px 0 2px}
@@ -4839,7 +4874,8 @@ body.night .sg-grid td.sg-goalcol.empty { color: color-mix(in srgb, var(--gold) 
 .mismatch-line.on{background:var(--highlight)}
 .mismatch-amt{display:inline-flex;align-items:baseline;gap:6px;flex:none}
 .mismatch-go{color:var(--muted);font-family:var(--serif)}
-.sheet.inc-item{padding-bottom:8px}
+.sheet.inc-item{padding-bottom:0}
+.inc-item > .ed-actions .ed-save{display:block}
 .inc-item-top{align-items:center}
 .inc-item-top h3{flex:1;min-width:0;margin:0 !important;font-family:var(--serif)}
 .inc-item-rem{text-align:right;flex:none}
@@ -5443,7 +5479,8 @@ input.money-fixed{width:100%;max-width:100%;box-sizing:border-box;font-variant-n
 .ed-delete-x{color:var(--danger)}
 .sheet.ed-add .ed-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overflow-anchor:none}
 .sheet.ed-add .ed-actions{flex:none;margin:0 -12px;padding:8px 12px calc(8px + env(safe-area-inset-bottom));background:var(--paper);border-top:1px solid var(--rule);z-index:4}
-.sheet.ed-add .ed-actions .ed-save{margin:0;width:100%;min-height:48px;border-radius:999px}
+.sheet.ed-add .ed-actions .ed-save,
+.inc-item .ed-actions .ed-save{margin:0;width:100%;min-height:48px;padding:13px 16px;border-radius:999px;border:1px solid var(--moss);background:var(--moss);color:#f7f4ee;font:600 calc(16px * var(--fs-scale)) var(--ui);box-sizing:border-box}
 .sheet.ed-add .ed-picker-close{border-radius:999px}
 .sheet.ed-add .ed-save:disabled,.sheet.ed-add .ed-save.is-muted{opacity:.5;filter:saturate(.45);cursor:default}
 .sheet.ed-add .ed-actions .sheet-delete{margin:8px 0 0}
@@ -5472,7 +5509,7 @@ input.money-fixed{width:100%;max-width:100%;box-sizing:border-box;font-variant-n
 @media (prefers-reduced-motion:reduce){.sheet.ed-add.ed-enter,.sheet.ed-add.ed-out,.ed-picker{animation:none}}
 body.ed-add-open,body.ed-add-open #screen{overflow:hidden;overscroll-behavior:none}
 body.ed-add-open .modal:not(.wrap-open){align-items:stretch;justify-content:flex-start;overflow:hidden;overscroll-behavior:contain}
-.sheet.ed-add{position:absolute;top:0;left:0;right:0;width:100%;max-height:none;overscroll-behavior:contain}
+.sheet.ed-add{position:absolute;top:0;left:0;right:0;bottom:0;width:100%;max-height:none;overscroll-behavior:contain}
 .sheet.ed-add .ed-scroll,.sheet.ed-add .ed-picker,.sheet.ed-add .ed-picker-list{overscroll-behavior:contain}
 .sheet.ed-add input,.sheet.ed-add select,.sheet.ed-add textarea,.sheet.ed-add .ed-search{font-size:16px !important}
 .sheet.ed-add .ed-head{margin-top:0;margin-bottom:0}
@@ -5483,7 +5520,7 @@ body.ed-add-open .modal:not(.wrap-open){align-items:stretch;justify-content:flex
 .sheet.ed-add .ed-row{padding:7px 12px}
 .sheet.ed-add .ed-items{padding:8px 12px;margin-bottom:4px}
 .sheet.ed-add .ed-quick{min-height:44px;padding:4px 0}
-.sheet.ed-add .ed-actions{padding-top:4px;padding-bottom:4px}
+.sheet.ed-add .ed-actions{padding-top:8px;padding-bottom:calc(10px + env(safe-area-inset-bottom, 0px))}
 body.tx-editor-open #screen{overflow:hidden}
 body.tx-editor-open .sheet{overscroll-behavior:contain}
 .ed-picker button{touch-action:manipulation}
