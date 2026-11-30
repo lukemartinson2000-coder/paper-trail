@@ -245,7 +245,7 @@ function near(a, b, eps) {
       const still = {
         head: Math.abs(head1.top - head0.top) < 0.5 && Math.abs(head1.left - head0.left) < 0.5,
         amtRight: Math.abs(amt1.right - amt0.right) < 0.5,
-        nameLeft: Math.abs(env0.querySelector(".line-name").getBoundingClientRect().left - (head0.left + 44)) < 1.5,
+        nameLeft: Math.abs(env0.querySelector(".line-name").getBoundingClientRect().left - (head0.left + 22)) < 2.5,
         shifted: env0.querySelector(".line-name").getBoundingClientRect().left > name0 + 8,
         scroll: document.getElementById("screen").scrollTop === scroll0,
         mid: midOpacity,
@@ -259,7 +259,7 @@ function near(a, b, eps) {
       const env = document.querySelector(".sav-envelope");
       const head = env && env.querySelector(".envelope-head");
       const label = env && env.querySelector(".sav-count-h");
-      const row = env && env.querySelector(".envelope-line-head");
+      const row = env && env.querySelector(".b-line");
       const mark = row && row.querySelector(".sav-mark");
       const name = row && row.querySelector(".line-name");
       let layout = null;
@@ -277,6 +277,9 @@ function near(a, b, eps) {
       const ltb = document.getElementById("left-to-budget");
       const hero = document.querySelector(".budget-hero");
       const screen = document.getElementById("screen");
+      const pad = document.createElement("div");
+      pad.style.height = "900px";
+      screen.appendChild(pad);
       const b0 = ltb.getBoundingClientRect().top, h0 = hero.getBoundingClientRect().top;
       screen.scrollTop = 240;
       return {

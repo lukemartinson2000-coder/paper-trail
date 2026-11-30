@@ -4242,8 +4242,7 @@
     var leading = '<button class="icon-btn" type="button" data-act="prev-month" aria-label="Previous month">‹</button>';
     /* The month title opens a month/year jump picker (‹ › stay). Budget adds ⇅ Reorder and a green + (Add transaction). */
     var budgetTools = state.tab === "budget"
-      ? '<button class="icon-btn bar-tool" type="button" data-act="open-reorder" aria-label="Reorder budget">⇅</button>' +
-        '<button class="icon-btn bar-tool bar-add-tx" type="button" data-act="add-spend" aria-label="Add transaction" title="Add transaction">+</button>'
+      ? '<button class="icon-btn bar-tool bar-add-tx" type="button" data-act="add-spend" aria-label="Add transaction" title="Add transaction">+</button>'
       : "";
     el.innerHTML =
       leading +
@@ -4304,7 +4303,24 @@
     ["Turkey", '<ellipse cx="12" cy="22.3" rx="7" ry="1.2" class="shadow"/><path d="M12,14 L2,12 L3.2,6.5z" fill="#c0562a"/><path d="M12,14 L3.2,6.5 L6.5,2.8z" fill="#e7a33a"/><path d="M12,14 L6.5,2.8 L12,1.2z" fill="#c0562a"/><path d="M12,14 L12,1.2 L17.5,2.8z" fill="#e7a33a"/><path d="M12,14 L17.5,2.8 L20.8,6.5z" fill="#c0562a"/><path d="M12,14 L20.8,6.5 L22,12z" fill="#e7a33a"/><path d="M12,9 L16.5,13 L15,19 L12,20 L9,19 L7.5,13z" fill="#8a5530"/><path d="M12,9 L7.5,13 L9,19 L12,20z" fill="#a76a3e"/><path d="M12,5.2 L14.2,7.4 L12,10.5 L9.8,7.4z" fill="#d9a679"/><path d="M14,7 L16.6,7.8 L14,8.6z" fill="#f2b632"/><path d="M12.4,8.4 L13.6,8.4 L13.2,12 L12.4,11.4z" fill="#d9323a"/><circle cx="12.6" cy="6.9" r=".6" fill="#2b2420"/><path d="M10.6,19.6 L11.4,19.6 L11.2,22 L10.4,22z" fill="#f2b632"/><path d="M12.6,19.6 L13.4,19.6 L13.6,22 L12.8,22z" fill="#f2b632"/><path d="M12 14L3.2 6.5M12 14L12 1.2M12 14L20.8 6.5M12 9L12 20" class="fold"/>'],
     ["Snowflake", '<ellipse cx="12" cy="22.3" rx="7" ry="1.2" class="shadow"/><g transform="rotate(0 12 12)"><path d="M12,12 L10.4,7 L12,1.5z" fill="#9ccaf0"/><path d="M12,12 L13.6,7 L12,1.5z" fill="#5d9bd6"/><path d="M10.4,5 L12,6.2 L13.6,5 L12,3.6z" fill="#ffffff"/></g><g transform="rotate(60 12 12)"><path d="M12,12 L10.4,7 L12,1.5z" fill="#9ccaf0"/><path d="M12,12 L13.6,7 L12,1.5z" fill="#5d9bd6"/><path d="M10.4,5 L12,6.2 L13.6,5 L12,3.6z" fill="#ffffff"/></g><g transform="rotate(120 12 12)"><path d="M12,12 L10.4,7 L12,1.5z" fill="#9ccaf0"/><path d="M12,12 L13.6,7 L12,1.5z" fill="#5d9bd6"/><path d="M10.4,5 L12,6.2 L13.6,5 L12,3.6z" fill="#ffffff"/></g><g transform="rotate(180 12 12)"><path d="M12,12 L10.4,7 L12,1.5z" fill="#9ccaf0"/><path d="M12,12 L13.6,7 L12,1.5z" fill="#5d9bd6"/><path d="M10.4,5 L12,6.2 L13.6,5 L12,3.6z" fill="#ffffff"/></g><g transform="rotate(240 12 12)"><path d="M12,12 L10.4,7 L12,1.5z" fill="#9ccaf0"/><path d="M12,12 L13.6,7 L12,1.5z" fill="#5d9bd6"/><path d="M10.4,5 L12,6.2 L13.6,5 L12,3.6z" fill="#ffffff"/></g><g transform="rotate(300 12 12)"><path d="M12,12 L10.4,7 L12,1.5z" fill="#9ccaf0"/><path d="M12,12 L13.6,7 L12,1.5z" fill="#5d9bd6"/><path d="M10.4,5 L12,6.2 L13.6,5 L12,3.6z" fill="#ffffff"/></g><circle cx="12" cy="12" r="1.6" fill="#5d9bd6"/>']
   ];
+  /* December only. Tree stays inset; the star and lights sit on it without changing the stamp box. */
+  var DEC_STAMP_TREE = '<polygon points="16,5.6 22,12.4 10,12.4" fill="#2C6B4A"/><polygon points="16,5.6 22,12.4 16,11" fill="#4E9470"/>' +
+    '<polygon points="16,10.6 24.4,18.4 7.6,18.4" fill="#245C40"/><polygon points="16,10.6 24.4,18.4 16,16.6" fill="#3E8460"/>' +
+    '<polygon points="16,16.4 27,26.2 5,26.2" fill="#1E4E36"/><polygon points="16,16.4 27,26.2 16,23.2" fill="#3A7A58"/>' +
+    '<path d="M16 5.6V26.2M10 12.4H22M7.6 18.4H24.4" fill="none" stroke="#163C28" stroke-width=".45"/>' +
+    '<rect x="14.4" y="26.2" width="3.2" height="3" fill="#8C5A32"/>' +
+    '<polygon points="16,1.4 16.68,3.27 18.66,3.33 17.09,4.56 17.65,6.47 16,5.35 14.35,6.47 14.91,4.56 13.34,3.33 15.32,3.27" fill="#E6BE4F"/>' +
+    '<polygon points="16,1.4 16.68,3.27 18.66,3.33 17.09,4.56 17.65,6.47 16,5.35" fill="#C4A15A"/>' +
+    '<path d="M16 1.4L16 5.35" fill="none" stroke="#A8883E" stroke-width=".35"/>' +
+    '<circle class="stamp-light" cx="13.1" cy="10.6" r="1.15" fill="#E6BE4F"/>' +
+    '<circle class="stamp-light" cx="19.4" cy="15.5" r="1.15" fill="#F7F4EE" style="animation-delay:.5s"/>' +
+    '<circle class="stamp-light" cx="11.4" cy="21.6" r="1.2" fill="#C45C4A" style="animation-delay:1s"/>' +
+    '<circle class="stamp-light" cx="20.6" cy="22.2" r="1.15" fill="#E6BE4F" style="animation-delay:1.5s"/>' +
+    '<circle class="stamp-light" cx="16" cy="19.2" r="1.05" fill="#F7F4EE" style="animation-delay:.8s"/>';
   function stampEmblemSvg(m) {
+    if (Number(m) === 12) {
+      return '<svg class="stamp-emblem" viewBox="0 0 32 32" aria-hidden="true" data-emblem="dec-tree">' + DEC_STAMP_TREE + "</svg>";
+    }
     var e = STAMP_EMBLEMS[((Number(m) || 1) - 1 + 12) % 12];
     return '<svg class="stamp-emblem" viewBox="0 0 24 24" aria-hidden="true" data-emblem="' + e[0] + '">' + e[1] + "</svg>";
   }
@@ -4312,20 +4328,13 @@
   function stampHtml(m, landing) {
     return '<div class="stamp' + (landing ? " stamp-land" : "") + '" aria-label="Stamp: trail set, every dollar has a job">' + stampEmblemSvg(m) + "<span>TRAIL SET</span></div>";
   }
-  /* The TRAIL SET stamp is earned, not automatic: the month must be wrapped up (closedAt set by
-   * "Wrap up" → moved to the next month) AND still have every dollar assigned ($0 left). */
+  /* The TRAIL SET stamp shows as soon as every dollar is assigned (income > 0 and $0 left).
+   * Wrap-up is separate. If money is unassigned again, the stamp goes away. */
   function monthStampEarned(month, totals) {
-    return !!(month && month.closedAt && totals && totals.stamped);
-  }
-  /* v37.5.70 "Every dollar has a job": an empty dashed stamp slot (lock outline, never the emblem) shows the month is on
-   * track for its stamp. The stamp itself stays hidden until the month is wrapped up. */
-  function stampSlotHtml() {
-    return '<div class="stamp-locked stamp-slot" role="img" aria-label="Stamp slot: every dollar has a job.">' +
-      '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>' +
-      "<span>Your stamp is waiting</span></div>";
+    return !!(month && totals && totals.stamped);
   }
   function monthIsFuture(month) {
-    var now = new Date();
+    var now = appNow();
     return month.year * 12 + month.month > now.getFullYear() * 12 + now.getMonth() + 1;
   }
   /* v37.5.73 (owner): "Wrap up" and the move to next month are only offered in the month's last 2 days, and stay
@@ -4454,7 +4463,7 @@
     var label = MONTH_NAMES[month.month - 1] + " " + month.year, nxName = MONTH_NAMES[nx.month - 1];
     var body = "", actions = '<button type="button" data-act="close-modal">Not yet</button>';
     if (w.kind === "zero") {
-      body = "Every dollar has a job. Wrap up to reveal " + MONTH_NAMES[month.month - 1] + "’s stamp and move to " + nxName + ".";
+      body = "Every dollar has a job. Wrap up to close " + MONTH_NAMES[month.month - 1] + " and move to " + nxName + ".";
       actions += '<button class="primary" type="button" data-act="wrap-month-go">Wrap up · go to ' + esc(nxName) + "</button>";
     } else if (w.kind === "add") {
       body = formatMoney(w.left, 2) + " is still unassigned. Park it in " + ckName + " to zero out the month, then wrap up.";
@@ -4480,7 +4489,31 @@
    * Plays once per month (state.stampPlayed[key]); reduced motion skips the animation but still shows the stamp. */
   function stampReduceMotion() { return !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches); }
   function stampBuzz() { try { if (navigator.vibrate) navigator.vibrate([18, 40, 28]); } catch (e) {} }
-  function playStampClose(rec, toYM) {
+  function holdWrapStamp(rec, done) {
+    var preview = document.querySelector(".wrap-month-preview");
+    var reduce = stampReduceMotion();
+    if (preview) preview.innerHTML = stampHtml(rec.month, !reduce);
+    var actions = document.querySelector(".wrap-month-sheet .sheet-actions");
+    if (actions) {
+      Array.prototype.forEach.call(actions.querySelectorAll("button"), function (btn) { btn.disabled = true; });
+    }
+    var finished = false;
+    function finish() {
+      if (finished) return;
+      finished = true;
+      done();
+    }
+    var stamp = preview && preview.querySelector(".stamp");
+    if (!reduce && stamp) {
+      setTimeout(stampBuzz, 230);
+      /* Stay on the finished stamp for a beat so the sheet does not vanish on the last frame. */
+      stamp.addEventListener("animationend", function () { setTimeout(finish, 450); });
+      setTimeout(finish, 1400);
+      return;
+    }
+    setTimeout(finish, 700);
+  }
+  function playStampClose(rec, toYM, fromSheet) {
     var key = ymKey(rec.year, rec.month);
     if (!state.stampPlayed || typeof state.stampPlayed !== "object") state.stampPlayed = {};
     if (!rec.closedAt) rec.closedAt = new Date().toISOString();
@@ -4490,13 +4523,14 @@
     saveState();
     var reduce = stampReduceMotion();
     if (first) seasonCloseRun();
-    stampLandKey = first && !reduce ? key : "";
+    /* The wrap sheet already played the landing. Don't start it again underneath. */
+    stampLandKey = first && !reduce && !fromSheet ? key : "";
     render();
     stampLandKey = "";
     var scr = document.getElementById("screen");
     if (scr) scr.scrollTop = 0;
-    if (first) setTimeout(stampBuzz, reduce ? 0 : 230); /* buzz on impact */
-    var hold = !first ? 0 : reduce ? 900 : 1150;
+    if (first && !fromSheet) setTimeout(stampBuzz, reduce ? 0 : 230); /* buzz on impact */
+    var hold = !first ? 0 : fromSheet ? (reduce ? 0 : 280) : reduce ? 900 : 1150;
     setTimeout(function () {
       var sc = document.getElementById("screen");
       if (!reduce && first && sc) sc.classList.add("month-roll-out");
@@ -4680,6 +4714,21 @@
     requestAnimationFrame(tick);
   }
 
+  /* Session-only. Every Budget visit starts with the cards closed; one card open at a time. */
+  var budgetCardOpen = "";
+  var budgetTrend = null;
+  var budgetFallSeason = "";
+  var budgetFallTimer = false;
+  /* Bar width is the share of the plan still left. Nothing spent is a full bar; spending shrinks it. */
+  function budgetRemainFrac(assigned, spent) {
+    var a = Number(assigned) || 0;
+    if (!(a > 0)) return 0;
+    return Math.max(0, Math.min(1, (a - (Number(spent) || 0)) / a));
+  }
+  function budgetAmtCls(n, toneCls) {
+    return roundCents(n) === 0 ? "zero-amt" : (toneCls || "ink");
+  }
+
   /* Same writes as the Edit income sheet (name, planned amount, date, optional note). */
   function applyIncomeSave(month, data) {
     var incomeName = (data.name || "").replace(/^\s+|\s+$/g, "") || "Paycheck 1";
@@ -4804,113 +4853,113 @@
 
   function renderBudget(month, totals) {
     noteStamp(month, totals);
-    /* No Edit row (⇅ Reorder and + live in the month bar). Planned/Spent/
-     * Remaining and a one-line "$X left to budget" sit above Income. */
+    if (budgetTrend) return budgetTrendHtml(month);
+    /* Planned/Spent/Remaining, then the one-line left-to-budget. The big Remaining total is gone.
+     * Rearrange lives at the bottom; the green + stays in the month bar. */
     var html =
       '<h2 class="sr-only">Budget</h2>' +
       demoBannerHtml() +
       (function () { var n = uncategorizedTxs(month).length; return n ? '<button type="button" class="uncat-banner" data-act="tab" data-tab="spend"><span class="door-badge door-badge-alert">' + n + "</span> " + (n === 1 ? "1 transaction needs" : n + " transactions need") + " a category · Pick envelopes ›</button>" : ""; })() +
       fooBudgetStripHtml(month) +
       "";
-    /* Income folds to one line (open state saved). */
     var ltb = roundCents(totals.leftover); /* float dust (e.g. -0.0000001) read "$0.00 over budget" */
-    var hMode = envelopeMode(), hKicker = "Planned", hAmt = totals.assigned, hTone = "ink";
-    if (hMode === "remaining") { hKicker = "Remaining"; hAmt = totals.assigned - totals.spent; hTone = tone(roundCents(hAmt)); }
-    else if (hMode === "spent") { hKicker = "Spent"; hAmt = totals.spent; hTone = "ink"; }
-    if (totals.income > 0 && !(totals.assigned > 0) && !(totals.spent > 0)) {
-      hKicker = "Left to budget";
-      hAmt = ltb;
-      hTone = "moss";
-    }
-    /* "Every dollar has a job" scrolls with the hero balance. Only a leftover / over line pins under the mode bar. */
+    /* "Every dollar has a job" is the zero case. A leftover or over line stays pinned under the mode bar. */
     var everyJob = ltb === 0 && (totals.income > 0 || totals.assigned > 0);
-    html += modeToggleHtml() +
-      '<p class="left-to-budget' + (ltb < 0 ? " over" : everyJob ? " zero" : "") + (!everyJob && ltb !== 0 && !month.closedAt ? " ltb-pin" : "") + '" id="left-to-budget">' +
-      (ltb > 0 ? '<span class="mono moss">' + money(ltb) + "</span> left to budget"
-        : ltb < 0 ? '<span class="mono rust">' + money(ltb) + "</span> over budget"
-        : everyJob ? "Every dollar has a job" : "") + "</p>"; /* No line on an empty month */
-    html +=
-      '<section class="hero budget-hero" data-mode="' + hMode + '">' +
-      "<div><p class='kicker'>" + hKicker + "</p>" +
-      '<p class="hero-amount ' + hTone + '" id="budget-hero-amount">' + money(hAmt) + "</p></div>" +
-      (monthStampEarned(month, totals) ? stampHtml(month.month, stampLandKey === ymKey(month.year, month.month))
-        : !month.closedAt && ltb === 0 && (totals.income > 0 || totals.assigned > 0) ? stampSlotHtml() : "") +
-      "</section>" + wrapMonthHtml(month, totals);
-    var incOpen = !!state.budgetIncomeOpen;
+    var ltbInner = ltb > 0 ? '<span class="mono moss">' + money(ltb) + "</span> left to budget."
+      : ltb < 0 ? '<span class="mono rust">' + money(ltb) + "</span> over budget"
+      : everyJob ? "Every dollar has a job" : "";
+    html += modeToggleHtml() + '<div id="budget-season-slot"></div>';
+    if (ltbInner) {
+      var ltbPin = !everyJob && ltb !== 0 && !month.closedAt;
+      var stampBit = monthStampEarned(month, totals) ? stampHtml(month.month, stampLandKey === ymKey(month.year, month.month)) : "";
+      html += '<div class="budget-ltb-row' + (stampBit ? " has-stamp" : "") + '">';
+      if (ltb !== 0 && !month.closedAt) {
+        html += '<button type="button" class="left-to-budget' + (ltb < 0 ? " over" : "") + (ltbPin ? " ltb-pin" : "") + '" id="left-to-budget" data-act="budget-assign">' + ltbInner + "</button>";
+      } else {
+        html += '<p class="left-to-budget' + (everyJob ? " zero" : "") + '" id="left-to-budget">' + ltbInner + "</p>";
+      }
+      if (stampBit) html += stampBit;
+      html += "</div>";
+    }
+    html += wrapMonthHtml(month, totals);
+    html += '<div class="budget-stage budget-hero"><div id="budget-leaves" class="budget-leaves" aria-hidden="true"></div>';
     var incShown = incomeShown(totals.income, totals.received);
     var incOver = envelopeMode() === "remaining" && incShown < -0.004;
-    html += '<div class="income-fold' + (incOpen ? " open" : "") + '">' +
-      '<button class="income-fold-head" type="button" data-act="' + (incOver ? "income-mismatch" : "toggle-budget-income") + '" aria-expanded="' + incOpen + '">' +
-      '<span class="income-fold-label"><span class="income-fold-chev" aria-hidden="true">' + (incOpen ? "▾" : "▸") + "</span> Income</span>" +
+    var incOpen = budgetCardOpen === "income";
+    html += '<section class="b-card' + (incOpen ? " open" : "") + '" data-card="income">' +
+      '<div class="b-card-head-row">' +
+      '<button type="button" class="b-card-head" data-act="toggle-budget-card" data-id="income" aria-expanded="' + (incOpen ? "true" : "false") + '" aria-controls="b-body-income">' +
+      '<span class="b-card-name">Income</span></button>' +
       (incOver
-        ? '<span class="mono rust income-mismatch" id="income-remaining" role="button" tabindex="0" data-act="income-mismatch" aria-label="Income is over, open what came in">' + money(incShown) + "</span>"
-        : '<span class="mono ' + (roundCents(incShown) === 0 ? "ink" : "moss") + '" id="income-remaining">' + money(incShown) + "</span>") +
-      "</button>";
-    if (incOpen) {
-      html += '<p class="section-label">Take-home paychecks ' + helpQ("What lands in your account after tax. Gross pay lives on your Income statement. Remaining is planned minus the income you’ve logged.") + "</p>";
-      (month.incomes || []).forEach(function (item) {
-        var lineShown = incomeShown(item.amount, receivedFor(month, item.id));
-        var lineOver = envelopeMode() === "remaining" && lineShown < -0.004;
-        html += '<div class="income-row-wrap"><button class="row-btn income-row" type="button" data-act="income-item" data-id="' + esc(item.id) + '" aria-label="' + esc("Open " + (item.name || "Paycheck 1") + ", " + money(lineShown)) + '">' +
-          '<div class="row"><div><div class="name">' + esc(item.name || "Paycheck 1") + "</div></div>" +
-          "<span class='mono " + (lineOver ? "rust" : "moss") + "'>" + money(lineShown) + "</span></div></button>" +
-          docCueHtml("income") + "</div>";
-      });
-      html += '<button class="add-line income-add" type="button" data-act="add-income">+ Add paycheck</button>';
-    }
-    html += "</div>";
-    html +=
-      '<p class="section-label">Envelopes ' + helpQ("Tap a line’s name or assigned amount to change it. Hold an envelope’s name to edit it; ⇅ at the top reorders envelopes and moves lines between them. Stamp rule: income > 0 and leftover exactly $0. On an empty month, copy last month’s assigned dollars and paychecks. Spending never copies.") + '</p>';
+        ? '<button type="button" class="b-card-amt mono rust" id="income-remaining" data-act="income-mismatch" aria-label="Income is over, open what came in">' + money(incShown) + "</button>"
+        : '<span class="b-card-amt mono ' + budgetAmtCls(incShown, "moss") + '" id="income-remaining">' + money(incShown) + "</span>") +
+      "</div>" +
+      '<div class="b-card-body" id="b-body-income"' + (incOpen ? "" : ' aria-hidden="true" inert') + '><div class="b-card-inner">' +
+      '<button type="button" class="b-trend-btn" data-act="open-budget-trend" data-kind="income">View 3-month trend</button>' +
+      '<p class="b-card-note">Take-home paychecks ' + helpQ("What lands in your account after tax. Gross pay lives on your Income statement. Remaining is planned minus the income you’ve logged.") + "</p>";
+    (month.incomes || []).forEach(function (item) {
+      var lineShown = incomeShown(item.amount, receivedFor(month, item.id));
+      var lineOver = envelopeMode() === "remaining" && lineShown < -0.004;
+      html += '<div class="b-line"><button class="line-name" type="button" data-act="income-item" data-id="' + esc(item.id) + '" aria-label="' + esc("Open " + (item.name || "Paycheck 1") + ", " + money(lineShown)) + '">' + esc(item.name || "Paycheck 1") + "</button>" +
+        docCueHtml("income") +
+        '<button class="line-assigned-btn mono ' + budgetAmtCls(lineShown, lineOver ? "rust" : "moss") + '" type="button" data-act="income-item" data-id="' + esc(item.id) +
+        '" aria-label="' + esc("Open " + (item.name || "Paycheck 1") + ", " + money(lineShown)) + '">' + money(lineShown) + "</button></div>";
+    });
+    html += '<button class="add-line income-add" type="button" data-act="add-income">+ Add paycheck</button></div></div></section>';
     var ordered = sortedCategories(month);
-    ordered.forEach(function (cat, index) {
+    ordered.forEach(function (cat) {
       var assigned = catAssigned(cat);
       var spent = spentFor(month, cat.id);
       var shown = envelopeAmount(assigned, spent);
       var amountClass = envelopeMode() === "remaining" ? tone(roundCents(shown)) : "ink";
-      /* The inclusion column sits under the Savings total, on the left. It stays collapsed until the chevron opens it. A green check means the line counts. */
       var savGroup = cat.system === "savings";
       var savOpen = savGroup && savCountOpen;
-      html += '<div class="envelope' + (savGroup ? " sav-envelope" + (savOpen ? " sav-count-open" : "") : "") + '"' + (savGroup ? ' id="sav-count-col"' : "") + '>' +
-        '<div class="envelope-head">' +
-        '<button class="envelope-main" type="button" data-act="open-envelope" data-hold="edit-envelope" data-id="' + esc(cat.id) + '">' +
-        '<div class="name">' + esc(cat.name) + "</div>" +
-        "</button>" +
-        (isFlat(cat)
-          ? (savShowMarker(cat, cat.lines[0]) ? savMarkHtml(cat, cat.lines[0]) : "") +
-            '<button class="line-assigned-btn env-flat-amt mono ' + amountClass + '" type="button" data-act="edit-line-item" data-focus="assigned" data-id="' + esc(cat.lines[0].id) +
-            '" aria-label="' + esc(envelopeMode() + " " + money(shown) + " for " + cat.name) + '">' + money(shown) + "</button></div>"
-          : '<span class="mono ' + amountClass + '">' + money(shown) + "</span></div>") +
-        (savGroup ? '<p class="sav-count-h"><button type="button" class="sav-count-toggle" data-act="sav-count-toggle" aria-expanded="' + (savOpen ? "true" : "false") + '" aria-controls="sav-count-col" aria-label="' + esc(savCountLabel(savOpen)) + '"><span class="sav-count-chev" aria-hidden="true">›</span></button>Count towards savings rate ' + helpQ("Want to track how much you’re saving for retirement? Include money set aside for retirement, and leave out funds intended for future spending, like a car or vacation. You choose which items count.") + "</p>" : "");
-      (isFlat(cat) ? [] : sortedLines(cat)).forEach(function (line, lineIndex) {
+      var open = budgetCardOpen === cat.id;
+      var frac = Math.round(budgetRemainFrac(assigned, spent) * 100);
+      var lines = isFlat(cat) ? (cat.lines || []).slice(0, 1) : sortedLines(cat);
+      html += '<section class="b-card envelope' + (open ? " open" : "") + (savGroup ? " sav-envelope" + (savOpen ? " sav-count-open" : "") : "") + '"' +
+        (savGroup ? ' id="sav-count-col"' : "") + ' data-card="' + esc(cat.id) + '">' +
+        '<button type="button" class="b-card-head envelope-head envelope-main" data-act="toggle-budget-card" data-hold="edit-envelope" data-id="' + esc(cat.id) + '" aria-expanded="' + (open ? "true" : "false") + '" aria-controls="b-body-' + esc(cat.id) + '">' +
+        '<span class="b-card-name">' + esc(cat.name) + '</span><span class="mono ' + budgetAmtCls(shown, amountClass) + '">' + money(shown) + "</span></button>" +
+        '<div class="b-prog" aria-hidden="true"><span style="width:' + frac + '%"></span></div>' +
+        '<div class="b-card-body" id="b-body-' + esc(cat.id) + '"' + (open ? "" : ' aria-hidden="true" inert') + '><div class="b-card-inner">' +
+        '<button type="button" class="b-trend-btn" data-act="open-budget-trend" data-kind="env" data-id="' + esc(cat.id) + '">View 3-month trend</button>';
+      if (savGroup) {
+        html += '<p class="sav-count-h"><button type="button" class="sav-count-toggle" data-act="sav-count-toggle" aria-expanded="' + (savOpen ? "true" : "false") + '" aria-controls="sav-count-col" aria-label="' + esc(savCountLabel(savOpen)) + '"><span class="sav-count-chev" aria-hidden="true">›</span></button>Count towards savings rate ' +
+          helpQ("Want to track how much you’re saving for retirement? Include money set aside for retirement, and leave out funds intended for future spending, like a car or vacation. You choose which items count.") + "</p>";
+      }
+      lines.forEach(function (line) {
         var lineSpent = spentOnLine(month, line.id);
-        var lineShown = envelopeAmount(Number(line.assigned) || 0, lineSpent);
+        var lineAssigned = Number(line.assigned) || 0;
+        var lineShown = envelopeAmount(lineAssigned, lineSpent);
         var lineClass = envelopeMode() === "remaining" ? tone(roundCents(lineShown)) : "ink";
-        html += '<div class="envelope-line">';
-        html += '<div class="envelope-line-head">';
-        if (savShowMarker(cat, line)) html += savMarkHtml(cat, line);
-        else if (savGroup) html += '<span class="sav-mark-slot" aria-hidden="true"></span>';
-        html += lineNameButton(line.name, "", 'data-act="edit-line-item" data-id="' + esc(line.id) + '"');
+        var lineFrac = Math.round(budgetRemainFrac(lineAssigned, lineSpent) * 100);
         var cueKind = /^debt$/i.test(cat.name) ? "loan"
           : /^insurance$/i.test(cat.name) ? "insurance"
           : /401/.test(String(line.name || "").toLowerCase()) ? "k401"
           : "";
+        html += '<div class="b-line">';
+        if (savShowMarker(cat, line)) html += savMarkHtml(cat, line);
+        else if (savGroup) html += '<span class="sav-mark-slot" aria-hidden="true"></span>';
+        html += lineNameButton(line.name, "", 'data-act="edit-line-item" data-id="' + esc(line.id) + '"');
         if (cueKind) html += docCueHtml(cueKind, line.id, line.name);
-        html += '<button class="line-assigned-btn ' + lineClass + '" type="button" data-act="edit-line-item" data-focus="assigned" data-id="' +
-          line.id + '" aria-label="' + esc(envelopeMode() + " " + money(lineShown) + " for " + line.name) + '">' +
-          money(lineShown) + "</button>";
-        html += "</div>";
-        html += "</div>";
+        html += '<button class="line-assigned-btn mono ' + budgetAmtCls(lineShown, lineClass) + '" type="button" data-act="edit-line-item" data-focus="assigned" data-id="' +
+          esc(line.id) + '" aria-label="' + esc(envelopeMode() + " " + money(lineShown) + " for " + line.name) + '">' + money(lineShown) + "</button>";
+        html += '<div class="b-prog thin" aria-hidden="true"><span style="width:' + lineFrac + '%"></span></div></div>';
       });
       html += '<button class="add-line" type="button" data-act="add-line" data-id="' + esc(cat.id) +
-        '" aria-label="Add ' + (isFlat(cat) ? "a subcategory" : "subsection") + " to " + esc(cat.name) + '">+</button>';
-      if (cat.system === "savings") html += savPayLinkHtml();
-      html += "</div>";
+        '" aria-label="Add ' + (isFlat(cat) ? "a subcategory" : "subsection") + " to " + esc(cat.name) + '">+ Add item</button>';
+      if (savGroup) html += savPayLinkHtml();
+      html += "</div></div></section>";
     });
+    html += "</div>";
     if (!(totals.assigned > 0) && !(totals.spent > 0) && previousPlanMonth()) {
       html += '<button class="copy-month" type="button" data-act="copy-last-month">Copy last month’s budget</button>';
     }
-    /* Adding a category lives here, after the last envelope; the green + in the top bar adds a transaction. */
     html += '<button class="add-category-btn" type="button" data-act="add-category">+ Add category</button>';
+    html += '<div class="budget-foot"><button class="add-category-btn rearrange-btn" type="button" data-act="open-reorder">Rearrange</button>' +
+      helpQ("Tap a line’s name or assigned amount to change it. Hold an envelope’s name to edit it. Rearrange, at the bottom, reorders envelopes and moves lines between them. Stamp rule: income > 0 and leftover exactly $0. On an empty month, copy last month’s assigned dollars and paychecks. Spending never copies.") +
+      "</div>";
     html += '<button class="start-fresh" type="button" data-act="start-fresh">Start fresh</button>';
     return html;
   }
@@ -4918,6 +4967,364 @@
   /* v37.5.74 (owner): while there are still dollars to budget (or it's over), "$X left to budget" stays pinned
    * just under the sticky Planned / Spent / Remaining bar as the envelopes scroll. Once every dollar has a job
    * (or the month is wrapped up) it is a normal, unpinned line. */
+  var TREND_INKS = ["var(--moss)", "var(--gold)", "var(--plum)", "var(--berry)", "color-mix(in srgb, var(--moss) 55%, var(--gold))", "color-mix(in srgb, var(--plum) 55%, var(--gold))", "color-mix(in srgb, var(--berry) 45%, var(--gold))", "color-mix(in srgb, var(--ink) 35%, var(--gold))"];
+  function budgetTrendRange(viewed) {
+    var span = (budgetTrend && budgetTrend.span) || "3m";
+    var now = currentYearMonth(), yms = [], i;
+    if (span === "ytd") {
+      for (i = 1; i <= viewed.month; i++) yms.push({ year: viewed.year, month: i });
+    } else {
+      var n = span === "6m" ? 6 : span === "1yr" ? 12 : 3;
+      for (i = n - 1; i >= 0; i--) yms.push(offsetMonth(viewed.year, viewed.month, -i));
+    }
+    var cur = now.year * 12 + now.month;
+    return yms.map(function (ym) {
+      var idx = ym.year * 12 + ym.month;
+      return { year: ym.year, month: ym.month, planned: idx >= cur, rec: (state.months && state.months[ymKey(ym.year, ym.month)]) || null };
+    });
+  }
+  function budgetTrendNames(rows) {
+    var names = [];
+    rows.forEach(function (row) {
+      (row.parts || []).forEach(function (p) { if (names.indexOf(p.name) < 0) names.push(p.name); });
+    });
+    return names;
+  }
+  function budgetEnvCat(rec, name) {
+    return (rec && rec.categories || []).filter(function (c) { return String(c.name || "").toLowerCase() === String(name || "").toLowerCase(); })[0] || null;
+  }
+  function budgetEnvParts(rec, catName, planned) {
+    if (!rec) return null;
+    var cat = budgetEnvCat(rec, catName);
+    if (!cat) return [];
+    var lines = isFlat(cat) ? (cat.lines || []).slice(0, 1) : sortedLines(cat);
+    if (!lines.length) lines = [{ id: cat.id, name: cat.name, assigned: cat.assigned }];
+    return lines.map(function (line) {
+      var plan = Number(line.assigned) || 0;
+      var actual = line.id && line.id !== cat.id ? spentOnLine(rec, line.id) : spentFor(rec, cat.id);
+      return { name: line.name || cat.name, amount: planned ? plan : actual };
+    });
+  }
+  function budgetIncParts(rec, planned) {
+    if (!rec) return null;
+    return (rec.incomes || []).map(function (item) {
+      return { name: item.name || "Paycheck", amount: planned ? (Number(item.amount) || 0) : receivedFor(rec, item.id) };
+    });
+  }
+  function budgetDebtBalance(name, year) {
+    var stem = debtStem(name), hit = null;
+    ((state.worth && state.worth.lines) || []).forEach(function (line) {
+      if (hit || !line || line.kind !== "liability") return;
+      if (debtStemsMatch(debtStem(line.name), stem)) hit = line;
+    });
+    if (!hit || !hit.amounts || hit.amounts[year] == null || hit.amounts[year] === "") return null;
+    return Number(hit.amounts[year]) || 0;
+  }
+  function budgetDebtMonthLine(rec, catName, lineName) {
+    if (!rec) return null;
+    var cat = budgetEnvCat(rec, catName);
+    if (!cat) return null;
+    var want = String(lineName || "").toLowerCase();
+    var lines = cat.lines || [], i;
+    for (i = 0; i < lines.length; i++) {
+      if (String(lines[i].name || "").toLowerCase() === want) return lines[i];
+    }
+    return null;
+  }
+  /* Past months use what was paid. The current month and any later month use the planned payment. */
+  function budgetDebtMonthPay(rec, catName, lineName, planned) {
+    var line = budgetDebtMonthLine(rec, catName, lineName);
+    if (!line) return 0;
+    if (planned) return Math.max(0, Number(line.assigned) || 0);
+    return Math.max(0, spentOnLine(rec, line.id) || 0);
+  }
+  /* Each year opens at that year's net-worth balance, then each month's payment is taken off.
+   * The bar is the balance at the end of the month, and it never goes below $0. */
+  function budgetDebtEndings(cat, range) {
+    var now = currentYearMonth();
+    var cur = now.year * 12 + now.month;
+    var lines = isFlat(cat) ? (cat.lines || []).slice(0, 1) : sortedLines(cat);
+    var names = lines.map(function (l) { return l.name || "Loan"; });
+    var years = [];
+    range.forEach(function (slot) { if (years.indexOf(slot.year) < 0) years.push(slot.year); });
+    var end = {};
+    years.forEach(function (year) {
+      var running = {};
+      names.forEach(function (name) {
+        var start = budgetDebtBalance(name, year);
+        running[name] = start == null ? null : Math.max(0, Number(start) || 0);
+      });
+      var m;
+      for (m = 1; m <= 12; m++) {
+        var rec = (state.months && state.months[ymKey(year, m)]) || null;
+        var planned = year * 12 + m >= cur;
+        names.forEach(function (name) {
+          if (running[name] == null) return;
+          running[name] = Math.max(0, roundCents(running[name] - budgetDebtMonthPay(rec, cat.name, name, planned)));
+          end[year + "-" + m + "|" + name] = running[name];
+        });
+      }
+    });
+    return { names: names, end: end };
+  }
+  function budgetTrendRows(month) {
+    var spec = budgetTrend || {};
+    var cat = spec.kind === "env" ? (month.categories || []).filter(function (c) { return c.id === spec.id; })[0] : null;
+    var debtBal = !!(cat && /^debt$/i.test(cat.name) && spec.debt === "balances");
+    var range = budgetTrendRange(month);
+    var debtEnds = debtBal && cat ? budgetDebtEndings(cat, range) : null;
+    var rows = range.map(function (slot) {
+      var parts = null, missing = false;
+      if (spec.kind === "income") parts = budgetIncParts(slot.rec, slot.planned);
+      else if (!cat) parts = null;
+      else if (debtBal) {
+        parts = debtEnds.names.map(function (name) {
+          var amt = debtEnds.end[slot.year + "-" + slot.month + "|" + name];
+          return { name: name, amount: amt == null ? 0 : amt, missing: amt == null };
+        });
+        missing = !parts.length || parts.every(function (p) { return p.missing; });
+        if (missing) parts = null;
+      } else parts = budgetEnvParts(slot.rec, cat.name, slot.planned);
+      var total = 0;
+      (parts || []).forEach(function (p) { total += Number(p.amount) || 0; });
+      return { slot: slot, parts: parts, total: roundCents(total), missing: parts == null, label: slot.planned ? "Planned" : MONTH_NAMES[slot.month - 1].slice(0, 3) };
+    });
+    return { cat: cat, rows: rows, names: budgetTrendNames(rows), debtBal: debtBal };
+  }
+  /* Average month-to-month drop on the balance bars, and when that pace would reach $0. */
+  function budgetPaceNote(rows) {
+    var pts = [];
+    rows.forEach(function (row, i) { if (!row.missing) pts.push({ i: i, total: row.total, slot: row.slot }); });
+    if (pts.length < 2) return null;
+    var drops = 0, pcts = 0, nPct = 0, s;
+    for (s = 1; s < pts.length; s++) {
+      var prev = pts[s - 1].total, curB = pts[s].total;
+      drops += prev - curB;
+      if (prev > 0) { pcts += (prev - curB) / prev; nPct++; }
+    }
+    var steps = pts.length - 1;
+    var avgDrop = drops / steps;
+    var avgPct = nPct ? pcts / nPct : 0;
+    if (!(avgDrop > 0.5) || !(avgPct > 0.0005)) return null;
+    var latest = pts[pts.length - 1];
+    var text = "Avg -" + (avgPct * 100).toFixed(1) + "% a month";
+    if (latest.total > 0) {
+      var leftN = Math.ceil(latest.total / avgDrop);
+      if (leftN > 0 && leftN < 480) {
+        var free = offsetMonth(latest.slot.year, latest.slot.month, leftN);
+        text += " · debt-free by " + MONTH_NAMES[free.month - 1].slice(0, 3) + " " + free.year;
+      }
+    }
+    var nCols = rows.length || 1;
+    var maxV = 0;
+    pts.forEach(function (p) { if (p.total > maxV) maxV = p.total; });
+    if (!(maxV > 0)) maxV = 1;
+    function xAt(i) { return Math.round(((i + 0.5) / nCols) * 1000) / 10; }
+    function yAt(v) {
+      var y = 140 - (v / maxV) * 140;
+      if (y < 2) y = 2;
+      if (y > 138) y = 138;
+      return Math.round(y * 10) / 10;
+    }
+    var a = pts[0], b = pts[pts.length - 1];
+    return { text: text, x1: xAt(a.i), y1: yAt(a.total), x2: xAt(b.i), y2: yAt(b.total) };
+  }
+  function budgetTrendHtml(month) {
+    var spec = budgetTrend;
+    var model = budgetTrendRows(month);
+    var cat = model.cat;
+    var title = spec.kind === "income" ? "Income" : (cat ? cat.name : "Envelope");
+    var giving = cat && /giving/i.test(cat.name);
+    var positiveUp = spec.kind === "income" || (cat && (cat.system === "savings" || giving));
+    var span = spec.span || "3m";
+    var spanWord = span === "6m" ? "6 MONTHS" : span === "1yr" ? "YEAR" : span === "ytd" ? "YEAR TO DATE" : "3 MONTHS";
+    var verb = spec.kind === "income" ? "RECEIVED" : (model.debtBal ? "OWED" : "SPENT");
+    var picked = spec.pick ? model.rows.filter(function (r) { return r.slot.year + "-" + r.slot.month === spec.pick; })[0] : null;
+    var dataRows = model.rows.filter(function (r) { return !r.missing; });
+    var headAmt = 0, headCap = verb + " OVER THE PAST " + spanWord;
+    if (picked && !picked.missing) {
+      headAmt = picked.total;
+      headCap = (picked.slot.planned ? "Planned · " : "") + MONTH_NAMES[picked.slot.month - 1] + " " + picked.slot.year;
+    } else if (model.debtBal) {
+      /* A balance is a level, not a flow. The headline is the latest month, not the months added together. */
+      headAmt = dataRows.length ? dataRows[dataRows.length - 1].total : 0;
+    } else {
+      dataRows.forEach(function (r) { headAmt += r.total; });
+      headAmt = roundCents(headAmt);
+    }
+    var avg = dataRows.length ? dataRows.reduce(function (n, r) { return n + r.total; }, 0) / dataRows.length : null;
+    var max = Math.max.apply(null, dataRows.map(function (r) { return r.total; }).concat([1]));
+    var html = '<section class="b-trend"><div class="b-trend-top"><button type="button" class="b-trend-back" data-act="trend-back" aria-label="Back to Budget">‹</button>' +
+      '<h2>' + esc(title) + '</h2><div class="b-trend-filter" role="group" aria-label="Time frame">' +
+      [["3m", "3m"], ["6m", "6m"], ["1yr", "1yr"], ["ytd", "YTD"]].map(function (item) {
+        var on = span === item[0];
+        return '<button type="button" data-act="trend-span" data-span="' + item[0] + '"' + (on ? ' class="on" aria-pressed="true"' : ' aria-pressed="false"') + ">" + item[1] + "</button>";
+      }).join("") + "</div></div>";
+    if (cat && /^debt$/i.test(cat.name)) {
+      html += '<div class="b-debt-seg" role="group" aria-label="Debt view">' +
+        '<button type="button" data-act="trend-debt" data-mode="payments"' + (model.debtBal ? ' aria-pressed="false"' : ' class="on" aria-pressed="true"') + ">Payments</button>" +
+        '<button type="button" data-act="trend-debt" data-mode="balances"' + (model.debtBal ? ' class="on" aria-pressed="true"' : ' aria-pressed="false"') + ">Balances</button></div>";
+    }
+    html += '<p class="b-trend-amt mono">' + moneyWhole(headAmt) + '</p><p class="b-trend-cap">' + esc(headCap) + "</p>";
+    var pace = model.debtBal ? budgetPaceNote(model.rows) : null;
+    if (pace) html += '<p class="b-pace-lbl">' + esc(pace.text) + "</p>";
+    html += '<div class="b-trend-plot' + (picked ? " has-pick" : "") + (spec.hi ? " has-hi" : "") + '">';
+    if (pace) html += '<svg class="b-pace" viewBox="0 0 100 140" preserveAspectRatio="none" aria-hidden="true"><line x1="' + pace.x1 + '" y1="' + pace.y1 + '" x2="' + pace.x2 + '" y2="' + pace.y2 + '"></line></svg>';
+    html += '<div class="b-trend-cols">';
+    if (avg != null) {
+      var avgBottom = 28 + Math.round(Math.max(0, Math.min(1, avg / max)) * 140);
+      html += '<span class="dash-avg-line b-trend-avg" style="bottom:' + avgBottom + 'px"><span class="dash-avg-lbl">avg ' + moneyWhole(avg) + "</span></span>";
+    }
+    model.rows.forEach(function (row) {
+      var key = row.slot.year + "-" + row.slot.month;
+      var on = spec.pick === key;
+      if (row.missing) {
+        html += '<button type="button" class="b-trend-col is-empty" data-act="trend-pick" data-key="' + key + '" aria-pressed="' + (on ? "true" : "false") + '"><span class="b-trend-empty">No data</span><span class="b-trend-xlabel">' + esc(row.label) + "</span></button>";
+        return;
+      }
+      var segs = model.names.map(function (name, i) {
+        var part = (row.parts || []).filter(function (p) { return p.name === name; })[0];
+        var amt = part ? Number(part.amount) || 0 : 0;
+        var h = max > 0 ? Math.max(0, Math.round((amt / max) * 140)) : 0;
+        var dim = spec.hi && spec.hi !== name;
+        return '<span class="b-trend-seg' + (dim ? " dim" : "") + '" style="height:' + h + 'px;background:' + TREND_INKS[i % TREND_INKS.length] + '"></span>';
+      }).join("");
+      html += '<button type="button" class="b-trend-col' + (on ? " on" : "") + '" data-act="trend-pick" data-key="' + key + '" aria-pressed="' + (on ? "true" : "false") + '" aria-label="' + esc(row.label + " " + moneyWhole(row.total)) + '">' +
+        '<span class="b-trend-stack">' + segs + '</span><span class="b-trend-xlabel">' + esc(row.label) + "</span></button>";
+    });
+    html += "</div></div>";
+    html += '<div class="b-trend-legend">';
+    model.names.forEach(function (name, i) {
+      var on = spec.hi === name;
+      html += '<button type="button" class="b-trend-key' + (on ? " on" : "") + '" data-act="trend-hi" data-name="' + esc(name) + '" aria-pressed="' + (on ? "true" : "false") + '"><span class="b-swatch" style="background:' + TREND_INKS[i % TREND_INKS.length] + '"></span>' + esc(name) + "</button>";
+    });
+    html += "</div>";
+    html += budgetTrendInsight(model, positiveUp, verb);
+    html += '<ul class="b-trend-sum">';
+    model.names.forEach(function (name) {
+      var sum = 0, n = 0, latest = 0;
+      model.rows.forEach(function (row) {
+        if (row.missing) return;
+        var part = (row.parts || []).filter(function (p) { return p.name === name; })[0];
+        var amt = part ? Number(part.amount) || 0 : 0;
+        sum += amt;
+        latest = amt;
+        n++;
+      });
+      var mean = n ? sum / n : 0;
+      var shown = model.debtBal ? latest : sum;
+      html += '<li><span>' + esc(name) + '</span><span class="mono">' + moneyWhole(shown) + ' · avg ' + moneyWhole(mean) + "</span></li>";
+    });
+    html += "</ul></section>";
+    return html;
+  }
+  function budgetTrendInsight(model, positiveUp, verb) {
+    var data = model.rows.filter(function (r) { return !r.missing; });
+    if (data.length < 2) return '<section class="b-insight"><p class="b-insight-line">Not enough months to compare.</p></section>';
+    var oldest = data[0], newest = data[data.length - 1];
+    var base = oldest.total;
+    var delta = newest.total - base;
+    var pct = base > 0 ? delta / base : null;
+    var dir = delta > 0 ? "up" : delta < 0 ? "down" : "flat";
+    var good = dir === "flat" || (dir === "up" ? positiveUp : !positiveUp);
+    var cls = dir === "flat" ? "ink" : good ? "moss" : "rust";
+    var reason = "";
+    if (model.names.length) {
+      var best = null;
+      model.names.forEach(function (name) {
+        function amt(row) {
+          var part = (row.parts || []).filter(function (p) { return p.name === name; })[0];
+          return part ? Number(part.amount) || 0 : 0;
+        }
+        var d = amt(newest) - amt(oldest);
+        if (!best || Math.abs(d) > Math.abs(best.d)) best = { name: name, d: d };
+      });
+      if (best && best.d !== 0) reason = best.name + " " + (best.d > 0 ? "up " : "down ") + moneyWhole(Math.abs(best.d));
+    }
+    var line = MONTH_NAMES[newest.slot.month - 1] + " vs " + MONTH_NAMES[oldest.slot.month - 1];
+    if (pct == null) line += " · no percent (the earlier month is $0)";
+    else line += " · " + (delta > 0 ? "up " : delta < 0 ? "down " : "") + pctWhole(Math.abs(pct));
+    if (reason) line += ". Biggest change: " + reason;
+    if (newest.slot.planned) line += ". Based on plan";
+    line += ".";
+    return '<section class="b-insight"><p class="b-insight-k">' + esc(verb === "OWED" ? "Balance change" : "Change") + '</p><p class="b-insight-line ' + cls + '">' + esc(line) + "</p></section>";
+  }
+  function placeSeasonStrip() {
+    var s = state && state.tab === "budget" ? seasonNow() : "";
+    var slot = document.getElementById("budget-season-slot");
+    var strip = document.getElementById("season-strip");
+    if ((s === "nov" || s === "dec") && slot) {
+      var markup = s === "dec" ? seasonDecStripHtml() : seasonStripHtml();
+      if (!strip || strip.getAttribute("data-season") !== s) {
+        if (strip && strip.parentNode) strip.parentNode.removeChild(strip);
+        strip = document.createElement("div");
+        strip.id = "season-strip";
+        strip.className = "season-strip budget-season" + (s === "dec" ? " season-strip-dec" : "");
+        strip.setAttribute("data-season", s);
+        strip.setAttribute("aria-hidden", "true");
+        strip.innerHTML = markup;
+      }
+      if (strip.parentNode !== slot) slot.appendChild(strip);
+      var lane = strip.firstChild;
+      if (lane) lane.style.setProperty("--lane", Math.max(120, (slot.clientWidth || 300) - 34) + "px");
+    } else if (strip && strip.parentNode) strip.parentNode.removeChild(strip);
+  }
+  function spawnBudgetFall(layer, n, season) {
+    var snow = season === "dec";
+    var i;
+    for (i = 0; i < n; i++) {
+      var el = document.createElement("span");
+      el.className = snow ? "b-leaf b-snow" : "b-leaf";
+      el.setAttribute("aria-hidden", "true");
+      el.style.left = (6 + Math.round(Math.random() * 86)) + "%";
+      el.style.animationDuration = (2.7 + Math.random() * 0.5).toFixed(2) + "s";
+      el.style.animationDelay = (Math.random() * 0.3).toFixed(2) + "s";
+      el.innerHTML = snow ? (i % 2 ? SNOW2_SVG : SNOW_SVG) : (i % 2 ? LEAF2_SVG : LEAF_SVG);
+      layer.appendChild(el);
+      (function (node) {
+        node.addEventListener("animationend", function () { if (node.parentNode) node.parentNode.removeChild(node); });
+      })(el);
+    }
+  }
+  function budgetPaintCards() {
+    Array.prototype.forEach.call(document.querySelectorAll(".b-card"), function (card) {
+      var id = card.getAttribute("data-card") || "";
+      var on = !!id && id === budgetCardOpen;
+      card.classList.toggle("open", on);
+      var body = card.querySelector(".b-card-body");
+      var btn = card.querySelector(".b-card-head");
+      if (btn) btn.setAttribute("aria-expanded", on ? "true" : "false");
+      if (body) {
+        if (on) { body.removeAttribute("aria-hidden"); body.removeAttribute("inert"); }
+        else { body.setAttribute("aria-hidden", "true"); body.setAttribute("inert", ""); }
+      }
+    });
+  }
+  function armBudgetLeaves() {
+    var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    var layer = document.getElementById("budget-leaves");
+    var season = seasonNow();
+    var fall = season === "nov" || season === "dec";
+    if (!layer || reduce || !fall || state.tab !== "budget") {
+      if (layer) layer.innerHTML = "";
+      budgetFallSeason = "";
+      return;
+    }
+    if (budgetFallSeason !== season || !layer.childElementCount) {
+      layer.innerHTML = "";
+      budgetFallSeason = season;
+      spawnBudgetFall(layer, 8, season);
+    }
+    if (budgetFallTimer) return;
+    budgetFallTimer = true;
+    setInterval(function () {
+      var box = document.getElementById("budget-leaves");
+      var s = seasonNow();
+      if (!box || document.hidden || (s !== "nov" && s !== "dec") || state.tab !== "budget") return;
+      if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      spawnBudgetFall(box, 1 + (Date.now() % 2), s);
+    }, 30000);
+  }
   function pinLeftToBudget(screen) {
     var bar = screen.querySelector(".mode-toggle"), ltb = screen.querySelector(".left-to-budget.ltb-pin");
     if (!bar || !ltb) return;
@@ -19869,7 +20276,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   }
 
   /* V37.5.14 Profile › Data: Excel, PDF report, full backup / restore (all local) ---- */
-  var APP_VERSION = "37.5.158";
+  var APP_VERSION = "37.5.165";
   /* Feedback is a plain mailto: the user's own email app sends it; nothing is tracked or sent by the app. */
   function feedbackMailto() {
     var body = "What were you doing?\n\n\nWhat happened?\n\n\nWhat did you expect?\n\n";
@@ -21087,6 +21494,8 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   var LEAF_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.5l1.7 4 2.6-1.4-.6 4.6 3.6-2.2-.8 3.6 3.5.6-2.8 2.6 1.4 1.5-4.6.6.5 2.3-3.6-1.5-.3 3.3h-1.2l-.3-3.3-3.6 1.5.5-2.3-4.6-.6 1.4-1.5-2.8-2.6 3.5-.6-.8-3.6 3.6 2.2-.6-4.6 2.6 1.4z" fill="#C85A26"/>' +
     '<path d="M12 22.6V7M12 14l-4.2-3.6M12 14l4.2-3.6M12 17.6l-5-1.4M12 17.6l5-1.4" stroke="#8A3414" stroke-width=".8" stroke-linecap="round" fill="none"/></svg>';
   var LEAF2_SVG = LEAF_SVG.replace('#C85A26', '#D9A441').replace('#8A3414', '#8C6418');
+  var SNOW_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#8FB4D4" stroke-width="1.7" stroke-linecap="round"><path d="M12 2.2v19.6M4.2 7.1l15.6 9.8M19.8 7.1L4.2 16.9"/></g><circle cx="12" cy="12" r="1.5" fill="#F7FBFF"/></svg>';
+  var SNOW2_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#B7D0E6" stroke-width="1.7" stroke-linecap="round"><path d="M12 3v18M5.2 6.4l13.6 11.2M18.8 6.4L5.2 17.6"/></g><circle cx="12" cy="12" r="1.3" fill="#fff"/></svg>';
   var PUMPKIN_SVG = '<svg viewBox="0 0 26 22" aria-hidden="true"><ellipse cx="7.6" cy="13.4" rx="6" ry="7" fill="#C9661F"/><ellipse cx="18.4" cy="13.4" rx="6" ry="7" fill="#C9661F"/>' +
     '<ellipse cx="13" cy="13.4" rx="5.6" ry="7.6" fill="#E3832F"/><path d="M13 6.2v14.6M9 7.2c-1.6 3.6-1.6 9 0 12.4M17 7.2c1.6 3.6 1.6 9 0 12.4" stroke="#B5561A" stroke-width=".8" fill="none"/>' +
     '<path d="M12.2 6.6c-.2-2 .2-3.6 1.6-5l1.3.9c-1 1.2-1.3 2.4-1.2 4.1z" fill="#5C4A24"/><path d="M14.4 3.2c2.2-1.6 4.8-1.2 6 .4-2.2 1.2-4.2 1.1-6-.4z" fill="#5E7F34"/></svg>';
@@ -21328,21 +21737,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     var s = state.tab === "budget" ? sAll : "";
     phone.classList.toggle("season-nov", s === "nov");
     phone.classList.toggle("season-dec", s === "dec");
-    var strip = document.getElementById("season-strip");
     if (s === "nov" || s === "dec") {
-      var markup = s === "dec" ? seasonDecStripHtml() : seasonStripHtml();
-      if (!strip || strip.getAttribute("data-season") !== s) {
-        if (strip && strip.parentNode) strip.parentNode.removeChild(strip);
-        strip = document.createElement("div");
-        strip.id = "season-strip"; strip.className = "season-strip" + (s === "dec" ? " season-strip-dec" : "");
-        strip.setAttribute("data-season", s); strip.setAttribute("aria-hidden", "true");
-        strip.innerHTML = markup;
-        phone.insertBefore(strip, document.getElementById("tab-bar"));
-      }
-      var fab = document.getElementById("fab-add");
-      strip.classList.toggle("fab-clear", !!(fab && !fab.hidden));
-      var lane = strip.firstChild;
-      if (lane) lane.style.setProperty("--lane", Math.max(120, lane.clientWidth - 34) + "px");
       var h1 = document.querySelector("#month-bar .month-jump");
       if (h1) {
         var hat = h1.querySelector(".season-hat");
@@ -21351,7 +21746,6 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
         else { if (hat) hat.parentNode.removeChild(hat); if (!sprig) h1.insertAdjacentHTML("afterbegin", '<span class="season-sprig" aria-hidden="true">' + HOLLY_SVG + "</span>"); }
       }
     } else {
-      if (strip) strip.parentNode.removeChild(strip);
       var oldHat = document.querySelector("#month-bar .season-hat");
       if (oldHat) oldHat.parentNode.removeChild(oldHat);
       var oldSprig = document.querySelector("#month-bar .season-sprig");
@@ -21426,8 +21820,10 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       if (state.tab === "budget") {
         if (ensureCheckingEnvelope(month) || checkingMovedAtLoad) { checkingMovedAtLoad = false; totals = sums(month); saveState(); }
         screen.innerHTML = renderBudget(month, totals);
+        placeSeasonStrip();
         pinLeftToBudget(screen);
         bindEnvelopeHold(screen);
+        armBudgetLeaves();
       }
       else if (state.tab === "spend") {
         screen.innerHTML = renderSpend(month, totals);
@@ -23405,11 +23801,14 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
         wck.line.assigned = roundCents((Number(wck.line.assigned) || 0) + wp.left); /* + leftover, or − the overage */
         delete wck.line.autoCopy;
       }
-      closeModal();
-      if (sums(wm).stamped) playStampClose(wm, offsetMonth(wm.year, wm.month, 1));
+      /* Keep the wrap-up sheet up until the stamp animation finishes, then roll the month. */
+      holdWrapStamp(wm, function () {
+        closeModal();
+        if (sums(wm).stamped) playStampClose(wm, offsetMonth(wm.year, wm.month, 1), true);
+      });
     } else if (act === "unwrap-month") {
       var um = monthRecord();
-      if (um.closedAt && window.confirm("Undo the wrap-up for " + MONTH_NAMES[um.month - 1] + "? Its stamp goes away until you wrap it up again.")) {
+      if (um.closedAt && window.confirm("Undo the wrap-up for " + MONTH_NAMES[um.month - 1] + "? The month opens for editing again. The stamp stays while every dollar still has a job.")) {
         delete um.closedAt; saveState(); render();
       }
     }
@@ -23435,8 +23834,42 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       state.stmtFull[sk] = !state.stmtFull[sk];
       saveState();
       render();
+    } else if (act === "toggle-budget-card") {
+      var cardId = actEl.getAttribute("data-id") || "";
+      budgetCardOpen = budgetCardOpen === cardId ? "" : cardId;
+      state.budgetIncomeOpen = budgetCardOpen === "income";
+      budgetPaintCards();
+    } else if (act === "budget-assign") {
+      var firstCard = (month.categories || [])[0];
+      budgetCardOpen = firstCard ? firstCard.id : "income";
+      budgetPaintCards();
+      var opened = document.querySelector(".b-card.open");
+      if (opened && opened.scrollIntoView) opened.scrollIntoView({ block: "nearest" });
+    } else if (act === "open-budget-trend") {
+      budgetTrend = { kind: actEl.getAttribute("data-kind") === "env" ? "env" : "income", id: actEl.getAttribute("data-id") || "", span: "3m", pick: null, hi: null, debt: "payments" };
+      render();
+    } else if (act === "trend-back") {
+      budgetTrend = null;
+      render();
+    } else if (act === "trend-span") {
+      if (budgetTrend) { budgetTrend.span = actEl.getAttribute("data-span") || "3m"; budgetTrend.pick = null; render(); }
+    } else if (act === "trend-pick") {
+      if (budgetTrend) {
+        var tkey = actEl.getAttribute("data-key");
+        budgetTrend.pick = budgetTrend.pick === tkey ? null : tkey;
+        render();
+      }
+    } else if (act === "trend-hi") {
+      if (budgetTrend) {
+        var tname = actEl.getAttribute("data-name");
+        budgetTrend.hi = budgetTrend.hi === tname ? null : tname;
+        render();
+      }
+    } else if (act === "trend-debt") {
+      if (budgetTrend) { budgetTrend.debt = actEl.getAttribute("data-mode") === "balances" ? "balances" : "payments"; budgetTrend.pick = null; budgetTrend.hi = null; render(); }
     } else if (act === "toggle-budget-income") {
-      state.budgetIncomeOpen = !state.budgetIncomeOpen;
+      budgetCardOpen = budgetCardOpen === "income" ? "" : "income";
+      state.budgetIncomeOpen = budgetCardOpen === "income";
       saveState();
       render();
     } else if (act === "envelope-mode") {
