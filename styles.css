@@ -5040,6 +5040,9 @@ button.left-to-budget { display: block; width: calc(100% - 32px); border: 0; bac
 .b-trend-amt { margin: 12px 0 0; font-family: var(--serif); font-size: calc(36px * var(--fs-scale-lg)); font-weight: 700; letter-spacing: -.03em; }
 .b-trend-cap { margin: 2px 0 8px; font: 650 calc(11px * var(--fs-scale)) var(--ui); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
 .b-trend-plot { position: relative; min-height: 180px; margin: 8px 0 4px; }
+.b-pace { position: absolute; left: 0; right: 0; top: 0; height: 140px; width: 100%; pointer-events: none; overflow: visible; }
+.b-pace line { stroke: var(--ink); stroke-opacity: .38; stroke-width: 1.25; stroke-dasharray: 3 4; vector-effect: non-scaling-stroke; fill: none; }
+.b-pace-lbl { margin: 0 0 4px; color: var(--muted); font: 600 calc(12px * var(--fs-scale)) var(--ui); line-height: 1.35; }
 .b-trend-cols { position: relative; display: flex; align-items: flex-end; gap: 6px; height: 168px; }
 .b-trend-col { flex: 1 1 0; min-width: 0; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; border: 0; background: transparent; color: inherit; padding: 0; cursor: pointer; }
 .b-trend-stack { width: min(28px, 70%); display: flex; flex-direction: column-reverse; align-items: stretch; justify-content: flex-end; }
