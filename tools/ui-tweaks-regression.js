@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* Narrow checks for the sheet tweaks through 37.5.155. Synthetic demo numbers only.
+/* Narrow checks for the sheet tweaks through 37.5.156. Synthetic demo numbers only.
  * Savings rows line up with other envelopes until the count toggle opens.
  * Transactions has one add control. The transaction sheet puts the budget
  * item above the note and keeps its frame steady.
@@ -161,7 +161,7 @@ function versionLockstep() {
   const a = (app.match(/APP_VERSION = "([^"]+)"/) || [])[1];
   const s = (sw.match(/VERSION = "([^"]+)"/) || [])[1];
   const h = [...new Set(html.match(/(?<![\d.])37\.\d+\.\d+(?:\.\d+)?(?!\d|\.\d)/g) || [])];
-  return { app: a, sw: s, index: h, ok: a === "37.5.155" && a === s && h.length === 1 && h[0] === a };
+  return { app: a, sw: s, index: h, ok: a === "37.5.156" && a === s && h.length === 1 && h[0] === a };
 }
 
 (async () => {
@@ -1042,7 +1042,7 @@ function versionLockstep() {
         await cdp.shot(file, clip0);
       }
       await grab();
-      await cdp.eval(`document.querySelector('[data-ed="next"]').click()`);
+      await cdp.eval(`document.querySelector('[data-ed-in="payee"]').focus()`);
       for (let i = 0; i < 4; i++) { await sleep(60); await grab(); }
       await cdp.eval(`(() => { const p = document.querySelector('[data-ed-in="payee"]'); p.value = "Corner market"; p.dispatchEvent(new Event("input", { bubbles: true })); document.querySelector('[data-ed="note-open"]').click(); })()`);
       for (let i = 0; i < 5; i++) { await sleep(50); await grab(); }
@@ -1321,7 +1321,7 @@ function versionLockstep() {
     await sleep(40);
     const amountBefore = await rowTops();
     if (SHOTS) await snap("finish-amount-before.png");
-    await cdp.eval(`document.querySelector('[data-ed="next"]').click()`);
+    await cdp.eval(`document.querySelector('[data-ed-in="payee"]').focus()`);
     await sleep(320);
     const amountAfter = await rowTops();
     if (SHOTS) await snap("finish-amount-after.png");
@@ -1437,7 +1437,7 @@ function versionLockstep() {
     })()`);
     await cdp.eval(`["2","0","0","0"].forEach((k) => document.querySelector('[data-ed="key"][data-k="' + k + '"]').click())`);
     await sleep(40);
-    await cdp.eval(`document.querySelector('[data-ed="next"]').click()`);
+    await cdp.eval(`document.querySelector('[data-ed-in="payee"]').focus()`);
     await sleep(200);
     const beforeAuto = await tops();
     await cdp.eval(`(() => {
