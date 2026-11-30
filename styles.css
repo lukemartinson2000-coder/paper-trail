@@ -53,6 +53,7 @@ html, body {
   color: var(--ink);
   font-family: var(--serif);
   color-scheme: light;
+  overflow-x: hidden;
 }
 
 button:not(.line-name), input, select, textarea {
@@ -111,6 +112,9 @@ button {
   border-bottom: 1px solid var(--rule);
   background: var(--paper);
   min-height: 52px;
+  position: relative;
+  z-index: 30;
+  overflow: visible;
 }
 
 .month-bar.hidden { display: none; }
@@ -141,6 +145,8 @@ button {
   overflow: auto;
   -webkit-overflow-scrolling: touch;
   padding: 8px 0 16px;
+  position: relative;
+  z-index: 1;
 }
 
 .nav-row {
@@ -622,7 +628,12 @@ button.line-name span,
   border-top: 1px solid var(--rule);
   background: var(--paper);
   padding: 6px 0 10px;
+  position: relative;
+  z-index: 4;
 }
+body.ed-add-open .tab-bar,
+body.tx-editor-open .tab-bar,
+body.sheet-nav-hide .tab-bar { display: none !important; }
 
 .tab {
   flex: 1;
@@ -722,25 +733,29 @@ button.stmt-row {
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  z-index: 20;
+  z-index: 50;
+  overflow-x: hidden;
 }
 
 .modal[hidden] { display: none; }
 
 .sheet {
   width: min(390px, 100%);
+  max-width: 100%;
   max-height: 100%;
-  overflow: auto;
+  overflow-x: hidden;
+  overflow-y: auto;
   background: var(--paper);
   border-radius: 16px 16px 0 0;
-  padding: 16px 16px 0;
+  padding: 10px 12px 0;
   border: 1px solid var(--rule);
+  box-sizing: border-box;
 }
 
 .sheet-top {
-  position: sticky; top: -16px; z-index: 3;
+  position: sticky; top: -10px; z-index: 3;
   display: flex; align-items: flex-start; gap: 10px;
-  margin: -16px -16px 12px; padding: 16px 16px 8px;
+  margin: -10px -12px 8px; padding: 10px 12px 6px;
   background: var(--paper); border-bottom: 1px solid var(--rule);
 }
 .sheet-top h3 { flex: 1; margin: 6px 0 0 !important; }
@@ -764,11 +779,15 @@ button.stmt-row {
 .field input, .field select, .field textarea {
   display: block;
   width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
   margin-top: 4px;
-  padding: 10px;
+  padding: 8px 10px;
   border: 1px solid var(--rule);
   border-radius: 3px;
   background: var(--card);
+  font-size: 16px;
 }
 
 .field .caption {
@@ -857,8 +876,8 @@ input[type="number"] { -moz-appearance: textfield; }
   display: flex;
   justify-content: flex-end;
   gap: 8px;
-  margin: 12px -16px 0;
-  padding: 10px 16px 14px;
+  margin: 8px -12px 0;
+  padding: 8px 12px 12px;
   width: auto;
   clear: both;
   position: sticky;
@@ -4816,6 +4835,29 @@ body.night .sg-grid td.sg-goalcol.empty { color: color-mix(in srgb, var(--gold) 
 /* Planned/Spent/Remaining stays centered even with the + button. */
 .screen.has-fab .mode-toggle{margin-left:16px;margin-right:16px}
 .income-fold{margin:4px 16px 12px;border:1px solid var(--rule);border-radius:10px;background:rgba(127,127,127,.06)}
+.mismatch-line{width:100%;border:0;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.mismatch-line.on{background:var(--highlight)}
+.mismatch-amt{display:inline-flex;align-items:baseline;gap:6px;flex:none}
+.mismatch-go{color:var(--muted);font-family:var(--serif)}
+.sheet.inc-item{padding-bottom:8px}
+.inc-item-top{align-items:center}
+.inc-item-top h3{flex:1;min-width:0;margin:0 !important;font-family:var(--serif)}
+.inc-item-rem{text-align:right;flex:none}
+.inc-rem-k{display:block;margin:0;font-family:var(--serif);font-size:calc(12px * var(--fs-scale));font-weight:600;letter-spacing:.4px;color:var(--muted)}
+.inc-item-rem strong{display:block;font-size:calc(18px * var(--fs-scale));font-weight:600}
+.inc-of{margin:8px 2px 12px;font-family:var(--serif);font-size:calc(16px * var(--fs-scale));color:var(--ink);line-height:1.45}
+.inc-plan-wrap{white-space:nowrap}
+.inc-plan,.inc-plan-input{font:600 calc(16px * var(--fs-scale)) var(--mono);color:var(--moss);border:0;border-bottom:1.5px solid var(--moss);background:transparent;padding:0 2px;cursor:pointer}
+.inc-plan-input{width:6.6em;color:var(--ink);background:var(--card);border:1px solid var(--rule);border-radius:3px;padding:4px 6px}
+.inc-activity{margin:0 0 12px;padding:8px 0 2px}
+.inc-activity .section-label{margin:2px 14px 4px}
+.inc-act-row{display:flex;align-items:baseline;justify-content:space-between;gap:12px;width:100%;padding:12px 14px;border:0;border-bottom:1px solid var(--rule);background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.inc-act-row.is-plan{cursor:default}
+.inc-act-row:last-child{border-bottom:0}
+.inc-act-row .name{font-family:var(--serif);font-size:calc(17px * var(--fs-scale));font-weight:500}
+.inc-remain-foot{display:flex;justify-content:space-between;align-items:baseline;margin:2px 4px 12px;padding-top:8px;border-top:1px solid var(--rule);font-family:var(--serif);font-size:calc(16px * var(--fs-scale))}
+.inc-remain-foot strong{font-size:calc(22px * var(--fs-scale));font-weight:600}
+.inc-note{margin:0 2px 8px}
 .income-fold-head{display:flex;width:100%;justify-content:space-between;align-items:baseline;gap:8px;padding:12px 14px;border:0;background:transparent;color:var(--ink);font:inherit;font-size:calc(16px * var(--fs-scale));text-align:left;cursor:pointer}
 .income-fold-chev{display:inline-block;width:1em;color:var(--muted)}
 .income-fold.open{padding-bottom:6px}
@@ -5032,10 +5074,11 @@ button.danger,.danger-btn{color:var(--danger);border-color:var(--danger)}
 .ed-switch button{border:0;background:none;padding:8px;border-radius:10px;font:600 calc(15px * var(--fs-scale)) var(--ui);color:var(--muted)}
 .ed-switch button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 3px var(--shadow)}
 .ed-card,.ed-split{background:var(--card);border:1px solid var(--rule);border-radius:14px;overflow:hidden;margin:0 0 12px}
-.ed-row{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;padding:12px 14px;border:0;border-bottom:1px solid var(--rule);background:none;font:inherit;color:inherit;text-align:left;margin:0}
+.ed-row{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;max-width:100%;box-sizing:border-box;padding:8px 12px;border:0;border-bottom:1px solid var(--rule);background:none;font:inherit;color:inherit;text-align:left;margin:0;overflow:hidden}
 .ed-row:last-child{border-bottom:0}
 .ed-row .lbl{font:600 calc(14px * var(--fs-scale)) var(--ui);color:var(--muted);flex:none}
-.ed-row input{border:0;background:none;text-align:right;font:calc(16px * var(--fs-scale)) var(--ui);color:var(--ink);flex:1;min-width:0;padding:0;outline:none}
+.ed-row input{border:0;background:none;text-align:right;font:16px var(--ui);color:var(--ink);flex:1 1 auto;min-width:0;max-width:100%;padding:0;outline:none}
+.ed-row input[type="date"]{flex:0 1 11.5em;width:11.5em;max-width:62%}
 .ed-amt-v{font-size:calc(26px * var(--fs-scale-lg));font-weight:700}
 .ed-amt.active .ed-amt-v{color:var(--moss)}
 .ed-items{display:flex;justify-content:space-between;align-items:center;width:100%;padding:12px 14px;background:var(--card);border:1px solid var(--rule);border-radius:14px;font:calc(15px * var(--fs-scale)) var(--ui);color:var(--ink);text-align:left;margin:0 0 12px}
@@ -5399,7 +5442,7 @@ input.money-fixed{width:100%;max-width:100%;box-sizing:border-box;font-variant-n
 .sheet.ed-add .ed-head{flex:none}
 .ed-delete-x{color:var(--danger)}
 .sheet.ed-add .ed-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overflow-anchor:none}
-.sheet.ed-add .ed-actions{flex:none;margin:0 -16px;padding:8px 16px calc(8px + env(safe-area-inset-bottom));background:var(--paper);border-top:1px solid var(--rule);z-index:4}
+.sheet.ed-add .ed-actions{flex:none;margin:0 -12px;padding:8px 12px calc(8px + env(safe-area-inset-bottom));background:var(--paper);border-top:1px solid var(--rule);z-index:4}
 .sheet.ed-add .ed-actions .ed-save{margin:0;width:100%;min-height:48px;border-radius:999px}
 .sheet.ed-add .ed-picker-close{border-radius:999px}
 .sheet.ed-add .ed-save:disabled,.sheet.ed-add .ed-save.is-muted{opacity:.5;filter:saturate(.45);cursor:default}
@@ -5873,7 +5916,8 @@ html.season-bg, body.season-bg, body.night.season-bg {
 }
 body.season-bg .phone { background: linear-gradient(180deg, rgb(252, 247, 239), rgb(247, 239, 227)); border-color: var(--rule); box-shadow: 0 18px 36px rgba(90, 60, 30, 0.16); }
 body.season-bg .toast { color: rgb(255, 252, 246); background: var(--ink); }
-body.season-bg .screen, body.season-bg .month-bar, body.season-bg .tab-bar { position: relative; z-index: 1; }
+body.season-bg .screen { position: relative; z-index: 1; }
+body.season-bg .tab-bar { position: relative; z-index: 4; }
 body.season-bg .tab-bar { background: rgba(250, 245, 236, 0.95); }
 .season-fx { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 0; border-radius: inherit; contain: strict; }
 .season-fx-p { position: absolute; top: -40px; opacity: 0.7; will-change: transform; animation: season-fall var(--fx-dur) linear var(--fx-delay) infinite; }
