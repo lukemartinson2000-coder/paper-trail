@@ -4303,13 +4303,20 @@
     ["Turkey", '<ellipse cx="12" cy="22.3" rx="7" ry="1.2" class="shadow"/><path d="M12,14 L2,12 L3.2,6.5z" fill="#c0562a"/><path d="M12,14 L3.2,6.5 L6.5,2.8z" fill="#e7a33a"/><path d="M12,14 L6.5,2.8 L12,1.2z" fill="#c0562a"/><path d="M12,14 L12,1.2 L17.5,2.8z" fill="#e7a33a"/><path d="M12,14 L17.5,2.8 L20.8,6.5z" fill="#c0562a"/><path d="M12,14 L20.8,6.5 L22,12z" fill="#e7a33a"/><path d="M12,9 L16.5,13 L15,19 L12,20 L9,19 L7.5,13z" fill="#8a5530"/><path d="M12,9 L7.5,13 L9,19 L12,20z" fill="#a76a3e"/><path d="M12,5.2 L14.2,7.4 L12,10.5 L9.8,7.4z" fill="#d9a679"/><path d="M14,7 L16.6,7.8 L14,8.6z" fill="#f2b632"/><path d="M12.4,8.4 L13.6,8.4 L13.2,12 L12.4,11.4z" fill="#d9323a"/><circle cx="12.6" cy="6.9" r=".6" fill="#2b2420"/><path d="M10.6,19.6 L11.4,19.6 L11.2,22 L10.4,22z" fill="#f2b632"/><path d="M12.6,19.6 L13.4,19.6 L13.6,22 L12.8,22z" fill="#f2b632"/><path d="M12 14L3.2 6.5M12 14L12 1.2M12 14L20.8 6.5M12 9L12 20" class="fold"/>'],
     ["Snowflake", '<ellipse cx="12" cy="22.3" rx="7" ry="1.2" class="shadow"/><g transform="rotate(0 12 12)"><path d="M12,12 L10.4,7 L12,1.5z" fill="#9ccaf0"/><path d="M12,12 L13.6,7 L12,1.5z" fill="#5d9bd6"/><path d="M10.4,5 L12,6.2 L13.6,5 L12,3.6z" fill="#ffffff"/></g><g transform="rotate(60 12 12)"><path d="M12,12 L10.4,7 L12,1.5z" fill="#9ccaf0"/><path d="M12,12 L13.6,7 L12,1.5z" fill="#5d9bd6"/><path d="M10.4,5 L12,6.2 L13.6,5 L12,3.6z" fill="#ffffff"/></g><g transform="rotate(120 12 12)"><path d="M12,12 L10.4,7 L12,1.5z" fill="#9ccaf0"/><path d="M12,12 L13.6,7 L12,1.5z" fill="#5d9bd6"/><path d="M10.4,5 L12,6.2 L13.6,5 L12,3.6z" fill="#ffffff"/></g><g transform="rotate(180 12 12)"><path d="M12,12 L10.4,7 L12,1.5z" fill="#9ccaf0"/><path d="M12,12 L13.6,7 L12,1.5z" fill="#5d9bd6"/><path d="M10.4,5 L12,6.2 L13.6,5 L12,3.6z" fill="#ffffff"/></g><g transform="rotate(240 12 12)"><path d="M12,12 L10.4,7 L12,1.5z" fill="#9ccaf0"/><path d="M12,12 L13.6,7 L12,1.5z" fill="#5d9bd6"/><path d="M10.4,5 L12,6.2 L13.6,5 L12,3.6z" fill="#ffffff"/></g><g transform="rotate(300 12 12)"><path d="M12,12 L10.4,7 L12,1.5z" fill="#9ccaf0"/><path d="M12,12 L13.6,7 L12,1.5z" fill="#5d9bd6"/><path d="M10.4,5 L12,6.2 L13.6,5 L12,3.6z" fill="#ffffff"/></g><circle cx="12" cy="12" r="1.6" fill="#5d9bd6"/>']
   ];
-  /* December only. Inset so the tree sits centered in the 30px emblem with air around it. */
-  var DEC_STAMP_TREE = '<polygon points="16,1.4 17.6,4.2 16,4.8 14.4,4.2" fill="#E6BE4F"/>' +
-    '<polygon points="16,3.8 22.2,12 9.8,12" fill="#2C6B4A"/><polygon points="16,3.8 22.2,12 16,10.4" fill="#4E9470"/>' +
-    '<polygon points="16,10 24.6,18.6 7.4,18.6" fill="#245C40"/><polygon points="16,10 24.6,18.6 16,16.6" fill="#3E8460"/>' +
-    '<polygon points="16,16.2 27.2,26.4 4.8,26.4" fill="#1E4E36"/><polygon points="16,16.2 27.2,26.4 16,23.2" fill="#3A7A58"/>' +
-    '<path d="M16 3.8V26.4M9.8 12H22.2M7.4 18.6H24.6" fill="none" stroke="#163C28" stroke-width=".45"/>' +
-    '<rect x="14.3" y="26.4" width="3.4" height="3.2" fill="#8C5A32"/>';
+  /* December only. Tree stays inset; the star and lights sit on it without changing the stamp box. */
+  var DEC_STAMP_TREE = '<polygon points="16,5.6 22,12.4 10,12.4" fill="#2C6B4A"/><polygon points="16,5.6 22,12.4 16,11" fill="#4E9470"/>' +
+    '<polygon points="16,10.6 24.4,18.4 7.6,18.4" fill="#245C40"/><polygon points="16,10.6 24.4,18.4 16,16.6" fill="#3E8460"/>' +
+    '<polygon points="16,16.4 27,26.2 5,26.2" fill="#1E4E36"/><polygon points="16,16.4 27,26.2 16,23.2" fill="#3A7A58"/>' +
+    '<path d="M16 5.6V26.2M10 12.4H22M7.6 18.4H24.4" fill="none" stroke="#163C28" stroke-width=".45"/>' +
+    '<rect x="14.4" y="26.2" width="3.2" height="3" fill="#8C5A32"/>' +
+    '<polygon points="16,1.4 16.68,3.27 18.66,3.33 17.09,4.56 17.65,6.47 16,5.35 14.35,6.47 14.91,4.56 13.34,3.33 15.32,3.27" fill="#E6BE4F"/>' +
+    '<polygon points="16,1.4 16.68,3.27 18.66,3.33 17.09,4.56 17.65,6.47 16,5.35" fill="#C4A15A"/>' +
+    '<path d="M16 1.4L16 5.35" fill="none" stroke="#A8883E" stroke-width=".35"/>' +
+    '<circle class="stamp-light" cx="13.1" cy="10.6" r="1.15" fill="#E6BE4F"/>' +
+    '<circle class="stamp-light" cx="19.4" cy="15.5" r="1.15" fill="#F7F4EE" style="animation-delay:.5s"/>' +
+    '<circle class="stamp-light" cx="11.4" cy="21.6" r="1.2" fill="#C45C4A" style="animation-delay:1s"/>' +
+    '<circle class="stamp-light" cx="20.6" cy="22.2" r="1.15" fill="#E6BE4F" style="animation-delay:1.5s"/>' +
+    '<circle class="stamp-light" cx="16" cy="19.2" r="1.05" fill="#F7F4EE" style="animation-delay:.8s"/>';
   function stampEmblemSvg(m) {
     if (Number(m) === 12) {
       return '<svg class="stamp-emblem" viewBox="0 0 32 32" aria-hidden="true" data-emblem="dec-tree">' + DEC_STAMP_TREE + "</svg>";
@@ -20269,7 +20276,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   }
 
   /* V37.5.14 Profile › Data: Excel, PDF report, full backup / restore (all local) ---- */
-  var APP_VERSION = "37.5.163";
+  var APP_VERSION = "37.5.164";
   /* Feedback is a plain mailto: the user's own email app sends it; nothing is tracked or sent by the app. */
   function feedbackMailto() {
     var body = "What were you doing?\n\n\nWhat happened?\n\n\nWhat did you expect?\n\n";

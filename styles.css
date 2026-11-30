@@ -241,6 +241,8 @@ button {
   overflow: visible;
 }
 .stamp-emblem .fold { fill: none; stroke: rgba(255, 255, 255, 0.55); stroke-width: 0.45; stroke-linejoin: round; }
+.stamp-emblem .stamp-light { animation: stamp-twinkle 2.6s ease-in-out infinite; }
+@keyframes stamp-twinkle { 0%, 100% { opacity: 1; } 50% { opacity: .28; } }
 .stamp-emblem .shadow { fill: #000; opacity: 0.14; }
 body.night .stamp-emblem .shadow { opacity: 0.4; }
 
@@ -5370,7 +5372,7 @@ body.night .auth-intro-foot .primary{color:rgb(18,19,21)}
 #screen.month-roll-in { animation: month-roll-in 380ms ease-out both; }
 @keyframes month-roll-out { to { transform: translateX(-28%); opacity: 0; } }
 @keyframes month-roll-in { from { transform: translateX(28%); opacity: 0; } to { transform: none; opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .stamp.stamp-land, #screen.month-roll-out, #screen.month-roll-in { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .stamp.stamp-land, #screen.month-roll-out, #screen.month-roll-in, .stamp-emblem .stamp-light { animation: none; } }
 
 /* Split allocation on the Add Transaction screen (prototype). */
 .ed-alloc-head{margin:0;padding:10px 14px 4px;font:600 calc(12px * var(--fs-scale)) var(--ui);letter-spacing:.4px;text-transform:uppercase;color:var(--muted)}
