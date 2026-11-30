@@ -15893,13 +15893,17 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   function focusSheetField(name) {
     var go = function () {
       var el = document.querySelector('#modal input[name="' + name + '"]');
-      if (el) {
-        try { el.focus({ preventScroll: true }); } catch (err) { el.focus(); }
-        try {
-          var end = el.value.length;
-          if (el.setSelectionRange) el.setSelectionRange(end, end);
-        } catch (err2) {}
-      }
+      if (!el) return;
+      /* Money fields select themselves on focus. Forcing the caret to the end here
+       * undoes that, and a second tap then cannot land where the finger was. */
+      var money = el.getAttribute("data-cents") === "1" || el.getAttribute("data-dollars") === "1";
+      if (money && document.activeElement === el) return;
+      try { el.focus({ preventScroll: true }); } catch (err) { el.focus(); }
+      if (money) return;
+      try {
+        var end = el.value.length;
+        if (el.setSelectionRange) el.setSelectionRange(end, end);
+      } catch (err2) {}
     };
     go();
     setTimeout(go, 60);
@@ -19865,7 +19869,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   }
 
   /* V37.5.14 Profile › Data: Excel, PDF report, full backup / restore (all local) ---- */
-  var APP_VERSION = "37.5.157";
+  var APP_VERSION = "37.5.158";
   /* Feedback is a plain mailto: the user's own email app sends it; nothing is tracked or sent by the app. */
   function feedbackMailto() {
     var body = "What were you doing?\n\n\nWhat happened?\n\n\nWhat did you expect?\n\n";
@@ -21918,7 +21922,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       el.dataset.lastPainted = el.value;
       el.dataset.replaceAll = "";
 
-      function paint(digits) {
+      function paint(digits, keepSel) {
         if (el.getAttribute("data-allow-blank") === "1" && !stripMoneyDigits(digits)) {
           el.dataset.digits = "";
           el.value = "";
@@ -21939,10 +21943,14 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
           }
         }
         el.dataset.digits = next;
-        el.dataset.painting = "1";
-        el.value = el.getAttribute("data-whole") === "1" ? formatMoney(moneyFromDigits(next, true), 0) : moneyEntry(moneyFromDigits(next, asDollars));
-        el.dataset.lastPainted = el.value;
-        el.dataset.painting = "";
+        var formatted = el.getAttribute("data-whole") === "1" ? formatMoney(moneyFromDigits(next, true), 0) : moneyEntry(moneyFromDigits(next, asDollars));
+        /* Writing the same string still drops the caret on iOS, so leave it alone. */
+        if (el.value !== formatted) {
+          el.dataset.painting = "1";
+          el.value = formatted;
+          el.dataset.painting = "";
+        }
+        el.dataset.lastPainted = formatted;
         if (moneyCapWarned || priorWarn) {
           el.setAttribute("aria-invalid", "true");
           showToast("Amount capped at " + money(MONEY_MAX) + ".", 3500);
@@ -21952,17 +21960,21 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
         // One warning per capped keystroke (the flag no longer sticks to later fields).
         moneyCapWarned = false;
         // A cents-digit edit puts the caret back on that digit. $ , and . are skipped.
-        try {
-          if (el.setSelectionRange && document.activeElement === el) {
-            var caretAt = el.value.length;
-            if (pendingDigitCaret != null) {
-              caretAt = digitToFmt(el.value, pendingDigitCaret);
-              pendingDigitCaret = null;
+        // keepSel is the blur repaint: do not shove the caret to the end while a tap is placing it.
+        if (keepSel) pendingDigitCaret = null;
+        else {
+          try {
+            if (el.setSelectionRange && document.activeElement === el) {
+              var caretAt = el.value.length;
+              if (pendingDigitCaret != null) {
+                caretAt = digitToFmt(el.value, pendingDigitCaret);
+                pendingDigitCaret = null;
+              }
+              el._ptCaret = caretAt;
+              el.setSelectionRange(caretAt, caretAt);
             }
-            el._ptCaret = caretAt;
-            el.setSelectionRange(caretAt, caretAt);
-          }
-        } catch (e) {}
+          } catch (e) {}
+        }
         if (el.getAttribute("data-act") === "comp-field") {
           updateCompensationFromElement(el);
         } else if (el.getAttribute("data-act") === "pay-salary") {
@@ -22271,7 +22283,11 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
         });
       }
 
-      function selectAllAmount() {
+      /* First tap selects all. Later timers must be ignorable: a second tap, or iOS
+       * refocusing the field to place the caret, must not run them. */
+      var selectGen = 0;
+      function selectAllAmount(gen) {
+        if (gen !== selectGen) return;
         if (document.activeElement !== el || el.dataset.sessionTyped === "1" || el.dataset.caretPlaced === "1" || !el.setSelectionRange) return;
         var n = (el.value || "").length;
         if (!n) return;
@@ -22279,6 +22295,27 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
         el.dataset.didSelectAll = "1";
         el.dataset.replaceAll = "1";
       }
+      function armSelectAll() {
+        var gen = ++selectGen;
+        el.dataset.replaceAll = "1";
+        el._selectUntil = Date.now() + 180;
+        requestAnimationFrame(function () { selectAllAmount(gen); });
+        setTimeout(function () { selectAllAmount(gen); }, 0);
+        setTimeout(function () { selectAllAmount(gen); }, 40);
+        setTimeout(function () { selectAllAmount(gen); }, 100);
+        setTimeout(function () { selectAllAmount(gen); }, 160);
+      }
+      /* Second tap on a field that is already selected. The browser puts the caret
+       * where the finger landed; selecting again or jumping to the end fights that. */
+      function placeCaretGesture() {
+        if (document.activeElement !== el || el.dataset.didSelectAll !== "1") return;
+        selectGen++;
+        el.dataset.caretPlaced = "1";
+        el.dataset.replaceAll = "";
+        el._selectUntil = 0;
+      }
+      el.addEventListener("pointerdown", placeCaretGesture);
+      el.addEventListener("touchstart", placeCaretGesture, { passive: true });
       function noteCaretMove() {
         if (el.dataset.painting === "1" || document.activeElement !== el) return;
         rememberSel();
@@ -22294,23 +22331,18 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
         el.classList.add("is-focused");
         // Fresh focus from outside: type-to-replace. Re-focus after estimate paint
         // while mid-edit must NOT re-arm replaceAll (that caused the $4 lock).
-        if (editingMoneyEl !== el) {
-          el.dataset.entry = "";
-          el.dataset.sessionTyped = "";
-          el.dataset.caretPlaced = "";
-          el.dataset.didSelectAll = "";
-          moneyEntryMemo = null;
-          /* One tap selects the whole amount so the first digit starts a new
-           * cents-fill ($2,300.00 then 1234 → $12.34, not $23,001,234). iOS drops
-           * a selection made in the focus event, so repeat it for a short beat. */
-          el.dataset.replaceAll = "1";
-          el._selectUntil = Date.now() + 180;
-          requestAnimationFrame(selectAllAmount);
-          setTimeout(selectAllAmount, 0);
-          setTimeout(selectAllAmount, 40);
-          setTimeout(selectAllAmount, 100);
-          setTimeout(selectAllAmount, 160);
-        }
+        // iOS blurs and refocuses the same field when a second tap places the caret.
+        if (el.dataset.caretPlaced === "1" || editingMoneyEl === el || (el._hadFocus && el.dataset.didSelectAll === "1")) return;
+        el._hadFocus = true;
+        el.dataset.entry = "";
+        el.dataset.sessionTyped = "";
+        el.dataset.caretPlaced = "";
+        el.dataset.didSelectAll = "";
+        moneyEntryMemo = null;
+        /* One tap selects the whole amount so the first digit starts a new
+         * cents-fill ($2,300.00 then 1234 → $12.34, not $23,001,234). iOS drops
+         * a selection made in the focus event, so repeat it for a short beat. */
+        armSelectAll();
       });
       el.addEventListener("blur", function () {
         el.classList.remove("is-focused");
@@ -22319,12 +22351,15 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
         // Delay clear so sync restoreSheetUi re-focus after estimate paint still
         // counts as the same editing session (focus handler checks editingMoneyEl).
         requestAnimationFrame(function () {
-          if (editingMoneyEl === blurred && document.activeElement !== blurred) {
-            editingMoneyEl = null;
-          }
+          if (document.activeElement === blurred) return;
+          if (editingMoneyEl === blurred) editingMoneyEl = null;
+          blurred._hadFocus = false;
+          blurred.dataset.didSelectAll = "";
+          blurred.dataset.caretPlaced = "";
+          selectGen++;
         });
         var keepEntry = el.dataset.entry;
-        paint(el.dataset.digits || "");
+        paint(el.dataset.digits || "", true);
         el.dataset.entry = keepEntry;
       });
       // keydown handles hardware keys (and prevents the browser's own insert, so no beforeinput).
@@ -23724,10 +23759,8 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       if (actEl.getAttribute("data-focus") === "assigned") {
         var focusAmount = function () {
           var amt = document.querySelector('#modal input[name="assigned"]');
-          if (amt) {
-            try { amt.focus({ preventScroll: true }); } catch (err) { amt.focus(); }
-            try { if (amt.setSelectionRange) amt.setSelectionRange(amt.value.length, amt.value.length); } catch (err2) {}
-          }
+          if (!amt || document.activeElement === amt) return;
+          try { amt.focus({ preventScroll: true }); } catch (err) { amt.focus(); }
         };
         focusAmount();
         setTimeout(focusAmount, 60);
@@ -23937,10 +23970,8 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       if (actEl.getAttribute("data-focus") === "amount") {
         var focusNwAmount = function () {
           var amt = document.querySelector('#modal input[name="amount"]');
-          if (amt) {
-            try { amt.focus({ preventScroll: true }); } catch (err) { amt.focus(); }
-            try { if (amt.setSelectionRange) amt.setSelectionRange(amt.value.length, amt.value.length); } catch (err2) {}
-          }
+          if (!amt || document.activeElement === amt) return;
+          try { amt.focus({ preventScroll: true }); } catch (err) { amt.focus(); }
         };
         focusNwAmount();
         setTimeout(focusNwAmount, 60);
