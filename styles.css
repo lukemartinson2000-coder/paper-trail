@@ -5756,6 +5756,17 @@ button.sav-mark { color: var(--moss); }
    the names right by the same 22px (22 + 0 → 0 + 44) without moving the amount's right edge or the header. */
 .sav-envelope .envelope-line { padding-left: 22px; transition: padding-left .2s ease; }
 .sav-envelope.sav-count-open .envelope-line { padding-left: 0; }
+/* Cards use .b-line, which has no 22px indent. The hidden check stays out of the flex row so a closed
+   savings line lines up with every other card. Opening adds 22px of padding; the check sits in that
+   space, so the name moves right about 22px and the amount's right edge stays put. */
+.sav-envelope .b-line { position: relative; transition: padding-left .2s ease; }
+.sav-envelope.sav-count-open .b-line { padding-left: 22px; }
+.sav-envelope .b-line > .sav-mark,
+.sav-envelope .b-line > .sav-mark-slot { position: absolute; left: 0; top: 8px; }
+.sav-envelope.sav-count-open .b-line > .sav-mark,
+.sav-envelope.sav-count-open .b-line > .sav-mark-slot {
+  flex-basis: 22px; width: 22px; min-width: 22px; max-width: 22px;
+}
 .sav-envelope .envelope-line-head { align-items: center; gap: 0; }
 .sav-envelope .add-line { margin-left: 22px; transition: margin-left .2s ease; }
 .sav-envelope.sav-count-open .add-line { margin-left: 44px; }

@@ -4882,7 +4882,7 @@
       html += "</div>";
     }
     html += wrapMonthHtml(month, totals);
-    html += '<div class="budget-stage"><div id="budget-leaves" class="budget-leaves" aria-hidden="true"></div>';
+    html += '<div class="budget-stage budget-hero"><div id="budget-leaves" class="budget-leaves" aria-hidden="true"></div>';
     var incShown = incomeShown(totals.income, totals.received);
     var incOver = envelopeMode() === "remaining" && incShown < -0.004;
     var incOpen = budgetCardOpen === "income";
@@ -4919,7 +4919,7 @@
       var lines = isFlat(cat) ? (cat.lines || []).slice(0, 1) : sortedLines(cat);
       html += '<section class="b-card envelope' + (open ? " open" : "") + (savGroup ? " sav-envelope" + (savOpen ? " sav-count-open" : "") : "") + '"' +
         (savGroup ? ' id="sav-count-col"' : "") + ' data-card="' + esc(cat.id) + '">' +
-        '<button type="button" class="b-card-head envelope-main" data-act="toggle-budget-card" data-hold="edit-envelope" data-id="' + esc(cat.id) + '" aria-expanded="' + (open ? "true" : "false") + '" aria-controls="b-body-' + esc(cat.id) + '">' +
+        '<button type="button" class="b-card-head envelope-head envelope-main" data-act="toggle-budget-card" data-hold="edit-envelope" data-id="' + esc(cat.id) + '" aria-expanded="' + (open ? "true" : "false") + '" aria-controls="b-body-' + esc(cat.id) + '">' +
         '<span class="b-card-name">' + esc(cat.name) + '</span><span class="mono ' + budgetAmtCls(shown, amountClass) + '">' + money(shown) + "</span></button>" +
         '<div class="b-prog" aria-hidden="true"><span style="width:' + frac + '%"></span></div>' +
         '<div class="b-card-body" id="b-body-' + esc(cat.id) + '"' + (open ? "" : ' aria-hidden="true" inert') + '><div class="b-card-inner">' +
@@ -20276,7 +20276,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   }
 
   /* V37.5.14 Profile › Data: Excel, PDF report, full backup / restore (all local) ---- */
-  var APP_VERSION = "37.5.164";
+  var APP_VERSION = "37.5.165";
   /* Feedback is a plain mailto: the user's own email app sends it; nothing is tracked or sent by the app. */
   function feedbackMailto() {
     var body = "What were you doing?\n\n\nWhat happened?\n\n\nWhat did you expect?\n\n";
