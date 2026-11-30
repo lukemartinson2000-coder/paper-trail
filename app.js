@@ -4700,7 +4700,9 @@
   /* Session-only. Every Budget visit starts with the cards closed; one card open at a time. */
   var budgetCardOpen = "";
   var budgetTrend = null;
-  var budgetLeafBurst = false;
+  var budgetFallSeason = "";
+  var budgetFallTimer = false;
+  /* Bar width is the share of the plan still left. Nothing spent is a full bar; spending shrinks it. */
   function budgetRemainFrac(assigned, spent) {
     var a = Number(assigned) || 0;
     if (!(a > 0)) return 0;
@@ -5001,20 +5003,67 @@
     if (!hit || !hit.amounts || hit.amounts[year] == null || hit.amounts[year] === "") return null;
     return Number(hit.amounts[year]) || 0;
   }
+  function budgetDebtMonthLine(rec, catName, lineName) {
+    if (!rec) return null;
+    var cat = budgetEnvCat(rec, catName);
+    if (!cat) return null;
+    var want = String(lineName || "").toLowerCase();
+    var lines = cat.lines || [], i;
+    for (i = 0; i < lines.length; i++) {
+      if (String(lines[i].name || "").toLowerCase() === want) return lines[i];
+    }
+    return null;
+  }
+  /* Past months use what was paid. The current month and any later month use the planned payment. */
+  function budgetDebtMonthPay(rec, catName, lineName, planned) {
+    var line = budgetDebtMonthLine(rec, catName, lineName);
+    if (!line) return 0;
+    if (planned) return Math.max(0, Number(line.assigned) || 0);
+    return Math.max(0, spentOnLine(rec, line.id) || 0);
+  }
+  /* Each year opens at that year's net-worth balance, then each month's payment is taken off.
+   * The bar is the balance at the end of the month, and it never goes below $0. */
+  function budgetDebtEndings(cat, range) {
+    var now = currentYearMonth();
+    var cur = now.year * 12 + now.month;
+    var lines = isFlat(cat) ? (cat.lines || []).slice(0, 1) : sortedLines(cat);
+    var names = lines.map(function (l) { return l.name || "Loan"; });
+    var years = [];
+    range.forEach(function (slot) { if (years.indexOf(slot.year) < 0) years.push(slot.year); });
+    var end = {};
+    years.forEach(function (year) {
+      var running = {};
+      names.forEach(function (name) {
+        var start = budgetDebtBalance(name, year);
+        running[name] = start == null ? null : Math.max(0, Number(start) || 0);
+      });
+      var m;
+      for (m = 1; m <= 12; m++) {
+        var rec = (state.months && state.months[ymKey(year, m)]) || null;
+        var planned = year * 12 + m >= cur;
+        names.forEach(function (name) {
+          if (running[name] == null) return;
+          running[name] = Math.max(0, roundCents(running[name] - budgetDebtMonthPay(rec, cat.name, name, planned)));
+          end[year + "-" + m + "|" + name] = running[name];
+        });
+      }
+    });
+    return { names: names, end: end };
+  }
   function budgetTrendRows(month) {
     var spec = budgetTrend || {};
     var cat = spec.kind === "env" ? (month.categories || []).filter(function (c) { return c.id === spec.id; })[0] : null;
     var debtBal = !!(cat && /^debt$/i.test(cat.name) && spec.debt === "balances");
     var range = budgetTrendRange(month);
+    var debtEnds = debtBal && cat ? budgetDebtEndings(cat, range) : null;
     var rows = range.map(function (slot) {
       var parts = null, missing = false;
       if (spec.kind === "income") parts = budgetIncParts(slot.rec, slot.planned);
       else if (!cat) parts = null;
       else if (debtBal) {
-        var lines = isFlat(cat) ? (cat.lines || []).slice(0, 1) : sortedLines(cat);
-        parts = lines.map(function (line) {
-          var amt = budgetDebtBalance(line.name, slot.year);
-          return { name: line.name || "Loan", amount: amt == null ? 0 : amt, missing: amt == null };
+        parts = debtEnds.names.map(function (name) {
+          var amt = debtEnds.end[slot.year + "-" + slot.month + "|" + name];
+          return { name: name, amount: amt == null ? 0 : amt, missing: amt == null };
         });
         missing = !parts.length || parts.every(function (p) { return p.missing; });
         if (missing) parts = null;
@@ -5161,16 +5210,17 @@
       if (lane) lane.style.setProperty("--lane", Math.max(120, (slot.clientWidth || 300) - 34) + "px");
     } else if (strip && strip.parentNode) strip.parentNode.removeChild(strip);
   }
-  function spawnBudgetLeaves(layer, n) {
+  function spawnBudgetFall(layer, n, season) {
+    var snow = season === "dec";
     var i;
     for (i = 0; i < n; i++) {
       var el = document.createElement("span");
-      el.className = "b-leaf";
+      el.className = snow ? "b-leaf b-snow" : "b-leaf";
       el.setAttribute("aria-hidden", "true");
       el.style.left = (6 + Math.round(Math.random() * 86)) + "%";
       el.style.animationDuration = (2.7 + Math.random() * 0.5).toFixed(2) + "s";
       el.style.animationDelay = (Math.random() * 0.3).toFixed(2) + "s";
-      el.innerHTML = i % 2 ? LEAF2_SVG : LEAF_SVG;
+      el.innerHTML = snow ? (i % 2 ? SNOW2_SVG : SNOW_SVG) : (i % 2 ? LEAF2_SVG : LEAF_SVG);
       layer.appendChild(el);
       (function (node) {
         node.addEventListener("animationend", function () { if (node.parentNode) node.parentNode.removeChild(node); });
@@ -5194,18 +5244,26 @@
   function armBudgetLeaves() {
     var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     var layer = document.getElementById("budget-leaves");
-    if (!layer || reduce || seasonNow() !== "nov" || state.tab !== "budget") {
+    var season = seasonNow();
+    var fall = season === "nov" || season === "dec";
+    if (!layer || reduce || !fall || state.tab !== "budget") {
       if (layer) layer.innerHTML = "";
+      budgetFallSeason = "";
       return;
     }
-    if (budgetLeafBurst) return;
-    budgetLeafBurst = true;
-    spawnBudgetLeaves(layer, 8);
+    if (budgetFallSeason !== season) {
+      layer.innerHTML = "";
+      budgetFallSeason = season;
+      spawnBudgetFall(layer, 8, season);
+    }
+    if (budgetFallTimer) return;
+    budgetFallTimer = true;
     setInterval(function () {
       var box = document.getElementById("budget-leaves");
-      if (!box || document.hidden || seasonNow() !== "nov" || state.tab !== "budget") return;
+      var s = seasonNow();
+      if (!box || document.hidden || (s !== "nov" && s !== "dec") || state.tab !== "budget") return;
       if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-      spawnBudgetLeaves(box, 1 + (Date.now() % 2));
+      spawnBudgetFall(box, 1 + (Date.now() % 2), s);
     }, 30000);
   }
   function pinLeftToBudget(screen) {
@@ -20159,7 +20217,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   }
 
   /* V37.5.14 Profile › Data: Excel, PDF report, full backup / restore (all local) ---- */
-  var APP_VERSION = "37.5.159";
+  var APP_VERSION = "37.5.160";
   /* Feedback is a plain mailto: the user's own email app sends it; nothing is tracked or sent by the app. */
   function feedbackMailto() {
     var body = "What were you doing?\n\n\nWhat happened?\n\n\nWhat did you expect?\n\n";
@@ -21377,6 +21435,8 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   var LEAF_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.5l1.7 4 2.6-1.4-.6 4.6 3.6-2.2-.8 3.6 3.5.6-2.8 2.6 1.4 1.5-4.6.6.5 2.3-3.6-1.5-.3 3.3h-1.2l-.3-3.3-3.6 1.5.5-2.3-4.6-.6 1.4-1.5-2.8-2.6 3.5-.6-.8-3.6 3.6 2.2-.6-4.6 2.6 1.4z" fill="#C85A26"/>' +
     '<path d="M12 22.6V7M12 14l-4.2-3.6M12 14l4.2-3.6M12 17.6l-5-1.4M12 17.6l5-1.4" stroke="#8A3414" stroke-width=".8" stroke-linecap="round" fill="none"/></svg>';
   var LEAF2_SVG = LEAF_SVG.replace('#C85A26', '#D9A441').replace('#8A3414', '#8C6418');
+  var SNOW_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#8FB4D4" stroke-width="1.7" stroke-linecap="round"><path d="M12 2.2v19.6M4.2 7.1l15.6 9.8M19.8 7.1L4.2 16.9"/></g><circle cx="12" cy="12" r="1.5" fill="#F7FBFF"/></svg>';
+  var SNOW2_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#B7D0E6" stroke-width="1.7" stroke-linecap="round"><path d="M12 3v18M5.2 6.4l13.6 11.2M18.8 6.4L5.2 17.6"/></g><circle cx="12" cy="12" r="1.3" fill="#fff"/></svg>';
   var PUMPKIN_SVG = '<svg viewBox="0 0 26 22" aria-hidden="true"><ellipse cx="7.6" cy="13.4" rx="6" ry="7" fill="#C9661F"/><ellipse cx="18.4" cy="13.4" rx="6" ry="7" fill="#C9661F"/>' +
     '<ellipse cx="13" cy="13.4" rx="5.6" ry="7.6" fill="#E3832F"/><path d="M13 6.2v14.6M9 7.2c-1.6 3.6-1.6 9 0 12.4M17 7.2c1.6 3.6 1.6 9 0 12.4" stroke="#B5561A" stroke-width=".8" fill="none"/>' +
     '<path d="M12.2 6.6c-.2-2 .2-3.6 1.6-5l1.3.9c-1 1.2-1.3 2.4-1.2 4.1z" fill="#5C4A24"/><path d="M14.4 3.2c2.2-1.6 4.8-1.2 6 .4-2.2 1.2-4.2 1.1-6-.4z" fill="#5E7F34"/></svg>';
