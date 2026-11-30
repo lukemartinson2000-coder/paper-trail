@@ -4835,6 +4835,29 @@ body.night .sg-grid td.sg-goalcol.empty { color: color-mix(in srgb, var(--gold) 
 /* Planned/Spent/Remaining stays centered even with the + button. */
 .screen.has-fab .mode-toggle{margin-left:16px;margin-right:16px}
 .income-fold{margin:4px 16px 12px;border:1px solid var(--rule);border-radius:10px;background:rgba(127,127,127,.06)}
+.mismatch-line{width:100%;border:0;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.mismatch-line.on{background:var(--highlight)}
+.mismatch-amt{display:inline-flex;align-items:baseline;gap:6px;flex:none}
+.mismatch-go{color:var(--muted);font-family:var(--serif)}
+.sheet.inc-item{padding-bottom:8px}
+.inc-item-top{align-items:center}
+.inc-item-top h3{flex:1;min-width:0;margin:0 !important;font-family:var(--serif)}
+.inc-item-rem{text-align:right;flex:none}
+.inc-rem-k{display:block;margin:0;font-family:var(--serif);font-size:calc(12px * var(--fs-scale));font-weight:600;letter-spacing:.4px;color:var(--muted)}
+.inc-item-rem strong{display:block;font-size:calc(18px * var(--fs-scale));font-weight:600}
+.inc-of{margin:8px 2px 12px;font-family:var(--serif);font-size:calc(16px * var(--fs-scale));color:var(--ink);line-height:1.45}
+.inc-plan-wrap{white-space:nowrap}
+.inc-plan,.inc-plan-input{font:600 calc(16px * var(--fs-scale)) var(--mono);color:var(--moss);border:0;border-bottom:1.5px solid var(--moss);background:transparent;padding:0 2px;cursor:pointer}
+.inc-plan-input{width:6.6em;color:var(--ink);background:var(--card);border:1px solid var(--rule);border-radius:3px;padding:4px 6px}
+.inc-activity{margin:0 0 12px;padding:8px 0 2px}
+.inc-activity .section-label{margin:2px 14px 4px}
+.inc-act-row{display:flex;align-items:baseline;justify-content:space-between;gap:12px;width:100%;padding:12px 14px;border:0;border-bottom:1px solid var(--rule);background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.inc-act-row.is-plan{cursor:default}
+.inc-act-row:last-child{border-bottom:0}
+.inc-act-row .name{font-family:var(--serif);font-size:calc(17px * var(--fs-scale));font-weight:500}
+.inc-remain-foot{display:flex;justify-content:space-between;align-items:baseline;margin:2px 4px 12px;padding-top:8px;border-top:1px solid var(--rule);font-family:var(--serif);font-size:calc(16px * var(--fs-scale))}
+.inc-remain-foot strong{font-size:calc(22px * var(--fs-scale));font-weight:600}
+.inc-note{margin:0 2px 8px}
 .income-fold-head{display:flex;width:100%;justify-content:space-between;align-items:baseline;gap:8px;padding:12px 14px;border:0;background:transparent;color:var(--ink);font:inherit;font-size:calc(16px * var(--fs-scale));text-align:left;cursor:pointer}
 .income-fold-chev{display:inline-block;width:1em;color:var(--muted)}
 .income-fold.open{padding-bottom:6px}

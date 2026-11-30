@@ -4671,6 +4671,31 @@
     requestAnimationFrame(tick);
   }
 
+  /* Same writes as the Edit income sheet (name, planned amount, date, optional note). */
+  function applyIncomeSave(month, data) {
+    var incomeName = (data.name || "").replace(/^\s+|\s+$/g, "") || "Paycheck 1";
+    if (data.id) {
+      (month.incomes || []).forEach(function (item) {
+        if (String(item.id) !== String(data.id)) return;
+        item.name = incomeName;
+        item.amount = Number(data.amount) || 0;
+        item.date = data.date || item.date;
+        if (Object.prototype.hasOwnProperty.call(data, "note")) item.note = String(data.note || "").replace(/^\s+|\s+$/g, "");
+        delete item.autoCopy;
+      });
+      return;
+    }
+    var created = {
+      id: nextId(),
+      name: incomeName,
+      amount: Number(data.amount) || 0,
+      date: data.date || isoDate(state.year, state.month, 1)
+    };
+    if (Object.prototype.hasOwnProperty.call(data, "note")) created.note = String(data.note || "").replace(/^\s+|\s+$/g, "");
+    if (!month.incomes) month.incomes = [];
+    month.incomes.push(created);
+  }
+
   function openIncomeMismatch(month, incomeId) {
     var lines = month.incomes || [];
     var rows = lines.map(function (item) {
@@ -4678,7 +4703,7 @@
       var got = roundCents(receivedFor(month, item.id));
       var left = roundCents(planned - got);
       var on = incomeId && String(item.id) === String(incomeId);
-      return '<div class="row' + (on ? " on" : "") + '"><div><div class="name">' + esc(item.name || "Paycheck") + '</div><span class="caption">Planned ' + money(planned) + " · Received " + money(got) + '</span></div><span class="mono ' + (left < 0 ? "rust" : "moss") + '">' + money(left) + "</span></div>";
+      return '<button type="button" class="row mismatch-line' + (on ? " on" : "") + '" data-act="income-item" data-id="' + esc(item.id) + '"><div><div class="name">' + esc(item.name || "Paycheck") + '</div><span class="caption">Planned ' + money(planned) + " · Received " + money(got) + '</span></div><span class="mismatch-amt"><span class="mono ' + (left < 0 ? "rust" : "moss") + '">' + money(left) + '</span><span class="mismatch-go" aria-hidden="true">›</span></span></button>';
     }).join("");
     var txs = (month.transactions || []).filter(isIncomeTx);
     var txHtml = txs.length ? txs.map(function (tx) {
@@ -4693,6 +4718,80 @@
     document.body.classList.add("sheet-nav-hide");
     armSheetA11y(modal);
   }
+
+  function incomeById(month, id) {
+    return (month.incomes || []).filter(function (item) { return String(item.id) === String(id); })[0];
+  }
+
+  function openIncomeItem(month, incomeId, opts) {
+    opts = opts || {};
+    var item = incomeById(month, incomeId);
+    if (!item) { openIncomeMismatch(month, ""); return; }
+    var planned = roundCents(Number(item.amount) || 0);
+    var got = roundCents(receivedFor(month, item.id));
+    var left = roundCents(planned - got);
+    var tone = left < 0 ? "rust" : "moss";
+    var planHtml = opts.editPlan
+      ? '<input class="cents-input inc-plan-input" data-cents="1" data-income-plan="1" data-id="' + esc(item.id) + '" inputmode="decimal" autocomplete="off" type="text" aria-label="Planned amount" value="' + esc(moneyEntry(planned)) + '">'
+      : '<button type="button" class="inc-plan" data-act="income-plan-edit" data-id="' + esc(item.id) + '" aria-label="Edit planned amount">' + money(planned) + "</button>";
+    var txs = (month.transactions || []).filter(function (tx) {
+      return isIncomeTx(tx) && String(tx.incomeId) === String(item.id);
+    }).slice().sort(function (a, b) { return String(a.date || "").localeCompare(String(b.date || "")); });
+    var activity = '<div class="inc-act-row is-plan"><div><div class="name">Planned</div><span class="caption">' + esc(item.date ? displayDate(item.date) : "This month") + '</span></div><span class="mono">' + money(planned) + "</span></div>";
+    txs.forEach(function (tx) {
+      activity += '<button type="button" class="inc-act-row" data-act="edit-spend" data-id="' + esc(tx.id) + '"><div><div class="name">' + esc(tx.payee || item.name || "Income") + '</div><span class="caption">' + esc(displayDate(tx.date)) + (tx.note ? " · " + esc(tx.note) : "") + '</span></div><span class="mono moss">+' + money(Number(tx.amount) || 0) + "</span></button>";
+    });
+    var note = String(item.note || "").replace(/^\s+|\s+$/g, "");
+    var noteHtml = note
+      ? '<label class="field inc-note">Add note<textarea data-income-note="1" data-id="' + esc(item.id) + '" maxlength="200" rows="2">' + esc(note) + "</textarea></label>"
+      : "";
+    var modal = document.getElementById("modal");
+    modal.hidden = false;
+    modal.innerHTML = '<div class="sheet inc-item">' +
+      '<div class="sheet-top inc-item-top"><h3>' + esc(item.name || "Paycheck") + "</h3>" +
+      '<div class="inc-item-rem"><span class="inc-rem-k">Remaining</span><strong class="mono ' + tone + '">' + money(left) + "</strong></div>" +
+      '<button type="button" class="sheet-x" data-act="close-modal" aria-label="Close">✕</button></div>' +
+      '<p class="inc-of"><span class="mono">' + money(got) + '</span> received of <span class="inc-plan-wrap">' + planHtml + " planned</span></p>" +
+      '<section class="card inc-activity"><p class="section-label">Activity this month</p>' + activity + "</section>" +
+      '<div class="inc-remain-foot"><span>Remaining</span><strong class="mono ' + tone + '">' + money(left) + "</strong></div>" +
+      noteHtml +
+      '<div class="sheet-actions"><button type="button" data-act="close-modal">Close</button></div></div>';
+    document.body.classList.add("sheet-nav-hide");
+    bindMoneyInputs(modal);
+    armSheetA11y(modal);
+    if (opts.editPlan) {
+      var planEl = modal.querySelector(".inc-plan-input");
+      if (planEl) { try { planEl.focus(); } catch (err) {} }
+    }
+  }
+
+  function saveIncomePlanFromInput(el) {
+    if (!el || el.dataset.planSaved === "1") return;
+    el.dataset.planSaved = "1";
+    var month = ensureMonth(state.year, state.month);
+    var item = incomeById(month, el.getAttribute("data-id"));
+    if (!item) return;
+    applyIncomeSave(month, { id: item.id, name: item.name, amount: centsFromDigits(el.value), date: item.date });
+    saveState();
+    var id = item.id;
+    setTimeout(function () {
+      var modal = document.getElementById("modal");
+      if (!modal || modal.hidden || !modal.querySelector(".inc-plan-input")) return;
+      openIncomeItem(month, id);
+    }, 0);
+  }
+
+  function saveIncomeNote(el) {
+    if (!el) return;
+    var month = ensureMonth(state.year, state.month);
+    var item = incomeById(month, el.getAttribute("data-id"));
+    if (!item) return;
+    var note = String(el.value || "").replace(/^\s+|\s+$/g, "");
+    if (note === String(item.note || "").replace(/^\s+|\s+$/g, "")) return;
+    applyIncomeSave(month, { id: item.id, name: item.name, amount: item.amount, date: item.date, note: note });
+    saveState();
+  }
+
   function renderBudget(month, totals) {
     noteStamp(month, totals);
     /* No Edit row (⇅ Reorder and + live in the month bar). Planned/Spent/
@@ -4742,9 +4841,9 @@
       (month.incomes || []).forEach(function (item) {
         var lineShown = incomeShown(item.amount, receivedFor(month, item.id));
         var lineOver = envelopeMode() === "remaining" && lineShown < -0.004;
-        html += '<div class="income-row-wrap"><button class="row-btn income-row" type="button" data-act="' + (lineOver ? "income-mismatch" : "edit-income") + '" data-id="' + esc(item.id) + '">' +
+        html += '<div class="income-row-wrap"><button class="row-btn income-row" type="button" data-act="income-item" data-id="' + esc(item.id) + '" aria-label="' + esc("Open " + (item.name || "Paycheck 1") + ", " + money(lineShown)) + '">' +
           '<div class="row"><div><div class="name">' + esc(item.name || "Paycheck 1") + "</div></div>" +
-          "<span class='mono " + (lineOver ? "rust" : "moss") + "' role='button' tabindex='0' data-act='" + (lineOver ? "income-mismatch" : "edit-income") + "' data-focus='" + (lineOver ? "" : "amount") + "' data-id='" + item.id + "' aria-label='" + esc((lineOver ? "Over planned, open income transactions for " : envelopeMode() + " " + money(lineShown) + " for ") + (item.name || "Paycheck 1")) + "'>" + money(lineShown) + "</span></div></button>" +
+          "<span class='mono " + (lineOver ? "rust" : "moss") + "'>" + money(lineShown) + "</span></div></button>" +
           docCueHtml("income") + "</div>";
       });
       html += '<button class="add-line income-add" type="button" data-act="add-income">+ Add paycheck</button>';
@@ -19738,7 +19837,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   }
 
   /* V37.5.14 Profile › Data: Excel, PDF report, full backup / restore (all local) ---- */
-  var APP_VERSION = "37.5.153";
+  var APP_VERSION = "37.5.154";
   /* Feedback is a plain mailto: the user's own email app sends it; nothing is tracked or sent by the app. */
   function feedbackMailto() {
     var body = "What were you doing?\n\n\nWhat happened?\n\n\nWhat did you expect?\n\n";
@@ -21824,11 +21923,17 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
         }
         // One warning per capped keystroke (the flag no longer sticks to later fields).
         moneyCapWarned = false;
-        // Caret to the end now (a deferred move could undo a select-all the user makes next).
+        // End-of-field edits keep the caret at the end. A mid-number edit restores
+        // the caret at the same plain digit (commas and $ are skipped).
         try {
           if (el.setSelectionRange && document.activeElement === el) {
-            var end = el.value.length;
-            el.setSelectionRange(end, end);
+            var caretAt = el.value.length;
+            if (pendingCaret != null) {
+              caretAt = plainToFmt(el.value, pendingCaret);
+              pendingCaret = null;
+            }
+            el._ptCaret = caretAt;
+            el.setSelectionRange(caretAt, caretAt);
           }
         } catch (e) {}
         if (el.getAttribute("data-act") === "comp-field") {
@@ -21941,10 +22046,120 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       /* Remember a real edit (Save keeps untouched estimates live) and tell listeners. */
       function markEdited() {
         el.dataset.userEdited = "1";
+        el.dataset.sessionTyped = "1";
         try {
           el.dispatchEvent(new CustomEvent("money-edit", { bubbles: true }));
         } catch (e) { /* old browsers */ }
       }
+
+      /* Formatted "$1,234.56" ↔ plain "1234.56". A selection is a slice of the plain
+       * number, so typing replaces only those digits and the caret survives commas. */
+      var pendingCaret = null;
+
+      function plainOf(formatted) {
+        return String(formatted || "").replace(/[^0-9.]/g, "");
+      }
+      function fmtToPlain(formatted, index) {
+        var n = 0, i, s = String(formatted || "");
+        var cap = index == null ? s.length : index;
+        if (cap < 0) cap = 0;
+        if (cap > s.length) cap = s.length;
+        for (i = 0; i < cap; i++) if (/[0-9.]/.test(s.charAt(i))) n++;
+        return n;
+      }
+      function plainToFmt(formatted, plainIndex) {
+        var s = String(formatted || ""), n = 0, i;
+        if (plainIndex <= 0) {
+          for (i = 0; i < s.length; i++) if (/[0-9.]/.test(s.charAt(i))) return i;
+          return s.length;
+        }
+        for (i = 0; i < s.length; i++) {
+          if (/[0-9.]/.test(s.charAt(i))) {
+            if (n === plainIndex) return i;
+            n++;
+          }
+        }
+        return s.length;
+      }
+      function selRange() {
+        var a = el.selectionStart, b = el.selectionEnd, n = el.value.length;
+        if (a == null || b == null) return { a: n, b: n };
+        if (a > b) return { a: b, b: a };
+        return { a: a, b: b };
+      }
+      function hasSelection() {
+        var s = selRange();
+        return s.b > s.a;
+      }
+      function caretAtEnd() {
+        var s = selRange();
+        return s.a === s.b && s.a === el.value.length;
+      }
+      function normalizePlain(s) {
+        s = String(s || "").replace(/[^0-9.]/g, "");
+        var dot = s.indexOf(".");
+        if (dot >= 0) s = s.slice(0, dot + 1) + s.slice(dot + 1).replace(/\./g, "").slice(0, 2);
+        return s;
+      }
+      function commitPlain(nextPlain, caretPlain) {
+        var norm = normalizePlain(nextPlain);
+        var n = !norm || norm === "." ? 0 : Number(norm);
+        if (!isFinite(n) || n < 0) n = 0;
+        if (n > MONEY_MAX) n = MONEY_MAX;
+        var painted = n.toFixed(2);
+        var caret = caretPlain;
+        if (caret < 0) caret = 0;
+        if (caret > painted.length) caret = painted.length;
+        editingMoneyEl = el;
+        el.dataset.replaceAll = "";
+        el.dataset.sessionTyped = "1";
+        pendingCaret = caret;
+        el._ptHandled = "1";
+        writeEntry({ mode: "d", text: painted });
+        markEdited();
+        setTimeout(function () { if (el._ptHandled === "1") el._ptHandled = ""; }, 0);
+      }
+      function splicePlain(insert) {
+        var shown = el.value;
+        var s = selRange();
+        var plain = plainOf(shown);
+        var ps = fmtToPlain(shown, s.a);
+        var pe = fmtToPlain(shown, s.b);
+        var added = String(insert || "").replace(/[^0-9.]/g, "");
+        commitPlain(plain.slice(0, ps) + added + plain.slice(pe), ps + added.length);
+      }
+      function insertAtCaret(text) {
+        if (!hasSelection() && (caretAtEnd() || el.dataset.replaceAll === "1")) {
+          typeText(text);
+          return;
+        }
+        splicePlain(text);
+      }
+      function deleteAtCaret(forward) {
+        if (el.readOnly) return;
+        if (hasSelection()) { splicePlain(""); return; }
+        if (!forward && caretAtEnd()) { popDigit(); return; }
+        var shown = el.value;
+        var plain = plainOf(shown);
+        var p = fmtToPlain(shown, selRange().a);
+        if (forward) {
+          if (p >= plain.length) return;
+          commitPlain(plain.slice(0, p) + plain.slice(p + 1), p);
+        } else {
+          if (p <= 0) return;
+          commitPlain(plain.slice(0, p - 1) + plain.slice(p), p - 1);
+        }
+      }
+      function rememberSel() {
+        if (el.dataset.painting === "1" || document.activeElement !== el) return;
+        el._ptA = el.selectionStart;
+        el._ptB = el.selectionEnd;
+        el._ptV = el.value;
+      }
+      el.addEventListener("keyup", rememberSel);
+      el.addEventListener("mouseup", rememberSel);
+      el.addEventListener("pointerup", rememberSel);
+      el.addEventListener("select", rememberSel);
 
       function insertDecimal() {
         if (el.readOnly) return;
@@ -22010,13 +22225,6 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
         });
       }
 
-      el.addEventListener("select", function () {
-        if (document.activeElement !== el || el.dataset.sessionTyped === "1" || el.dataset.replaceAll === "1") return;
-        if (!stripMoneyDigits(el.dataset.digits || "") || !el.value) return;
-        if (el.selectionStart === 0 && el.selectionEnd === el.value.length) {
-          try { el.setSelectionRange(el.value.length, el.value.length); } catch (err) {}
-        }
-      });
       el.addEventListener("focus", function () {
         el.classList.add("is-focused");
         // Fresh focus from outside: type-to-replace. Re-focus after estimate paint
@@ -22026,24 +22234,20 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
           el.dataset.entry = "";
           el.dataset.sessionTyped = "";
           moneyEntryMemo = null;
-          /* An amount already on screen stays. The caret sits at the end so a large
-           * number can be shortened or extended. A blank field still replaces on the first digit. */
+          /* An amount already on screen stays. One tap puts the caret at the end
+           * (including a browser select-all on focus). A partial selection the user
+           * already made is left alone — a later watcher used to wipe it. */
           el.dataset.replaceAll = kept ? "" : "1";
-          var placeCaret = function () {
+          requestAnimationFrame(function () {
             if (document.activeElement !== el || el.dataset.sessionTyped === "1" || !el.setSelectionRange) return;
             try {
               if (el.dataset.replaceAll === "1") el.select();
-              else if (el.selectionStart !== el.value.length || el.selectionEnd !== el.value.length) el.setSelectionRange(el.value.length, el.value.length);
+              else {
+                var a = el.selectionStart, b = el.selectionEnd, n = el.value.length;
+                if (a === b || (a === 0 && b === n)) el.setSelectionRange(n, n);
+              }
             } catch (err) {}
-          };
-          if (kept) {
-            var snaps = 0;
-            var snapTimer = setInterval(function () {
-              snaps++;
-              if (snaps > 10 || document.activeElement !== el || el.dataset.sessionTyped === "1") { clearInterval(snapTimer); return; }
-              placeCaret();
-            }, 40);
-          } else requestAnimationFrame(placeCaret);
+          });
         }
       });
       el.addEventListener("blur", function () {
@@ -22064,24 +22268,28 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       // keydown handles hardware keys (and prevents the browser's own insert, so no beforeinput).
       // beforeinput only sees what keydown didn't take: soft keyboards, IME, paste, autofill.
       el.addEventListener("beforeinput", function (event) {
+        if (el._ptKeyDone === "1") { event.preventDefault(); return; }
+        rememberSel();
         var type = event.inputType || "";
         if (type.indexOf("delete") === 0) {
           event.preventDefault();
-          popDigit();
+          deleteAtCaret(type.indexOf("Forward") >= 0);
           return;
         }
         if (type.indexOf("insert") === 0) {
           var raw = String(event.data || "");
           if (!raw && event.dataTransfer && event.dataTransfer.getData) raw = event.dataTransfer.getData("text") || "";
           event.preventDefault();
-          // Paste / autofill / dictation / multi-char IME: a literal dollar amount.
-          if (type === "insertFromPaste" || type === "insertReplacementText" || type === "insertFromDrop" || raw.length > 1) {
-            if (!insertLiteral(raw)) typeText(raw);
+          if (type === "insertFromPaste" || type === "insertFromDrop") {
+            if (hasSelection() || !caretAtEnd()) splicePlain(raw);
+            else if (!insertLiteral(raw)) typeText(raw);
             return;
           }
           if (raw === "-" || raw === "−") { showToast("Amount can’t be negative.", 2500); return; }
-          if (raw === "," ) return;
-          typeText(raw);
+          if (raw === ",") return;
+          /* insertReplacementText is what Safari sends when typed text replaces a
+           * selection. That used to call insertLiteral and wipe the whole amount. */
+          insertAtCaret(raw);
         }
       });
       el.addEventListener("paste", function (event) {
@@ -22093,9 +22301,14 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       });
       el.addEventListener("keydown", function (event) {
         if (event.metaKey || event.ctrlKey || event.altKey) return; // select-all, copy, paste shortcuts
+        function markKey() {
+          el._ptKeyDone = "1";
+          setTimeout(function () { el._ptKeyDone = ""; }, 0);
+        }
         if (event.key === "Backspace" || event.key === "Delete") {
           event.preventDefault();
-          popDigit();
+          markKey();
+          deleteAtCaret(event.key === "Delete");
           return;
         }
         if (event.key === "-" || event.key === "−" || event.key === "–") {
@@ -22107,12 +22320,14 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
         if (event.key === ",") { event.preventDefault(); return; }
         if (event.key === ".") {
           event.preventDefault();
-          insertDecimal();
+          markKey();
+          if (hasSelection() || (!caretAtEnd() && el.dataset.replaceAll !== "1")) splicePlain(".");
+          else insertDecimal();
           return;
         }
         if (event.key && event.key.length === 1) {
           event.preventDefault();
-          if (/\d/.test(event.key)) insertDigits(event.key);
+          if (/\d/.test(event.key)) { markKey(); insertAtCaret(event.key); }
         }
       });
       // Native keystroke → cents; autofill/dictation/replacement text → literal dollars.
@@ -22120,8 +22335,44 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       // characters; anything else (autofill/replacement) replaces the whole amount.
       el.addEventListener("input", function () {
         if (el.dataset.painting === "1" || el.readOnly) return;
+        if (el._ptHandled === "1") {
+          el._ptHandled = "";
+          /* Safari sometimes applies the replacement after preventDefault. Put our edit back. */
+          if (el.value !== el.dataset.lastPainted && el.dataset.lastPainted) {
+            var keepCaret = el._ptCaret;
+            el.dataset.painting = "1";
+            el.value = el.dataset.lastPainted;
+            el.dataset.painting = "";
+            if (keepCaret != null && el.setSelectionRange && document.activeElement === el) {
+              try { el.setSelectionRange(keepCaret, keepCaret); } catch (err) {}
+            }
+          }
+          return;
+        }
         var cur = String(el.value || "");
         var prev = String(el.dataset.lastPainted || "");
+        var a = el._ptA, b = el._ptB;
+        if (prev && el._ptV === prev && a != null && b != null && b > a) {
+          var plainPrev = plainOf(prev);
+          var ps = fmtToPlain(prev, a);
+          var pe = fmtToPlain(prev, b);
+          var head = plainPrev.slice(0, ps);
+          var tail = plainPrev.slice(pe);
+          var plainCur = plainOf(cur);
+          var mid = null;
+          var tailOk = !tail.length || (plainCur.length >= tail.length && plainCur.slice(plainCur.length - tail.length) === tail);
+          if (plainCur.slice(0, head.length) === head && tailOk && plainCur.length >= head.length + tail.length) {
+            mid = plainCur.slice(head.length, plainCur.length - tail.length);
+          } else if (plainCur !== plainPrev) mid = plainCur;
+          if (mid != null) {
+            el.dataset.painting = "1";
+            el.value = prev;
+            el.dataset.painting = "";
+            try { el.setSelectionRange(a, b); } catch (err) {}
+            splicePlain(mid);
+            return;
+          }
+        }
         var i = 0;
         while (i < prev.length && i < cur.length && prev.charAt(i) === cur.charAt(i)) i++;
         var j = 0;
@@ -23481,6 +23732,10 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
         "save-income");
     } else if (act === "income-mismatch") {
       openIncomeMismatch(month, actEl.getAttribute("data-id") || "");
+    } else if (act === "income-item") {
+      openIncomeItem(month, actEl.getAttribute("data-id") || "");
+    } else if (act === "income-plan-edit") {
+      openIncomeItem(month, actEl.getAttribute("data-id") || "", { editPlan: true });
     } else if (act === "edit-income") {
       var income = month.incomes.filter(function (item) { return item.id === actEl.getAttribute("data-id"); })[0];
       if (!income) return;
@@ -23799,24 +24054,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
         }
       }
     } else if (act === "save-income") {
-      var incomeName = (data.name || "").replace(/^\s+|\s+$/g, "") || "Paycheck 1";
-      if (data.id) {
-        month.incomes.forEach(function (item) {
-          if (item.id === data.id) {
-            item.name = incomeName;
-            item.amount = Number(data.amount) || 0;
-            item.date = data.date || item.date;
-            delete item.autoCopy;
-          }
-        });
-      } else {
-        month.incomes.push({
-          id: nextId(),
-          name: incomeName,
-          amount: Number(data.amount) || 0,
-          date: data.date || isoDate(state.year, state.month, 1)
-        });
-      }
+      applyIncomeSave(month, data);
     } else if (act === "save-spend-sheet") {
       readSpendDraft(form);
       if (!spendDraft) return;
@@ -24587,6 +24825,19 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       render();
       if (pendingClockAdvance) maybeAdvanceMonthFromClock();
     }
+  });
+  document.addEventListener("focusout", function (event) {
+    var el = event.target;
+    if (!el || !el.getAttribute) return;
+    if (el.getAttribute("data-income-plan") === "1") saveIncomePlanFromInput(el);
+    if (el.getAttribute("data-income-note") === "1") saveIncomeNote(el);
+  });
+  document.addEventListener("keydown", function (event) {
+    if (event.key !== "Enter") return;
+    var el = event.target;
+    if (!el || !el.getAttribute || el.getAttribute("data-income-plan") !== "1") return;
+    event.preventDefault();
+    try { el.blur(); } catch (err) {}
   });
   document.addEventListener("click", handleClick);
   /* A press or scroll on the dimmed area must not move the page or start a dismiss. */
