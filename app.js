@@ -192,6 +192,15 @@
     return parseInt(digits, 10) / 100;
   }
 
+  /* The painted "$2,350.00" is not the source of truth. dataset.digits is the cents string. */
+  function amountFromMoneyField(el) {
+    if (!el) return 0;
+    if (el.dataset && el.dataset.digits != null && String(el.dataset.digits) !== "") {
+      return moneyFromDigits(el.dataset.digits, el.getAttribute("data-dollars") === "1");
+    }
+    return centsFromDigits(el.value);
+  }
+
   function nextPaycheckName(month) {
     var names = (month.incomes || []).map(function (item) { return item.name; });
     var n = 1;
@@ -4772,7 +4781,7 @@
     var month = ensureMonth(state.year, state.month);
     var item = incomeById(month, el.getAttribute("data-id"));
     if (!item) return;
-    applyIncomeSave(month, { id: item.id, name: item.name, amount: centsFromDigits(el.value), date: item.date });
+    applyIncomeSave(month, { id: item.id, name: item.name, amount: amountFromMoneyField(el), date: item.date });
     saveState();
     var id = item.id;
     setTimeout(function () {
@@ -19856,7 +19865,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   }
 
   /* V37.5.14 Profile › Data: Excel, PDF report, full backup / restore (all local) ---- */
-  var APP_VERSION = "37.5.156";
+  var APP_VERSION = "37.5.157";
   /* Feedback is a plain mailto: the user's own email app sends it; nothing is tracked or sent by the app. */
   function feedbackMailto() {
     var body = "What were you doing?\n\n\nWhat happened?\n\n\nWhat did you expect?\n\n";
@@ -21904,7 +21913,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
         else form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
       });
       var asDollars = el.getAttribute("data-dollars") === "1";
-      if (asDollars) el.setAttribute("inputmode", "decimal");
+      el.setAttribute("inputmode", "decimal");
       el.dataset.digits = moneyDigitsFromValue(el.value, asDollars);
       el.dataset.lastPainted = el.value;
       el.dataset.replaceAll = "";
@@ -21942,14 +21951,13 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
         }
         // One warning per capped keystroke (the flag no longer sticks to later fields).
         moneyCapWarned = false;
-        // End-of-field edits keep the caret at the end. A mid-number edit restores
-        // the caret at the same plain digit (commas and $ are skipped).
+        // A cents-digit edit puts the caret back on that digit. $ , and . are skipped.
         try {
           if (el.setSelectionRange && document.activeElement === el) {
             var caretAt = el.value.length;
-            if (pendingCaret != null) {
-              caretAt = plainToFmt(el.value, pendingCaret);
-              pendingCaret = null;
+            if (pendingDigitCaret != null) {
+              caretAt = digitToFmt(el.value, pendingDigitCaret);
+              pendingDigitCaret = null;
             }
             el._ptCaret = caretAt;
             el.setSelectionRange(caretAt, caretAt);
@@ -22071,9 +22079,9 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
         } catch (e) { /* old browsers */ }
       }
 
-      /* Formatted "$1,234.56" ↔ plain "1234.56". A selection is a slice of the plain
-       * number, so typing replaces only those digits and the caret survives commas. */
-      var pendingCaret = null;
+      /* "$2,300.00" is the cents digits "230000". A selection is a slice of those
+       * digits, then the amount is painted again from the cents (cash register). */
+      var pendingDigitCaret = null;
 
       function plainOf(formatted) {
         return String(formatted || "").replace(/[^0-9.]/g, "");
@@ -22085,20 +22093,6 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
         if (cap > s.length) cap = s.length;
         for (i = 0; i < cap; i++) if (/[0-9.]/.test(s.charAt(i))) n++;
         return n;
-      }
-      function plainToFmt(formatted, plainIndex) {
-        var s = String(formatted || ""), n = 0, i;
-        if (plainIndex <= 0) {
-          for (i = 0; i < s.length; i++) if (/[0-9.]/.test(s.charAt(i))) return i;
-          return s.length;
-        }
-        for (i = 0; i < s.length; i++) {
-          if (/[0-9.]/.test(s.charAt(i))) {
-            if (n === plainIndex) return i;
-            n++;
-          }
-        }
-        return s.length;
       }
       function selRange() {
         var a = el.selectionStart, b = el.selectionEnd, n = el.value.length;
@@ -22114,59 +22108,96 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
         var s = selRange();
         return s.a === s.b && s.a === el.value.length;
       }
-      function normalizePlain(s) {
-        s = String(s || "").replace(/[^0-9.]/g, "");
-        var dot = s.indexOf(".");
-        if (dot >= 0) s = s.slice(0, dot + 1) + s.slice(dot + 1).replace(/\./g, "").slice(0, 2);
-        return s;
+      function digitIdx(formatted, index) {
+        var n = 0, i, s = String(formatted || "");
+        var cap = index == null ? s.length : index;
+        if (cap < 0) cap = 0;
+        if (cap > s.length) cap = s.length;
+        for (i = 0; i < cap; i++) if (/\d/.test(s.charAt(i))) n++;
+        return n;
       }
-      function commitPlain(nextPlain, caretPlain) {
-        var norm = normalizePlain(nextPlain);
-        var n = !norm || norm === "." ? 0 : Number(norm);
-        if (!isFinite(n) || n < 0) n = 0;
-        if (n > MONEY_MAX) n = MONEY_MAX;
-        var painted = n.toFixed(2);
-        var caret = caretPlain;
-        if (caret < 0) caret = 0;
-        if (caret > painted.length) caret = painted.length;
+      function digitToFmt(formatted, digitIndex) {
+        var s = String(formatted || ""), n = 0, i;
+        if (digitIndex <= 0) {
+          for (i = 0; i < s.length; i++) if (/\d/.test(s.charAt(i))) return i;
+          return s.length;
+        }
+        for (i = 0; i < s.length; i++) {
+          if (/\d/.test(s.charAt(i))) {
+            if (n === digitIndex) return i;
+            n++;
+          }
+        }
+        return s.length;
+      }
+      function centsDigitsNow() {
+        var en = readEntry();
+        if (en.mode === "c") return en.text.replace(/\D/g, "").replace(/^0+(?=\d)/, "");
+        var c = centsOfEntry(en);
+        if (!(c < Infinity) || !c) return "";
+        return String(c);
+      }
+      function allDigitsSelected() {
+        if (el.dataset.replaceAll === "1") return true;
+        var s = selRange();
+        if (s.b <= s.a) return false;
+        var total = digitIdx(el.value, el.value.length);
+        return total > 0 && digitIdx(el.value, s.a) === 0 && digitIdx(el.value, s.b) === total;
+      }
+      function writeCentsDigits(digits, caretDigit) {
+        digits = String(digits || "").replace(/\D/g, "").replace(/^0+(?=\d)/, "");
         editingMoneyEl = el;
         el.dataset.replaceAll = "";
         el.dataset.sessionTyped = "1";
-        pendingCaret = caret;
+        pendingDigitCaret = caretDigit < 0 ? 0 : caretDigit;
         el._ptHandled = "1";
-        writeEntry({ mode: "d", text: painted });
+        writeEntry({ mode: "c", text: digits });
         markEdited();
         setTimeout(function () { if (el._ptHandled === "1") el._ptHandled = ""; }, 0);
       }
-      function splicePlain(insert) {
-        var shown = el.value;
-        var s = selRange();
-        var plain = plainOf(shown);
-        var ps = fmtToPlain(shown, s.a);
-        var pe = fmtToPlain(shown, s.b);
-        var added = String(insert || "").replace(/[^0-9.]/g, "");
-        commitPlain(plain.slice(0, ps) + added + plain.slice(pe), ps + added.length);
-      }
       function insertAtCaret(text) {
-        if (!hasSelection() && (caretAtEnd() || el.dataset.replaceAll === "1")) {
-          typeText(text);
+        var clean = String(text || "").replace(/\D/g, "");
+        if (!clean || el.readOnly) return;
+        if (allDigitsSelected()) {
+          takeReplace();
+          writeCentsDigits(clean, clean.length);
           return;
         }
-        splicePlain(text);
+        var shown = el.value;
+        var s = selRange();
+        var cur = centsDigitsNow();
+        var a = digitIdx(shown, s.a);
+        var b = digitIdx(shown, s.b);
+        if (a > cur.length) a = cur.length;
+        if (b > cur.length) b = cur.length;
+        if (b < a) { var swap = a; a = b; b = swap; }
+        var next = cur.slice(0, a) + clean + cur.slice(b);
+        writeCentsDigits(next, a + clean.length);
       }
       function deleteAtCaret(forward) {
         if (el.readOnly) return;
-        if (hasSelection()) { splicePlain(""); return; }
-        if (!forward && caretAtEnd()) { popDigit(); return; }
         var shown = el.value;
-        var plain = plainOf(shown);
-        var p = fmtToPlain(shown, selRange().a);
+        var s = selRange();
+        var cur = centsDigitsNow();
+        if (allDigitsSelected()) {
+          takeReplace();
+          writeCentsDigits("", 0);
+          return;
+        }
+        var a = digitIdx(shown, s.a);
+        var b = digitIdx(shown, s.b);
+        if (b < a) { var swapDel = a; a = b; b = swapDel; }
+        if (b > a) {
+          writeCentsDigits(cur.slice(0, a) + cur.slice(b), a);
+          return;
+        }
+        if (!forward && (caretAtEnd() || a >= cur.length)) { popDigit(); return; }
         if (forward) {
-          if (p >= plain.length) return;
-          commitPlain(plain.slice(0, p) + plain.slice(p + 1), p);
+          if (a >= cur.length) return;
+          writeCentsDigits(cur.slice(0, a) + cur.slice(a + 1), a);
         } else {
-          if (p <= 0) return;
-          commitPlain(plain.slice(0, p - 1) + plain.slice(p), p - 1);
+          if (a <= 0) return;
+          writeCentsDigits(cur.slice(0, a - 1) + cur.slice(a), a - 1);
         }
       }
       function rememberSel() {
@@ -22214,12 +22245,8 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
 
       function popDigit() {
         if (el.readOnly) return;
-        editingMoneyEl = el;
-        var replace = takeReplace();
-        if (replace) { writeEntry({ mode: "c", text: "" }); markEdited(); return; }
-        var en = readEntry();
-        writeEntry({ mode: en.mode, text: en.text.slice(0, -1) });
-        markEdited();
+        var cur = centsDigitsNow();
+        writeCentsDigits(cur.slice(0, -1), Math.max(0, cur.length - 1));
       }
 
       /* Literal amount (paste, autofill, dictation): "$5,000" / "5000.00" / "5,000" / "5000" → dollars. */
@@ -22244,29 +22271,45 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
         });
       }
 
+      function selectAllAmount() {
+        if (document.activeElement !== el || el.dataset.sessionTyped === "1" || el.dataset.caretPlaced === "1" || !el.setSelectionRange) return;
+        var n = (el.value || "").length;
+        if (!n) return;
+        try { el.setSelectionRange(0, n); } catch (err) {}
+        el.dataset.didSelectAll = "1";
+        el.dataset.replaceAll = "1";
+      }
+      function noteCaretMove() {
+        if (el.dataset.painting === "1" || document.activeElement !== el) return;
+        rememberSel();
+        if (el.dataset.sessionTyped === "1" || el.dataset.didSelectAll !== "1") return;
+        if (el._selectUntil && Date.now() < el._selectUntil) return;
+        var a = el.selectionStart, b = el.selectionEnd, n = (el.value || "").length;
+        if (n && a === 0 && b === n) return;
+        el.dataset.caretPlaced = "1";
+        el.dataset.replaceAll = "";
+      }
+      document.addEventListener("selectionchange", noteCaretMove);
       el.addEventListener("focus", function () {
         el.classList.add("is-focused");
         // Fresh focus from outside: type-to-replace. Re-focus after estimate paint
         // while mid-edit must NOT re-arm replaceAll (that caused the $4 lock).
         if (editingMoneyEl !== el) {
-          var kept = stripMoneyDigits(el.dataset.digits || "");
           el.dataset.entry = "";
           el.dataset.sessionTyped = "";
+          el.dataset.caretPlaced = "";
+          el.dataset.didSelectAll = "";
           moneyEntryMemo = null;
-          /* An amount already on screen stays. One tap puts the caret at the end
-           * (including a browser select-all on focus). A partial selection the user
-           * already made is left alone — a later watcher used to wipe it. */
-          el.dataset.replaceAll = kept ? "" : "1";
-          requestAnimationFrame(function () {
-            if (document.activeElement !== el || el.dataset.sessionTyped === "1" || !el.setSelectionRange) return;
-            try {
-              if (el.dataset.replaceAll === "1") el.select();
-              else {
-                var a = el.selectionStart, b = el.selectionEnd, n = el.value.length;
-                if (a === b || (a === 0 && b === n)) el.setSelectionRange(n, n);
-              }
-            } catch (err) {}
-          });
+          /* One tap selects the whole amount so the first digit starts a new
+           * cents-fill ($2,300.00 then 1234 → $12.34, not $23,001,234). iOS drops
+           * a selection made in the focus event, so repeat it for a short beat. */
+          el.dataset.replaceAll = "1";
+          el._selectUntil = Date.now() + 180;
+          requestAnimationFrame(selectAllAmount);
+          setTimeout(selectAllAmount, 0);
+          setTimeout(selectAllAmount, 40);
+          setTimeout(selectAllAmount, 100);
+          setTimeout(selectAllAmount, 160);
         }
       });
       el.addEventListener("blur", function () {
@@ -22300,14 +22343,14 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
           if (!raw && event.dataTransfer && event.dataTransfer.getData) raw = event.dataTransfer.getData("text") || "";
           event.preventDefault();
           if (type === "insertFromPaste" || type === "insertFromDrop") {
-            if (hasSelection() || !caretAtEnd()) splicePlain(raw);
-            else if (!insertLiteral(raw)) typeText(raw);
+            if (hasSelection() || el.dataset.replaceAll === "1" || !caretAtEnd()) insertAtCaret(raw);
+            else if (!insertLiteral(raw)) insertAtCaret(raw);
             return;
           }
           if (raw === "-" || raw === "−") { showToast("Amount can’t be negative.", 2500); return; }
-          if (raw === ",") return;
-          /* insertReplacementText is what Safari sends when typed text replaces a
-           * selection. That used to call insertLiteral and wipe the whole amount. */
+          if (raw === "," || raw === "." || raw === "．") return;
+          /* A selected amount is replaced by the new cents digits. A caret edits
+           * that spot, then the whole amount is painted from the cents again. */
           insertAtCaret(raw);
         }
       });
@@ -22337,11 +22380,9 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
           return;
         }
         if (event.key === ",") { event.preventDefault(); return; }
-        if (event.key === ".") {
+        if (event.key === "." || event.key === "．") {
           event.preventDefault();
           markKey();
-          if (hasSelection() || (!caretAtEnd() && el.dataset.replaceAll !== "1")) splicePlain(".");
-          else insertDecimal();
           return;
         }
         if (event.key && event.key.length === 1) {
@@ -22388,7 +22429,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
             el.value = prev;
             el.dataset.painting = "";
             try { el.setSelectionRange(a, b); } catch (err) {}
-            splicePlain(mid);
+            insertAtCaret(mid);
             return;
           }
         }
@@ -22409,7 +22450,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
         }
         el.dataset.painting = "1";
         // One native keystroke into the painted value = a typed key (cents); anything else is literal.
-        if (pureInsert && raw.length === 1) typeText(raw);
+        if (pureInsert && /^\d$/.test(raw)) insertAtCaret(raw);
         else if (!insertLiteral(text)) { el.value = prev; }
         el.dataset.painting = "";
         markEdited();
@@ -22420,12 +22461,12 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   function field(label, name, value, type) {
     if (type === "dollars") {
       return '<label class="field">' + esc(label) +
-        '<input name="' + name + '" class="cents-input" data-dollars="1" inputmode="numeric" autocomplete="off" type="text" value="' +
+        '<input name="' + name + '" class="cents-input" data-dollars="1" inputmode="decimal" autocomplete="off" type="text" value="' +
         esc(moneyEntry(Number(value) || 0)) + '">' + MONEY_HINT_HTML + '</label>';
     }
     if (type === "number" || type === "money") {
       return '<label class="field">' + esc(label) +
-        '<input name="' + name + '" class="cents-input" data-cents="1" inputmode="numeric" autocomplete="off" type="text" value="' +
+        '<input name="' + name + '" class="cents-input" data-cents="1" inputmode="decimal" autocomplete="off" type="text" value="' +
         esc(moneyEntry(Number(value) || 0)) + '">' + MONEY_HINT_HTML + '</label>';
     }
     return '<label class="field">' + esc(label) +
@@ -23758,19 +23799,27 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     } else if (act === "income-item-save") {
       var saveId = actEl.getAttribute("data-id");
       var saveItem = incomeById(month, saveId);
-      if (saveItem) {
-        var planInput = document.querySelector("#modal .inc-plan-input");
-        var noteEl = document.querySelector("#modal [data-income-note]");
-        var nextAmt = planInput ? centsFromDigits(planInput.value) : Number(saveItem.amount) || 0;
-        var hadNote = String(saveItem.note || "").replace(/^\s+|\s+$/g, "");
-        var nextNote = noteEl ? String(noteEl.value || "").replace(/^\s+|\s+$/g, "") : hadNote;
-        if (roundCents(nextAmt) !== roundCents(saveItem.amount) || nextNote !== hadNote) {
-          var patch = { id: saveItem.id, name: saveItem.name, amount: nextAmt, date: saveItem.date };
-          if (noteEl || hadNote) patch.note = nextNote;
-          applyIncomeSave(month, patch);
-          saveState();
-        }
-        if (planInput) planInput.dataset.planSaved = "1";
+      if (!saveItem) { closeModal(); render(); return; }
+      var planInput = document.querySelector("#modal .inc-plan-input");
+      var noteEl = document.querySelector("#modal [data-income-note]");
+      var nextAmt = planInput ? amountFromMoneyField(planInput) : Number(saveItem.amount) || 0;
+      var hadNote = String(saveItem.note || "").replace(/^\s+|\s+$/g, "");
+      var nextNote = noteEl ? String(noteEl.value || "").replace(/^\s+|\s+$/g, "") : hadNote;
+      var amountChanged = roundCents(nextAmt) !== roundCents(saveItem.amount);
+      var noteChanged = nextNote !== hadNote;
+      if (amountChanged || noteChanged) {
+        var patch = { id: saveItem.id, name: saveItem.name, amount: nextAmt, date: saveItem.date };
+        if (noteEl || hadNote) patch.note = nextNote;
+        applyIncomeSave(month, patch);
+        saveState();
+      }
+      if (planInput) planInput.dataset.planSaved = "1";
+      /* The activity Planned row and Remaining were painted from the saved amount
+         when the sheet opened. Redraw them from what Save just stored. An untouched
+         view (no open field, no edit) still just closes. */
+      if (planInput || amountChanged || noteChanged) {
+        openIncomeItem(month, saveItem.id);
+        return;
       }
       pendingScreenUi = captureScreenUi();
       closeModal();
