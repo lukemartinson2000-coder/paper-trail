@@ -5036,6 +5036,7 @@
    * just under the sticky Planned / Spent / Remaining bar as the envelopes scroll. Once every dollar has a job
    * (or the month is wrapped up) it is a normal, unpinned line. */
   var TREND_INKS = ["var(--moss)", "var(--gold)", "var(--plum)", "var(--berry)", "color-mix(in srgb, var(--moss) 55%, var(--gold))", "color-mix(in srgb, var(--plum) 55%, var(--gold))", "color-mix(in srgb, var(--berry) 45%, var(--gold))", "color-mix(in srgb, var(--ink) 35%, var(--gold))"];
+  var TREND_OTHER_INK = "color-mix(in srgb, var(--ink) 32%, var(--paper))";
   function budgetTrendRange(viewed) {
     var span = (budgetTrend && budgetTrend.span) || "3m";
     var now = currentYearMonth(), yms = [], i;
@@ -5197,6 +5198,95 @@
     var a = pts[0], b = pts[pts.length - 1];
     return { text: text, x1: xAt(a.i), y1: yAt(a.total), x2: xAt(b.i), y2: yAt(b.total) };
   }
+  function budgetTrendPartAmt(row, name) {
+    if (!row || row.missing) return 0;
+    var part = (row.parts || []).filter(function (p) { return p.name === name; })[0];
+    return part ? roundCents(Number(part.amount) || 0) : 0;
+  }
+  /* Flows add up across the months on screen. A debt balance is a level, so it uses the latest month. */
+  function budgetTrendPeriodAmt(model, name) {
+    var sum = 0, latest = 0;
+    model.rows.forEach(function (row) {
+      if (row.missing) return;
+      var amt = budgetTrendPartAmt(row, name);
+      sum += amt;
+      latest = amt;
+    });
+    return model.debtBal ? latest : roundCents(sum);
+  }
+  /* Seven largest sources for the whole visible period. The ninth source and beyond share one Other band.
+   * Eight or fewer stay as they are, so a short legend never grows an Other row. */
+  function budgetTrendBands(model) {
+    var ranked = model.names.slice().sort(function (a, b) {
+      var d = budgetTrendPeriodAmt(model, b) - budgetTrendPeriodAmt(model, a);
+      return d || model.names.indexOf(a) - model.names.indexOf(b);
+    });
+    if (ranked.length <= 8) return { shown: ranked, other: [] };
+    return { shown: ranked.slice(0, 7), other: ranked.slice(7) };
+  }
+  function budgetTrendSumAmt(names, amtOf) {
+    var n = 0;
+    names.forEach(function (name) { n += amtOf(name); });
+    return roundCents(n);
+  }
+  function budgetTrendKeyHtml(opts) {
+    var tag = opts.act ? "button" : "div";
+    var cls = "b-trend-key" + (opts.on ? " on" : "") + (opts.idle ? " is-idle" : "") + (opts.extra ? " " + opts.extra : "");
+    var attrs = opts.act ? ' type="button" data-act="' + opts.act + '"' : "";
+    if (opts.nameAttr) attrs += ' data-name="' + esc(opts.nameAttr) + '"';
+    if (opts.pressed != null) attrs += ' aria-pressed="' + (opts.pressed ? "true" : "false") + '"';
+    if (opts.expanded != null) attrs += ' aria-expanded="' + (opts.expanded ? "true" : "false") + '"';
+    var caret = opts.caret ? '<span class="b-key-caret" aria-hidden="true">' + opts.caret + "</span>" : "";
+    return "<" + tag + attrs + ' class="' + cls + '"><span class="b-swatch" style="background:' + opts.color + '"></span><span class="b-key-name">' + esc(opts.label) + "</span>" + caret + '<span class="b-key-amt mono">' + moneyWhole(opts.amt) + "</span></" + tag + ">";
+  }
+  /* No bar selected: period totals, largest first, Other last. A selected month reorders those same rows
+   * by that month (Other included) and fades anything at $0. Colors stay on the period rank so they match the bars. */
+  function budgetTrendLegendHtml(model, picked, bands) {
+    var focus = !!(picked && !picked.missing);
+    function amtOf(name) {
+      return focus ? budgetTrendPartAmt(picked, name) : budgetTrendPeriodAmt(model, name);
+    }
+    var rows = bands.shown.map(function (name, i) {
+      return { kind: "src", name: name, amt: amtOf(name), color: TREND_INKS[i % TREND_INKS.length] };
+    });
+    if (bands.other.length) {
+      rows.push({ kind: "other", name: "Other", amt: budgetTrendSumAmt(bands.other, amtOf), color: TREND_OTHER_INK });
+    }
+    var order = rows.slice();
+    if (focus) {
+      var active = [], idle = [];
+      rows.forEach(function (row) { (row.amt > 0 ? active : idle).push(row); });
+      active.sort(function (a, b) { return b.amt - a.amt || rows.indexOf(a) - rows.indexOf(b); });
+      order = active.concat(idle);
+    }
+    var open = !!(budgetTrend && budgetTrend.otherOpen && bands.other.length);
+    var members = bands.other.slice();
+    if (focus) {
+      var hot = [], cold = [];
+      members.forEach(function (name) { (amtOf(name) > 0 ? hot : cold).push(name); });
+      hot.sort(function (a, b) { return amtOf(b) - amtOf(a) || members.indexOf(a) - members.indexOf(b); });
+      members = hot.concat(cold);
+    }
+    var html = '<div class="b-trend-legend">';
+    order.forEach(function (row) {
+      var idle = focus && !(row.amt > 0);
+      if (row.kind === "other") {
+        html += budgetTrendKeyHtml({ act: "trend-other", label: "Other", amt: row.amt, color: row.color, idle: idle, extra: "is-other", expanded: open, caret: open ? "▾" : "▸" });
+        if (open) {
+          html += '<div class="b-trend-other-list">';
+          members.forEach(function (name) {
+            var subAmt = amtOf(name);
+            html += budgetTrendKeyHtml({ label: name, amt: subAmt, color: TREND_OTHER_INK, idle: focus && !(subAmt > 0), extra: "is-sub" });
+          });
+          html += "</div>";
+        }
+        return;
+      }
+      var on = budgetTrend && budgetTrend.hi === row.name;
+      html += budgetTrendKeyHtml({ act: "trend-hi", nameAttr: row.name, label: row.name, amt: row.amt, color: row.color, on: on, idle: idle, pressed: !!on });
+    });
+    return html + "</div>";
+  }
   function budgetTrendHtml(month) {
     var spec = budgetTrend;
     var model = budgetTrendRows(month);
@@ -5222,6 +5312,7 @@
     }
     var avg = dataRows.length ? dataRows.reduce(function (n, r) { return n + r.total; }, 0) / dataRows.length : null;
     var max = Math.max.apply(null, dataRows.map(function (r) { return r.total; }).concat([1]));
+    var bands = budgetTrendBands(model);
     var html = '<section class="b-trend"><div class="b-trend-top"><button type="button" class="b-trend-back" data-act="trend-back" aria-label="Back to Budget">‹</button>' +
       '<h2>' + esc(title) + '</h2><div class="b-trend-filter" role="group" aria-label="Time frame">' +
       [["3m", "3m"], ["6m", "6m"], ["1yr", "1yr"], ["ytd", "YTD"]].map(function (item) {
@@ -5250,23 +5341,22 @@
         html += '<button type="button" class="b-trend-col is-empty" data-act="trend-pick" data-key="' + key + '" aria-pressed="' + (on ? "true" : "false") + '"><span class="b-trend-empty">No data</span><span class="b-trend-xlabel">' + esc(row.label) + "</span></button>";
         return;
       }
-      var segs = model.names.map(function (name, i) {
-        var part = (row.parts || []).filter(function (p) { return p.name === name; })[0];
-        var amt = part ? Number(part.amount) || 0 : 0;
+      var segs = bands.shown.map(function (name, i) {
+        var amt = budgetTrendPartAmt(row, name);
         var h = max > 0 ? Math.max(0, Math.round((amt / max) * 140)) : 0;
         var dim = spec.hi && spec.hi !== name;
         return '<span class="b-trend-seg' + (dim ? " dim" : "") + '" style="height:' + h + 'px;background:' + TREND_INKS[i % TREND_INKS.length] + '"></span>';
       }).join("");
+      if (bands.other.length) {
+        var otherAmt = budgetTrendSumAmt(bands.other, function (name) { return budgetTrendPartAmt(row, name); });
+        var otherH = max > 0 ? Math.max(0, Math.round((otherAmt / max) * 140)) : 0;
+        segs += '<span class="b-trend-seg is-other' + (spec.hi ? " dim" : "") + '" style="height:' + otherH + 'px;background:' + TREND_OTHER_INK + '"></span>';
+      }
       html += '<button type="button" class="b-trend-col' + (on ? " on" : "") + '" data-act="trend-pick" data-key="' + key + '" aria-pressed="' + (on ? "true" : "false") + '" aria-label="' + esc(row.label + " " + moneyWhole(row.total)) + '">' +
         '<span class="b-trend-stack">' + segs + '</span><span class="b-trend-xlabel">' + esc(row.label) + "</span></button>";
     });
     html += "</div></div>";
-    html += '<div class="b-trend-legend">';
-    model.names.forEach(function (name, i) {
-      var on = spec.hi === name;
-      html += '<button type="button" class="b-trend-key' + (on ? " on" : "") + '" data-act="trend-hi" data-name="' + esc(name) + '" aria-pressed="' + (on ? "true" : "false") + '"><span class="b-swatch" style="background:' + TREND_INKS[i % TREND_INKS.length] + '"></span>' + esc(name) + "</button>";
-    });
-    html += "</div>";
+    html += budgetTrendLegendHtml(model, picked, bands);
     html += budgetTrendInsight(model, positiveUp, verb);
     html += '<ul class="b-trend-sum">';
     model.names.forEach(function (name) {
@@ -20385,7 +20475,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   }
 
   /* V37.5.14 Profile › Data: Excel, PDF report, full backup / restore (all local) ---- */
-  var APP_VERSION = "37.5.169";
+  var APP_VERSION = "37.5.171";
   /* Feedback is a plain mailto: the user's own email app sends it; nothing is tracked or sent by the app. */
   function feedbackMailto() {
     var body = "What were you doing?\n\n\nWhat happened?\n\n\nWhat did you expect?\n\n";
@@ -23049,6 +23139,8 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     spendSearch = "";
     spendShowLimit = TX_PAGE;
     spendDraft = null;
+    /* Spend trend (and any other Budget drill-in) is a sub-view of Budget. A tab tap, including the Budget tab itself, returns to the month list. The ‹ back button still clears it on its own. */
+    budgetTrend = null;
     quickSpendLineId = "";
     envelopeEditMode = false;
     vaultPickMode = false;
@@ -24012,6 +24104,8 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
         budgetTrend.hi = budgetTrend.hi === tname ? null : tname;
         render();
       }
+    } else if (act === "trend-other") {
+      if (budgetTrend) { budgetTrend.otherOpen = !budgetTrend.otherOpen; render(); }
     } else if (act === "trend-debt") {
       if (budgetTrend) { budgetTrend.debt = actEl.getAttribute("data-mode") === "balances" ? "balances" : "payments"; budgetTrend.pick = null; budgetTrend.hi = null; render(); }
     } else if (act === "toggle-budget-income") {
