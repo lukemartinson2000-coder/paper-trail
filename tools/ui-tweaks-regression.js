@@ -1616,7 +1616,7 @@ function versionLockstep() {
     })()`);
     const qm = out.quarterMath;
     const lastQ = qm && qm.list && qm.list[qm.list.length - 1];
-    if (!qm || qm.t.normalMs !== 3000 || qm.t.slowMs !== 5000 || qm.p0.rate !== 1 || qm.p4.rate === 1 || !qm.p4.behind || Math.abs(qm.p20.rate) > 0.001 || !qm.p20.dead || !qm.p40.dead || !lastQ || lastQ.year !== 2026 || lastQ.q !== 3) fail.push("quarter or fall timing " + JSON.stringify(qm));
+    if (!qm || qm.t.normalMs !== 4000 || qm.t.slowMs !== 8000 || qm.p0.rate !== 1 || qm.p0.fade || qm.p4.dead || qm.p4.fade || Math.abs(qm.p4.rate - 1) > 0.02 || Math.abs(qm.p20.rate) > 0.001 || !qm.p20.dead || !qm.p40.dead || !lastQ || lastQ.year !== 2026 || lastQ.q !== 3) fail.push("quarter or fall timing " + JSON.stringify(qm));
 
     await cdp.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
     await cdp.eval(`(() => { const x = document.querySelector(".gp-sheet .sheet-x"); if (x) x.click(); })()`);
@@ -1777,12 +1777,12 @@ function versionLockstep() {
     await sleep(400);
     out.fxAfterTab = await fxNow();
     if (!out.fxEarly || out.fxEarly.kind !== "leaves" || out.fxEarly.n < 8 || !(out.fxEarly.rate > 0.9) || out.fxEarly.dead || !out.fxAfterTab || out.fxAfterTab.kind !== "leaves" || out.fxAfterTab.seen < seenBeforeTab || out.fxAfterTab.n !== out.fxEarly.n) fail.push("fall start " + JSON.stringify({ early: out.fxEarly, tab: out.fxAfterTab }));
-    const waitLight = 5000 - (Date.now() - fxStart);
+    const waitLight = 7000 - (Date.now() - fxStart);
     if (waitLight > 0) await sleep(waitLight);
     out.fxSlow = await fxNow();
     if (SHOTS) await snap("fx-20s.png");
-    if (!out.fxSlow || !out.fxSlow.dead || Math.abs(out.fxSlow.rate - 0.22) > 0.05 || out.fxSlow.anim !== "none") fail.push("fall light " + JSON.stringify(out.fxSlow));
-    const waitStop = 9500 - (Date.now() - fxStart);
+    if (!out.fxSlow || out.fxSlow.dead || Math.abs(out.fxSlow.rate - 0.55) > 0.08 || out.fxSlow.anim === "none") fail.push("fall light " + JSON.stringify(out.fxSlow));
+    const waitStop = 15500 - (Date.now() - fxStart);
     if (waitStop > 0) await sleep(waitStop);
     out.fxStop = await fxNow();
     if (SHOTS) await snap("fx-stopped.png");

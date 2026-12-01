@@ -5304,9 +5304,8 @@
       var el = document.createElement("span");
       el.className = snow ? "b-leaf b-snow" : "b-leaf";
       el.setAttribute("aria-hidden", "true");
-      var gutter = gentle && (i % 3 !== 2);
-      el.style.left = (gutter ? (i % 2 ? 86 : 1) : (8 + Math.round(Math.random() * 76))) + "%";
-      el.style.animationDuration = (gentle ? (5.4 + Math.random() * 1.2) : (2.2 + Math.random() * 0.6)).toFixed(2) + "s";
+      el.style.left = (3 + Math.round(Math.random() * 90)) + "%";
+      el.style.animationDuration = (gentle ? (6.4 + Math.random() * 1.6) : (3.2 + Math.random() * 1.1)).toFixed(2) + "s";
       el.style.animationDelay = (Math.random() * (gentle ? 0.6 : 0.25)).toFixed(2) + "s";
       el.innerHTML = snow ? (i % 2 ? SNOW2_SVG : SNOW_SVG) : (i % 2 ? LEAF2_SVG : LEAF_SVG);
       layer.appendChild(el);
@@ -5315,8 +5314,7 @@
       })(el);
     }
   }
-  var budgetFallGen = 0;
-  /* Heavy for ~3s, a quick fade, then ~5s of light fall behind the cards, then gone. */
+  /* Dense for ~4s, then a lighter fall that stays in front of the cards, then a gentle fade. */
   function budgetFallFollow(phase) {
     var layer = document.getElementById("budget-leaves");
     if (!layer) return;
@@ -5326,31 +5324,13 @@
     if (reduce || !fall || state.tab !== "budget" || !phase || phase.dead) {
       layer.innerHTML = "";
       layer.classList.remove("fall-fade");
-      budgetFallGen = 0;
       return;
     }
-    if (phase.drop || (phase.behind && phase.fade)) {
-      layer.classList.add("fall-fade");
-      return;
-    }
-    layer.classList.remove("fall-fade");
-    if (phase.behind) {
-      if (budgetFallGen !== 2) {
-        layer.innerHTML = "";
-        budgetFallGen = 2;
-        spawnBudgetFall(layer, 10, season, true);
-      } else if (layer.childElementCount < 8 && ((seasonFxSeen || 0) % 700) < 220) {
-        spawnBudgetFall(layer, 2, season, true);
-      }
-      return;
-    }
-    if (budgetFallGen !== 1) {
-      layer.innerHTML = "";
-      budgetFallGen = 1;
-      spawnBudgetFall(layer, 16, season, false);
-    } else if (layer.childElementCount < 12 && ((seasonFxSeen || 0) % 450) < 220) {
-      spawnBudgetFall(layer, 3, season, false);
-    }
+    layer.classList.toggle("fall-fade", !!phase.fade);
+    var light = phase.rate < 0.95;
+    var cap = light ? 16 : 32;
+    var add = light ? 3 : 6;
+    if (layer.childElementCount < cap) spawnBudgetFall(layer, Math.min(add, cap - layer.childElementCount), season, light);
   }
   function budgetPaintCards() {
     Array.prototype.forEach.call(document.querySelectorAll(".b-card"), function (card) {
@@ -21623,7 +21603,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       phone.insertBefore(fx, phone.firstChild);
     }
     fx.setAttribute("data-kind", kind);
-    var h = "", n = 18;
+    var h = "", n = 36;
     for (var i = 0; i < n; i++) {
       var x = Math.round((i + 0.5) * 100 / n + ((i * 7) % 5) - 2);
       var size = 18 + (i * 7) % 13, dur = 9 + (i * 5) % 8, delay = -((i * 2.9) % dur);
@@ -21637,8 +21617,8 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
    * Normal speed, then a slower fall, then the pieces fade and the loop stops.
    * The clock starts the first time this page shows a falling season. Tab switches
    * do not restart it. A hidden tab does not spend the clock. */
-  /* Heavy for 3s, a short drop, then 5s of light fall, then fade out. */
-  var SEASON_FX_TIMING = { normalMs: 3000, slowMs: 5000, easeMs: 400, fadeMs: 700, slowRate: 0.22 };
+  /* Dense for 4s, a clearly visible lighter fall for 8s, then a gentle fade. */
+  var SEASON_FX_TIMING = { normalMs: 4000, slowMs: 8000, easeMs: 500, fadeMs: 2000, slowRate: 0.55 };
   var seasonFxSeen = null, seasonFxTimer = null, seasonFxDone = false;
   function seasonFxTiming() {
     var t = {
@@ -21656,22 +21636,21 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     if (seen < slowAt) return { rate: 1, fade: false, dead: false, drop: false, behind: false };
     if (seen < holdAt) {
       var u = (seen - slowAt) / t.easeMs, e = u * u * (3 - 2 * u);
-      return { rate: 1 + (t.slowRate - 1) * e, fade: false, dead: false, drop: true, behind: false };
+      return { rate: 1 + (t.slowRate - 1) * e, fade: false, dead: false, drop: false, behind: false };
     }
-    if (seen < stopAt) return { rate: t.slowRate, fade: false, dead: false, drop: false, behind: true };
-    if (seen < deadAt) return { rate: t.slowRate * (1 - (seen - stopAt) / t.fadeMs), fade: true, dead: false, drop: false, behind: true };
-    return { rate: 0, fade: true, dead: true, drop: false, behind: true };
+    if (seen < stopAt) return { rate: t.slowRate, fade: false, dead: false, drop: false, behind: false };
+    if (seen < deadAt) return { rate: t.slowRate * (1 - (seen - stopAt) / t.fadeMs), fade: true, dead: false, drop: false, behind: false };
+    return { rate: 0, fade: true, dead: true, drop: false, behind: false };
   }
   function seasonFxApply(fx, phase) {
     if (!fx) return;
-    var hide = !!(phase.drop || phase.fade || phase.behind || phase.dead);
-    fx.classList.toggle("fx-stop", hide);
-    fx.classList.toggle("fx-dead", !!(phase.behind || phase.dead));
+    fx.classList.toggle("fx-stop", !!(phase.fade || phase.dead));
+    fx.classList.toggle("fx-dead", !!phase.dead);
     fx.setAttribute("data-fx-seen", String(Math.round(seasonFxSeen || 0)));
     fx.setAttribute("data-fx-rate", phase.dead ? "0" : String(Math.round(phase.rate * 100) / 100));
     var ps = fx.querySelectorAll(".season-fx-p");
     for (var i = 0; i < ps.length; i++) {
-      if (phase.dead || phase.behind) {
+      if (phase.dead) {
         ps[i].style.animation = "none"; ps[i].style.willChange = "auto";
         var done = ps[i].getAnimations ? ps[i].getAnimations() : [];
         for (var d = 0; d < done.length; d++) { try { done[d].cancel(); } catch (e2) {} }

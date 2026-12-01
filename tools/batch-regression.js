@@ -94,7 +94,7 @@ const SEED = `(() => {
     await cdp.send("Page.navigate", { url: BASE.replace(/\/$/, "") + "/index.html?nosplash=1" });
     await sleep(1600);
     out.dec = await cdp.eval(`({ dec: document.body.classList.contains("season-dec"), nov: document.body.classList.contains("season-nov") || document.documentElement.classList.contains("season-nov"), kind: (document.getElementById("season-fx") || {}).getAttribute && document.getElementById("season-fx").getAttribute("data-kind"), flakes: document.querySelectorAll("#season-fx .season-fx-p").length, hat: !!document.querySelector(".season-hat"), holly: !!document.querySelector(".season-sprig"), help: (document.querySelector(".sav-count-h") || {}).textContent || "" })`);
-    check(out.dec.dec && out.dec.kind === "snow" && out.dec.flakes === 18 && !out.dec.hat && out.dec.holly, "December snow, not November " + JSON.stringify(out.dec));
+    check(out.dec.dec && out.dec.kind === "snow" && out.dec.flakes === 36 && !out.dec.hat && out.dec.holly, "December snow, not November " + JSON.stringify(out.dec));
     check(/Count towards retirement savings/.test(out.dec.help), "savings header");
     out.titleFit = await cdp.eval(`(() => {
       const h = document.querySelector(".month-jump"); if (!h) return null;
