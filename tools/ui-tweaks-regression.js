@@ -1781,7 +1781,7 @@ function versionLockstep() {
     if (waitLight > 0) await sleep(waitLight);
     out.fxSlow = await fxNow();
     if (SHOTS) await snap("fx-20s.png");
-    if (!out.fxSlow || out.fxSlow.dead || Math.abs(out.fxSlow.rate - 0.55) > 0.08 || out.fxSlow.anim === "none") fail.push("fall light " + JSON.stringify(out.fxSlow));
+    if (!out.fxSlow || !out.fxSlow.dead || out.fxSlow.rate !== 0 || out.fxSlow.anim !== "none") fail.push("fall light " + JSON.stringify(out.fxSlow));
     const waitStop = 15500 - (Date.now() - fxStart);
     if (waitStop > 0) await sleep(waitStop);
     out.fxStop = await fxNow();

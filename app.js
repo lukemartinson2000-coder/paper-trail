@@ -5298,7 +5298,7 @@
       if (lane) lane.style.setProperty("--lane", Math.max(120, (slot.clientWidth || 300) - 34) + "px");
     } else if (strip && strip.parentNode) strip.parentNode.removeChild(strip);
   }
-  function spawnBudgetFall(layer, n, season, gentle) {
+  function spawnBudgetFall(layer, n, season) {
     var snow = season === "dec";
     var i;
     for (i = 0; i < n; i++) {
@@ -5306,32 +5306,30 @@
       el.className = snow ? "b-leaf b-snow" : "b-leaf";
       el.setAttribute("aria-hidden", "true");
       el.style.left = (3 + Math.round(Math.random() * 90)) + "%";
-      el.style.animationDuration = (gentle ? (6.4 + Math.random() * 1.6) : (3.2 + Math.random() * 1.1)).toFixed(2) + "s";
-      el.style.animationDelay = (Math.random() * (gentle ? 0.6 : 0.25)).toFixed(2) + "s";
-      el.innerHTML = snow ? (i % 2 ? SNOW2_SVG : SNOW_SVG) : (i % 2 ? LEAF2_SVG : LEAF_SVG);
+      var band = i % 10;
+      el.style.animationDuration = (band < 5 ? (1.45 + Math.random() * 0.3) : band < 8 ? (2.55 + Math.random() * 0.4) : (8.2 + Math.random() * 0.4)).toFixed(2) + "s";
+      el.style.animationDelay = (Math.random() * 0.12).toFixed(2) + "s";
+      el.innerHTML = snow ? SNOW_SVG : (i % 2 ? LEAF2_SVG : LEAF_SVG);
       layer.appendChild(el);
       (function (node) {
         node.addEventListener("animationend", function () { if (node.parentNode) node.parentNode.removeChild(node); });
       })(el);
     }
   }
-  /* Dense for ~4s, then a lighter fall that stays in front of the cards, then a gentle fade. */
-  function budgetFallFollow(phase) {
+  /* One opening burst. Later paints never add pieces, so the fall only thins out. */
+  var budgetFallOnce = false;
+  function armBudgetLeaves() {
     var layer = document.getElementById("budget-leaves");
     if (!layer) return;
     var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     var season = seasonNow();
     var fall = season === "nov" || season === "dec";
-    if (reduce || !fall || state.tab !== "budget" || !phase || phase.dead) {
-      layer.innerHTML = "";
-      layer.classList.remove("fall-fade");
+    if (reduce || !fall || state.tab !== "budget" || !fxBurstOn || seasonFxDone || budgetFallOnce) {
+      if (!fxBurstOn || seasonFxDone) { layer.innerHTML = ""; layer.classList.remove("fall-fade"); }
       return;
     }
-    layer.classList.toggle("fall-fade", !!phase.fade);
-    var light = phase.rate < 0.95;
-    var cap = light ? 16 : 32;
-    var add = light ? 3 : 6;
-    if (layer.childElementCount < cap) spawnBudgetFall(layer, Math.min(add, cap - layer.childElementCount), season, light);
+    budgetFallOnce = true;
+    spawnBudgetFall(layer, 24, season);
   }
   function budgetPaintCards() {
     Array.prototype.forEach.call(document.querySelectorAll(".b-card"), function (card) {
@@ -5346,12 +5344,6 @@
         else { body.setAttribute("aria-hidden", "true"); body.setAttribute("inert", ""); }
       }
     });
-  }
-  function armBudgetLeaves() {
-    var layer = document.getElementById("budget-leaves");
-    if (!layer) return;
-    if (seasonFxDone) { layer.innerHTML = ""; layer.classList.remove("fall-fade"); return; }
-    budgetFallFollow(seasonFxPhase(seasonFxSeen || 0, seasonFxTiming()));
   }
   function pinLeftToBudget(screen) {
     var bar = screen.querySelector(".mode-toggle"), ltb = screen.querySelector(".left-to-budget.ltb-pin");
@@ -21538,8 +21530,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   var LEAF_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.5l1.7 4 2.6-1.4-.6 4.6 3.6-2.2-.8 3.6 3.5.6-2.8 2.6 1.4 1.5-4.6.6.5 2.3-3.6-1.5-.3 3.3h-1.2l-.3-3.3-3.6 1.5.5-2.3-4.6-.6 1.4-1.5-2.8-2.6 3.5-.6-.8-3.6 3.6 2.2-.6-4.6 2.6 1.4z" fill="#C85A26"/>' +
     '<path d="M12 22.6V7M12 14l-4.2-3.6M12 14l4.2-3.6M12 17.6l-5-1.4M12 17.6l5-1.4" stroke="#8A3414" stroke-width=".8" stroke-linecap="round" fill="none"/></svg>';
   var LEAF2_SVG = LEAF_SVG.replace('#C85A26', '#D9A441').replace('#8A3414', '#8C6418');
-  var SNOW_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#8FB4D4" stroke-width="1.7" stroke-linecap="round"><path d="M12 2.2v19.6M4.2 7.1l15.6 9.8M19.8 7.1L4.2 16.9"/></g><circle cx="12" cy="12" r="1.5" fill="#F7FBFF"/></svg>';
-  var SNOW2_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#B7D0E6" stroke-width="1.7" stroke-linecap="round"><path d="M12 3v18M5.2 6.4l13.6 11.2M18.8 6.4L5.2 17.6"/></g><circle cx="12" cy="12" r="1.3" fill="#fff"/></svg>';
+  var SNOW_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#E6BE4F" stroke-width="1.7" stroke-linecap="round"><path d="M12 2.2v19.6M4.2 7.1l15.6 9.8M19.8 7.1L4.2 16.9"/></g><circle cx="12" cy="12" r="1.5" fill="#C4A15A"/></svg>';
   var PUMPKIN_SVG = '<svg viewBox="0 0 26 22" aria-hidden="true"><ellipse cx="7.6" cy="13.4" rx="6" ry="7" fill="#C9661F"/><ellipse cx="18.4" cy="13.4" rx="6" ry="7" fill="#C9661F"/>' +
     '<ellipse cx="13" cy="13.4" rx="5.6" ry="7.6" fill="#E3832F"/><path d="M13 6.2v14.6M9 7.2c-1.6 3.6-1.6 9 0 12.4M17 7.2c1.6 3.6 1.6 9 0 12.4" stroke="#B5561A" stroke-width=".8" fill="none"/>' +
     '<path d="M12.2 6.6c-.2-2 .2-3.6 1.6-5l1.3.9c-1 1.2-1.3 2.4-1.2 4.1z" fill="#5C4A24"/><path d="M14.4 3.2c2.2-1.6 4.8-1.2 6 .4-2.2 1.2-4.2 1.1-6-.4z" fill="#5E7F34"/></svg>';
@@ -21563,9 +21554,8 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       var c = ["#A4521C", "#8E3320", "#B07A1E", "#6E3A18"][i % 4];
       return '<svg viewBox="0 0 20 20" width="100%" height="100%"><path d="M10 1C6 5 3 8 4 12c1 3 4 5 6 7 2-2 5-4 6-7 1-4-2-7-6-11z" fill="' + c + '"/><path d="M10 4v15" stroke="rgba(40,20,8,.45)" stroke-width=".8"/></svg>';
     },
-    snow: function (i) {
-      var fill = i % 5 === 0 ? "rgba(196,161,90,.85)" : "rgba(255,255,255,.92)";
-      return '<svg viewBox="0 0 20 20" width="100%" height="100%"><path d="M10 1.5v17M2.2 5.5l15.6 9M17.8 5.5L2.2 14.5" stroke="' + fill + '" stroke-width="1.4" stroke-linecap="round"/><circle cx="10" cy="10" r="1.3" fill="' + fill + '"/></svg>';
+    snow: function () {
+      return '<svg viewBox="0 0 20 20" width="100%" height="100%"><path d="M10 1.5v17M2.2 5.5l15.6 9M17.8 5.5L2.2 14.5" stroke="#E6BE4F" stroke-width="1.4" stroke-linecap="round"/><circle cx="10" cy="10" r="1.3" fill="#C4A15A"/></svg>';
     }
   };
   var HOLLY_SVG = '<svg viewBox="0 0 28 22" aria-hidden="true"><path d="M6 14c-4-2-5-8-2-10 3 1 5 5 6 8-2 1-3 2-4 2z" fill="#1F6B4A"/><path d="M22 14c4-2 5-8 2-10-3 1-5 5-6 8 2 1 3 2 4 2z" fill="#174E36"/><circle cx="11" cy="15" r="2.1" fill="#A33B45"/><circle cx="15.2" cy="13.4" r="2.1" fill="#A33B45"/><circle cx="13.2" cy="17.2" r="1.8" fill="#C4A15A"/></svg>';
@@ -21604,9 +21594,12 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     var h = "", n = 36;
     for (var i = 0; i < n; i++) {
       var x = Math.round((i + 0.5) * 100 / n + ((i * 7) % 5) - 2);
-      var size = 18 + (i * 7) % 13, dur = 9 + (i * 5) % 8, delay = -((i * 2.9) % dur);
+      var size = 18 + (i * 7) % 13;
+      var band = i % 10;
+      var dur = (band < 5 ? (1.5 + (band % 3) * 0.1) : band < 8 ? (2.6 + (band - 5) * 0.15) : (8.1 + (band - 8) * 0.15)).toFixed(2);
+      var delay = ((i % 4) * 0.04).toFixed(2);
       var sway = (i % 2 ? 1 : -1) * (16 + (i * 3) % 14), spin = (i % 3 ? 1 : -1) * (240 + (i * 37) % 200);
-      h += '<span class="season-fx-p" style="left:' + x + "%;width:" + size + "px;height:" + size + "px;--fx-dur:" + dur + "s;--fx-delay:" + delay.toFixed(1) + "s;--fx-sway:" + sway + "px;--fx-spin:" + spin + 'deg;--fx-top:' + ((i * 11) % 80) + '%">' + SEASON_FX_GLYPHS[kind](i) + "</span>";
+      h += '<span class="season-fx-p" style="left:' + x + "%;width:" + size + "px;height:" + size + "px;--fx-dur:" + dur + "s;--fx-delay:" + delay + "s;--fx-sway:" + sway + "px;--fx-spin:" + spin + 'deg;--fx-top:' + ((i * 11) % 80) + '%">' + SEASON_FX_GLYPHS[kind](i) + "</span>";
     }
     fx.innerHTML = h;
     seasonFxClock(fx);
@@ -21615,8 +21608,20 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
    * Normal speed, then a slower fall, then the pieces fade and the loop stops.
    * The clock starts the first time this page shows a falling season. Tab switches
    * do not restart it. A hidden tab does not spend the clock. */
-  /* Dense for 4s, a clearly visible lighter fall for 8s, then a gentle fade. */
-  var SEASON_FX_TIMING = { normalMs: 4000, slowMs: 8000, easeMs: 500, fadeMs: 2000, slowRate: 0.55 };
+  /* Opening burst, then only fewer pieces, faded out by about 7s. */
+  var SEASON_FX_TIMING = { normalMs: 4000, slowMs: 1200, easeMs: 400, fadeMs: 1000, slowRate: 1 };
+  var FX_GAP_MS = 30000;
+  var fxBurstOn = false;
+  function fxLastAt() {
+    try { return Number(localStorage.getItem("PaperTrail.fxLastRun")) || 0; } catch (e) { return 0; }
+  }
+  function fxCooling() {
+    var last = fxLastAt();
+    return last > 0 && Date.now() - last < FX_GAP_MS;
+  }
+  function fxMarkRun() {
+    try { localStorage.setItem("PaperTrail.fxLastRun", String(Date.now())); } catch (e) {}
+  }
   var seasonFxSeen = null, seasonFxTimer = null, seasonFxDone = false;
   function seasonFxTiming() {
     var t = {
@@ -21660,7 +21665,6 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       }
     }
     seasonLightsApply(phase);
-    budgetFallFollow(phase);
   }
   function seasonLightsApply(phase) {
     var lights = document.getElementById("season-lights");
@@ -21703,9 +21707,16 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     seasonLightsApply(phase);
   }
   function seasonFxClock(fx) {
-    if (seasonFxDone) { seasonFxApply(fx, seasonFxPhase(seasonFxSeen || 0, seasonFxTiming())); return; }
     if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (seasonFxDone) { seasonFxApply(fx, seasonFxPhase(seasonFxSeen || 0, seasonFxTiming())); return; }
     if (seasonFxTimer) { seasonFxApply(fx, seasonFxPhase(seasonFxSeen || 0, seasonFxTiming())); return; }
+    if (fxCooling()) {
+      seasonFxDone = true;
+      if (fx) { fx.innerHTML = ""; fx.classList.add("fx-stop"); fx.classList.add("fx-dead"); }
+      return;
+    }
+    fxMarkRun();
+    fxBurstOn = true;
     seasonFxSeen = 0;
     var step = 200;
     seasonFxApply(fx, seasonFxPhase(0, seasonFxTiming()));

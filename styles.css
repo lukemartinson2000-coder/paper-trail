@@ -6082,14 +6082,14 @@ body.season-bg .screen { position: relative; z-index: 1; }
 body.season-bg .tab-bar { position: relative; z-index: 4; }
 body.season-bg .tab-bar { background: rgba(250, 245, 236, 0.95); }
 .season-fx { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 3; border-radius: inherit; contain: strict; }
-.season-fx-p { position: absolute; top: -40px; opacity: 0.92; will-change: transform; pointer-events: none; animation: season-fall var(--fx-dur) linear var(--fx-delay) infinite; }
+.season-fx-p { position: absolute; top: -40px; opacity: 0.92; will-change: transform; pointer-events: none; animation: season-fall var(--fx-dur) linear var(--fx-delay) forwards; }
 body.fx-paused .season-fx-p { animation-play-state: paused; }
 @keyframes season-fall {
   0% { transform: translate3d(0, 0, 0) rotate(0deg); }
   25% { transform: translate3d(var(--fx-sway), 30vh, 0) rotate(calc(var(--fx-spin) * .25)); }
   50% { transform: translate3d(0, 58vh, 0) rotate(calc(var(--fx-spin) * .5)); }
   75% { transform: translate3d(calc(var(--fx-sway) * -1), 86vh, 0) rotate(calc(var(--fx-spin) * .75)); }
-  100% { transform: translate3d(0, 115vh, 0) rotate(var(--fx-spin)); }
+  100% { transform: translate3d(0, 115vh, 0) rotate(var(--fx-spin)); opacity: 0; }
 }
 @media (prefers-reduced-motion: reduce) { .season-fx-p { animation: none; will-change: auto; top: var(--fx-top); } .season-santa { display: none; } }
 html.season-bg.season-dec, body.season-bg.season-dec, body.night.season-bg.season-dec {
@@ -6188,6 +6188,6 @@ body.night .ed-pad .ed-done { color: rgb(18, 19, 21); }
 @media (prefers-reduced-motion: reduce){.reserves-card .chev{transition:none}}
 .dash-snap + .dash-streak{margin:-4px 4px 12px;justify-content:center}
 /* Shared falling-season end: fade, then drop the animation so it costs nothing. */
-.season-fx-p { transition: opacity 2s ease; }
+.season-fx-p { transition: opacity 1s ease; }
 .season-fx.fx-stop .season-fx-p { opacity: 0; }
 .season-fx.fx-dead .season-fx-p { animation: none; will-change: auto; opacity: 0; }
