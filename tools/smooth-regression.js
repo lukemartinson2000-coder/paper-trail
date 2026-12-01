@@ -147,21 +147,21 @@ function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
     await boot(844);
 
     out.budget = await cdp.eval(`(() => {
-      const ltb = document.getElementById("left-to-budget");
+      const row = document.querySelector(".budget-ltb-row");
       const hero = document.querySelector(".budget-hero");
       const bar = document.querySelector(".mode-toggle");
       const screen = document.getElementById("screen");
-      const b0 = ltb.getBoundingClientRect().top, h0 = hero.getBoundingClientRect().top, m0 = bar.getBoundingClientRect().top;
+      const b0 = row.getBoundingClientRect().top, h0 = hero.getBoundingClientRect().top, m0 = bar.getBoundingClientRect().top;
       screen.scrollTop = 240;
-      const b1 = ltb.getBoundingClientRect().top, h1 = hero.getBoundingClientRect().top, m1 = bar.getBoundingClientRect().top;
+      const b1 = row.getBoundingClientRect().top, h1 = hero.getBoundingClientRect().top, m1 = bar.getBoundingClientRect().top;
       return {
-        text: ltb.textContent.trim(), cls: ltb.className, pos: getComputedStyle(ltb).position,
+        text: row.innerText.replace(/\\s+/g, " ").trim(), cls: row.className, pos: getComputedStyle(row).position,
         lineDelta: Math.round(b1 - b0), heroDelta: Math.round(h1 - h0), barDelta: Math.round(m1 - m0)
       };
     })()`);
     if (SHOTS) { await cdp.eval(`document.getElementById("screen").scrollTop = 0`); await cdp.shot(SHOTS + "/" + LABEL + "-budget-top.png"); await cdp.eval(`document.getElementById("screen").scrollTop = 240`); await cdp.shot(SHOTS + "/" + LABEL + "-budget-scrolled.png"); }
-    if (out.budget.text !== "Every dollar has a job") fail.push("budget text " + out.budget.text);
-    if (out.budget.pos === "sticky") fail.push("slogan is sticky");
+    if (out.budget.text !== "TRAIL SET") fail.push("budget text " + out.budget.text);
+    if (out.budget.pos === "sticky") fail.push("stamp row is sticky");
     if (Math.abs(out.budget.lineDelta - out.budget.heroDelta) > 2) fail.push("slogan did not scroll with the balance");
     if (Math.abs(out.budget.lineDelta) < 100) fail.push("slogan barely moved " + out.budget.lineDelta);
 

@@ -4485,13 +4485,13 @@ body.night .sheet-delete,.night .sheet-delete{border-color:#ff8a80;color:#ff8a80
 .spend-hero-cap{margin:2px 0 0;font:600 calc(11px * var(--fs-scale)) var(--ui);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 .spend-hero-pct{margin:2px 0 0;font:500 calc(13px * var(--fs-scale)) var(--ui);color:var(--ink)}
 .spend-plot{position:relative;margin:8px 0 2px}
-.spend-cols{display:flex;align-items:stretch;gap:8px;height:184px}
-.spend-col{flex:1 1 0;min-width:0;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;border:0;background:transparent;color:inherit;padding:0;cursor:pointer;font:inherit}
-.spend-track{height:128px;width:100%;display:flex;align-items:flex-end;justify-content:center}
-.spend-stack{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;width:100%}
+.spend-cols{display:flex;align-items:stretch;gap:8px;height:196px}
+.spend-col{flex:1 1 0;min-width:0;height:100%;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;border:0;background:transparent;color:inherit;padding:0;cursor:pointer;font:inherit}
+.spend-track{flex:1 1 auto;min-height:0;width:100%;display:flex;align-items:flex-end;justify-content:center}
+.spend-stack{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;width:100%;height:100%}
 .spend-amt{max-width:100%;overflow:visible;font-size:calc(13px * var(--fs-scale));font-weight:650;line-height:1.15;letter-spacing:-.02em;color:var(--ink);white-space:nowrap}
-.spend-bar{display:block;width:min(26px,78%);border-radius:7px 7px 3px 3px;background:var(--moss)}
-.spend-foot{min-height:44px;width:100%;display:flex;flex-direction:column;align-items:center;gap:2px}
+.spend-bar{display:block;width:min(26px,78%);border-radius:7px 7px 3px 3px;background:var(--moss);flex:0 0 auto}
+.spend-foot{flex:0 0 46px;height:46px;max-height:46px;overflow:hidden;width:100%;display:flex;flex-direction:column;align-items:center;gap:2px}
 .spend-plot.has-pick .spend-col:not(.on) .spend-bar{opacity:.28}
 .spend-plot.has-pick .spend-col:not(.on) .spend-amt,.spend-plot.has-pick .spend-col:not(.on) .spend-lbl,.spend-plot.has-pick .spend-col:not(.on) .spend-pct{opacity:.45}
 .spend-col.on .spend-bar{box-shadow:0 0 0 2px var(--ink)}
@@ -4998,8 +4998,9 @@ button.left-to-budget { display: block; width: calc(100% - 32px); border: 0; bac
 .budget-ltb-row .left-to-budget { margin: 0; flex: 1; }
 .budget-ltb-row button.left-to-budget { width: auto; }
 /* The stamp sits in the row, not on top of the holly strip or the card below. */
-.budget-ltb-row.has-stamp { margin: 12px 12px 18px; padding: 6px 2px; z-index: 2; overflow: visible; align-items: center; }
-.budget-ltb-row.has-stamp .stamp { position: relative; top: auto; right: auto; flex: 0 0 auto; margin: 2px 0 2px 8px; z-index: 2; }
+.budget-ltb-row.has-stamp { margin: 12px 12px 18px; padding: 6px 2px; z-index: 2; overflow: visible; align-items: center; justify-content: center; }
+.budget-ltb-row.has-stamp .stamp { position: relative; top: auto; right: auto; flex: 0 0 auto; margin: 2px 0; z-index: 2; }
+.budget-ltb-row.stamp-only { min-height: 72px; }
 .b-card-head-row { display: flex; align-items: center; gap: 8px; }
 .b-card-head-row .b-card-head { flex: 1; width: auto; }
 .b-card-amt { margin-left: auto; border: 0; background: transparent; padding: 6px 2px; min-height: 44px; font: 650 calc(18px * var(--fs-scale)) var(--ui); font-variant-numeric: tabular-nums; cursor: pointer; color: inherit; }
@@ -6042,6 +6043,10 @@ body.ed-add-open .modal:not(.wrap-open) { bottom: 0; }
 .dash-year-two strong{font-size:min(calc(22px * var(--fs-scale)), 6.4vw);white-space:nowrap}
 
 /* Seasonal mode: one light palette of its own (warm November off-white); it is a theme choice, never mixed with Night. */
+/* Seasonal is one palette. A Night class or a system dark preference must not restyle it. */
+html.season-bg, html.season-bg body, body.season-bg, body.night.season-bg, html.night.season-bg body {
+  color-scheme: light;
+}
 html.season-bg, body.season-bg, body.night.season-bg {
   --paper: rgb(250, 245, 236); --card: rgb(255, 252, 246); --highlight: rgb(244, 234, 218);
   --ink: rgb(43, 30, 20); --muted: rgb(108, 82, 60); --rule: rgb(226, 211, 190);
@@ -6200,3 +6205,14 @@ html[data-mock="mg-dark"] body {
   color-scheme: dark; background: #101612; color: var(--ink);
 }
 html[data-mock] .phone { background: var(--paper); }
+.sofi-swatches { padding: 4px 12px 12px; background: #F3F6F8; color: #12181C; }
+.sofi-swatches h1 { margin: 2px 0; font-size: calc(22px * var(--fs-scale)); }
+.sofi-swatches > .caption { margin: 0 0 6px; }
+.sofi-swatch-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 10px; }
+.sofi-swatch-col h2 { margin: 0 0 6px; font-size: calc(15px * var(--fs-scale)); }
+.sofi-swatch { display: flex; align-items: center; gap: 6px; margin: 0 0 4px; }
+.sofi-chip { width: 26px; height: 26px; border-radius: 7px; border: 1px solid rgba(0,0,0,.18); flex: none; }
+.sofi-swatch-copy { min-width: 0; display: flex; flex-direction: column; }
+.sofi-swatch-copy strong { font-size: calc(12px * var(--fs-scale)); line-height: 1.15; }
+.sofi-swatch-copy .mono { font-size: calc(11px * var(--fs-scale)); letter-spacing: .02em; }
+.sofi-swatch-copy .caption { display: none; }

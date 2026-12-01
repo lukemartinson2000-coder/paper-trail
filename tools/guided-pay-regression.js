@@ -283,12 +283,12 @@ const FETCH_STUB = `(() => {
     out.smoke = await cdp.eval(`(async () => {
       document.querySelector('[data-tab="budget"]').click();
       await new Promise((r) => setTimeout(r, 250));
-      const ltb = document.getElementById('left-to-budget');
+      const row = document.querySelector('.budget-ltb-row');
       const hero = document.querySelector('.budget-hero');
       const screen = document.getElementById('screen');
-      const b0 = ltb.getBoundingClientRect().top, h0 = hero.getBoundingClientRect().top;
+      const b0 = row.getBoundingClientRect().top, h0 = hero.getBoundingClientRect().top;
       screen.scrollTop = 200;
-      const lineDelta = Math.round(ltb.getBoundingClientRect().top - b0);
+      const lineDelta = Math.round(row.getBoundingClientRect().top - b0);
       const heroDelta = Math.round(hero.getBoundingClientRect().top - h0);
       document.querySelector('[data-tab="stats"]').click();
       await new Promise((r) => setTimeout(r, 250));
@@ -303,9 +303,9 @@ const FETCH_STUB = `(() => {
       if (buttons[1]) buttons[1].click();
       await new Promise((r) => setTimeout(r, 30));
       const two = folds();
-      return { slogan: ltb.textContent.trim(), sticky: getComputedStyle(ltb).position, lineDelta, heroDelta, one, two };
+      return { slogan: row.innerText.replace(/\\s+/g, " ").trim(), sticky: getComputedStyle(row).position, lineDelta, heroDelta, one, two };
     })()`);
-    check(out.smoke.slogan === "Every dollar has a job" && out.smoke.sticky !== "sticky" && Math.abs(out.smoke.lineDelta - out.smoke.heroDelta) <= 2, "slogan still scrolls with the balance");
+    check(out.smoke.slogan === "TRAIL SET" && out.smoke.sticky !== "sticky" && Math.abs(out.smoke.lineDelta - out.smoke.heroDelta) <= 2, "stamp still scrolls with the balance");
     check(out.smoke.one.length === 1 && out.smoke.two.length === 1 && out.smoke.one[0] !== out.smoke.two[0], "one dashboard section at a time");
 
     out.fail = fail;
