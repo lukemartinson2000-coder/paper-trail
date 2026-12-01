@@ -5082,6 +5082,8 @@ button.left-to-budget { display: block; width: calc(100% - 32px); border: 0; bac
 .b-trend-legend { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
 .b-trend-key { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; border: 0; background: transparent; color: var(--ink); font: 500 calc(13px * var(--fs-scale)) var(--ui); cursor: pointer; border-radius: 8px; padding: 4px 6px; }
 .b-trend-key.on { background: color-mix(in srgb, var(--moss) 16%, transparent); }
+.b-trend-key.is-idle { opacity: 0.35; }
+.b-trend-key .b-key-amt { color: var(--muted); font-variant-numeric: tabular-nums; }
 .b-swatch { width: 10px; height: 10px; border-radius: 3px; }
 .b-insight { margin: 8px 0; padding: 10px 12px; border: 1px solid var(--rule); border-radius: 14px; background: var(--card); }
 .b-insight-k { margin: 0 0 4px; font: 650 calc(11px * var(--fs-scale)) var(--ui); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }

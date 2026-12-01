@@ -5197,6 +5197,40 @@
     var a = pts[0], b = pts[pts.length - 1];
     return { text: text, x1: xAt(a.i), y1: yAt(a.total), x2: xAt(b.i), y2: yAt(b.total) };
   }
+  /* Selected month: nonzero sources first (largest first), zeros after and faded.
+   * No selection: the usual first-seen order, full color. Swatch colors stay tied to the chart. */
+  function budgetTrendLegendHtml(model, picked) {
+    var base = model.names.slice();
+    var amtOf = {};
+    var focus = !!(picked && !picked.missing);
+    if (focus) {
+      base.forEach(function (name) {
+        var part = (picked.parts || []).filter(function (p) { return p.name === name; })[0];
+        amtOf[name] = part ? roundCents(Number(part.amount) || 0) : 0;
+      });
+    }
+    var order = base.slice();
+    if (focus) {
+      var active = [], idle = [];
+      base.forEach(function (name) { (amtOf[name] > 0 ? active : idle).push(name); });
+      active.sort(function (a, b) {
+        var d = amtOf[b] - amtOf[a];
+        return d || base.indexOf(a) - base.indexOf(b);
+      });
+      order = active.concat(idle);
+    }
+    var activeCount = focus ? order.filter(function (name) { return amtOf[name] > 0; }).length : 0;
+    var showAmt = focus && activeCount > 0 && activeCount <= 8;
+    var html = '<div class="b-trend-legend">';
+    order.forEach(function (name) {
+      var i = model.names.indexOf(name);
+      var on = budgetTrend && budgetTrend.hi === name;
+      var idle = focus && !(amtOf[name] > 0);
+      var amt = showAmt && amtOf[name] > 0 ? '<span class="b-key-amt mono">' + moneyWhole(amtOf[name]) + "</span>" : "";
+      html += '<button type="button" class="b-trend-key' + (on ? " on" : "") + (idle ? " is-idle" : "") + '" data-act="trend-hi" data-name="' + esc(name) + '" aria-pressed="' + (on ? "true" : "false") + '"><span class="b-swatch" style="background:' + TREND_INKS[i % TREND_INKS.length] + '"></span><span class="b-key-name">' + esc(name) + "</span>" + amt + "</button>";
+    });
+    return html + "</div>";
+  }
   function budgetTrendHtml(month) {
     var spec = budgetTrend;
     var model = budgetTrendRows(month);
@@ -5261,12 +5295,7 @@
         '<span class="b-trend-stack">' + segs + '</span><span class="b-trend-xlabel">' + esc(row.label) + "</span></button>";
     });
     html += "</div></div>";
-    html += '<div class="b-trend-legend">';
-    model.names.forEach(function (name, i) {
-      var on = spec.hi === name;
-      html += '<button type="button" class="b-trend-key' + (on ? " on" : "") + '" data-act="trend-hi" data-name="' + esc(name) + '" aria-pressed="' + (on ? "true" : "false") + '"><span class="b-swatch" style="background:' + TREND_INKS[i % TREND_INKS.length] + '"></span>' + esc(name) + "</button>";
-    });
-    html += "</div>";
+    html += budgetTrendLegendHtml(model, picked);
     html += budgetTrendInsight(model, positiveUp, verb);
     html += '<ul class="b-trend-sum">';
     model.names.forEach(function (name) {
@@ -20385,7 +20414,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   }
 
   /* V37.5.14 Profile › Data: Excel, PDF report, full backup / restore (all local) ---- */
-  var APP_VERSION = "37.5.169";
+  var APP_VERSION = "37.5.170";
   /* Feedback is a plain mailto: the user's own email app sends it; nothing is tracked or sent by the app. */
   function feedbackMailto() {
     var body = "What were you doing?\n\n\nWhat happened?\n\n\nWhat did you expect?\n\n";
@@ -23049,6 +23078,8 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     spendSearch = "";
     spendShowLimit = TX_PAGE;
     spendDraft = null;
+    /* Spend trend (and any other Budget drill-in) is a sub-view of Budget. A tab tap, including the Budget tab itself, returns to the month list. The ‹ back button still clears it on its own. */
+    budgetTrend = null;
     quickSpendLineId = "";
     envelopeEditMode = false;
     vaultPickMode = false;
