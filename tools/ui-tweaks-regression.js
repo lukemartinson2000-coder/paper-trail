@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* Narrow checks for the sheet tweaks through 37.5.168. Synthetic demo numbers only.
+/* Narrow checks for the sheet tweaks through 37.5.169. Synthetic demo numbers only.
  * Savings rows line up with other envelopes until the count toggle opens.
  * Transactions has one add control. The transaction sheet puts the budget
  * item above the note and keeps its frame steady.
@@ -161,7 +161,7 @@ function versionLockstep() {
   const a = (app.match(/APP_VERSION = "([^"]+)"/) || [])[1];
   const s = (sw.match(/VERSION = "([^"]+)"/) || [])[1];
   const h = [...new Set(html.match(/(?<![\d.])37\.\d+\.\d+(?:\.\d+)?(?!\d|\.\d)/g) || [])];
-  return { app: a, sw: s, index: h, ok: a === "37.5.168" && a === s && h.length === 1 && h[0] === a };
+  return { app: a, sw: s, index: h, ok: a === "37.5.169" && a === s && h.length === 1 && h[0] === a };
 }
 
 (async () => {
@@ -525,7 +525,7 @@ function versionLockstep() {
         maxH = Math.max(maxH, Math.abs(samples[i].h - samples[i - 1].h));
       }
       const sh = document.querySelector("form.sheet.ed-add");
-      const order = ["date", "amount", "payee", "item", "note"].map((k) => {
+      const order = ["amount", "payee", "date", "item", "note"].map((k) => {
         const el = k === "amount" ? sh.querySelector(".ed-amt") : k === "item" ? sh.querySelector(".ed-items") : k === "note" ? sh.querySelector(".ed-add-note") : sh.querySelector('[data-ed-in="' + k + '"]');
         return el ? Math.round(el.getBoundingClientRect().top) : null;
       });
@@ -567,7 +567,7 @@ function versionLockstep() {
     if (!sh) fail.push("sheet missing");
     else {
       if (sh.order.some((n) => n == null) || !(sh.order[0] < sh.order[1] && sh.order[1] < sh.order[2] && sh.order[2] < sh.order[3] && sh.order[3] < sh.order[4])) fail.push("field order " + JSON.stringify(sh.order));
-      if (sh.next !== "picker") fail.push("tab after merchant is " + sh.next);
+      if (sh.next !== "date") fail.push("tab after merchant is " + sh.next);
       if (sh.date !== sh.iso) fail.push("date default " + sh.date + " vs " + sh.iso);
       if (sh.amt !== "" || sh.payee !== "") fail.push("amount/merchant not empty " + JSON.stringify({ amt: sh.amt, payee: sh.payee }));
       if (sh.ph.some((p) => p)) fail.push("placeholder returned " + JSON.stringify(sh.ph));

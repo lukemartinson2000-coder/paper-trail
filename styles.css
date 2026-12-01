@@ -4285,9 +4285,11 @@ body.sheet-nav-hide .sheet:not(.ed-add) > .sheet-scroll {
   -webkit-overflow-scrolling: touch;
 }
 body.sheet-nav-hide .modal:not(.wrap-open) > form.sheet.sheet-fit {
+  align-self: flex-end;
   flex: 0 1 auto;
   height: auto;
   max-height: 100%;
+  width: min(390px, 100%);
   margin-top: auto;
 }
 body.sheet-nav-hide .sheet.sheet-fit > .sheet-scroll { flex: 0 1 auto; }
@@ -5008,6 +5010,7 @@ body.night .launch-splash .ls-trail circle { fill: #A585F0; }
   margin: -2px 16px 12px; text-align: center; font-family: var(--serif); font-size: calc(16px * var(--fs-scale)); color: var(--ink);
 }
 .left-to-budget .mono { font-weight: 650; }
+.line-left.left-to-budget { margin: 2px 0 4px; padding: 0; }
 /* Sits directly under the sticky Planned / Spent / Remaining bar. position: relative keeps this line in normal
  * flow with the balance (a static box after a sticky bar can stay stuck with that bar on iPhone). */
 .left-to-budget.zero { position: relative; top: auto; z-index: 1; color: var(--moss); }
@@ -5018,7 +5021,8 @@ button.left-to-budget { display: block; width: calc(100% - 32px); border: 0; bac
 /* The stamp sits in the row, not on top of the holly strip or the card below. */
 .budget-ltb-row.has-stamp { margin: 12px 12px 18px; padding: 6px 2px; z-index: 2; overflow: visible; align-items: center; justify-content: center; }
 .budget-ltb-row.has-stamp .stamp { position: relative; top: auto; right: auto; flex: 0 0 auto; margin: 2px 0; z-index: 2; }
-.budget-ltb-row.stamp-only { min-height: 72px; }
+.budget-ltb-row.stamp-only { min-height: 72px; flex-direction: column; }
+.stamp-week { display: block; width: 100%; margin: 2px 0 0; padding: 4px 8px; border: 0; background: none; text-align: center; font: 600 calc(14px * var(--fs-scale)) var(--ui); color: var(--moss); cursor: pointer; }
 .b-card-head-row { display: flex; align-items: center; gap: 8px; }
 .b-card-head-row .b-card-head { flex: 1; width: auto; }
 .b-card-amt { margin-left: auto; border: 0; background: transparent; padding: 6px 2px; min-height: 44px; font: 650 calc(18px * var(--fs-scale)) var(--ui); font-variant-numeric: tabular-nums; cursor: pointer; color: inherit; }
@@ -5289,6 +5293,7 @@ button.danger,.danger-btn{color:var(--danger);border-color:var(--danger)}
 .pw-eye:focus-visible{outline:2px solid var(--accent,currentColor);outline-offset:-4px;border-radius:10px}
 #acct-pass-hint,#acct-consent-hint{min-height:1.4em;line-height:1.4em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #acct-consent-hint.is-asked{color:var(--danger)}
+#acct-consent-hint.is-met{visibility:hidden}
 .acct-sheet .acct-err{min-height:2.8em;line-height:1.4em;margin:6px 0 0}
 .acct-sheet{overflow-anchor:none}
 .acct-sheet .acct-err{min-height:4.2em}
@@ -5585,7 +5590,9 @@ input.money-fixed{width:100%;max-width:100%;box-sizing:border-box;font-variant-n
 .sheet.ed-add .ed-actions{flex:none;margin:0 -12px;padding:8px 12px calc(8px + env(safe-area-inset-bottom));background:var(--paper);border-top:1px solid var(--rule);z-index:4}
 .sheet.ed-add .ed-actions .ed-save,
 .inc-item .ed-actions .ed-save{margin:0;width:100%;min-height:48px;padding:13px 16px;border-radius:999px;border:1px solid var(--moss);background:var(--moss);color:#f7f4ee;font:600 calc(16px * var(--fs-scale)) var(--ui);box-sizing:border-box}
-.sheet.ed-add .ed-picker-close{border-radius:999px}
+.sheet.ed-add .ed-picker-close{border-radius:999px;width:100%;min-height:48px;box-sizing:border-box;font:600 calc(16px * var(--fs-scale)) var(--ui)}
+.sheet.ed-add .ed-picker-close.is-ready{border:1px solid var(--moss);background:var(--moss);color:#f7f4ee}
+.sheet.ed-add .ed-picker-close.is-muted{border:1px solid var(--rule);background:var(--card);color:var(--muted);opacity:.55;filter:saturate(.4)}
 .sheet.ed-add .ed-save:disabled,.sheet.ed-add .ed-save.is-muted{opacity:.5;filter:saturate(.45);cursor:default}
 .sheet.ed-add .ed-actions .sheet-delete{margin:8px 0 0}
 .sheet.ed-add .ed-pad{position:relative;flex:none;bottom:auto}
@@ -5965,9 +5972,10 @@ body.ed-add-open .modal:not(.wrap-open) { bottom: 0; }
 .ed-picker .ed-name-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; min-width: 0; max-width: 100%; }
 .ed-item-label { min-width: 0; overflow: visible; text-overflow: clip; white-space: normal; font-size: calc(16px * var(--fs-scale)); font-weight: 400; line-height: 1.25; }
 .ed-last-used { flex: none; color: var(--muted); font-size: calc(11px * var(--fs-scale)); font-weight: 500; letter-spacing: 0; }
-.sheet.ed-add .ed-picker { top: 0; right: 0; bottom: auto; left: 0; height: auto; max-height: min(78vh, 640px); padding-bottom: 0; }
-.sheet.ed-add .ed-picker-list { padding-bottom: 12px; }
-.sheet.ed-add .ed-picker-foot { margin: 0 -16px; padding: 10px 16px 16px; background: var(--paper); z-index: 2; }
+.sheet.ed-add .ed-picker { top: 0; right: 0; bottom: 0; left: 0; height: auto; max-height: none; display: flex; flex-direction: column; overflow: hidden; padding: 12px 16px 0; box-sizing: border-box; }
+.sheet.ed-add .ed-picker-head { flex: none; }
+.sheet.ed-add .ed-picker-list { flex: 1 1 auto; min-height: 0; overflow-x: hidden; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; padding-bottom: 8px; }
+.sheet.ed-add .ed-picker-foot { position: static; flex: none; margin: 0 -16px; padding: 10px 16px calc(12px + env(safe-area-inset-bottom, 0px)); background: var(--paper); z-index: 2; border-top: 1px solid var(--rule); }
 .ed-picker .ed-item .ed-rem { display: block; margin: 2px 0 0; text-align: left; white-space: normal; font-size: 12px; font-weight: 400; color: var(--muted); line-height: 1.3; }
 .ed-picker .ed-item .ed-rem .ed-rem-amt, .ed-picker .ed-item .ed-rem .ed-rem-word { font-size: 12px; font-weight: 400; color: inherit; }
 .ed-rem.rust, .ed-rem.rust .ed-rem-amt, .ed-rem.rust .ed-rem-word { color: var(--danger); }

@@ -302,7 +302,7 @@ function near(a, b, eps) {
     check(ui.marks.some((m) => m.name === "House fund" && m.pressed === "true" && /Counted toward retirement savings/.test(m.label) && m.check && m.shown && !/\b(In|Out)\b/.test(m.text)), "house fund marker is a check, not in/out");
     check(ui.marks.every((m) => m.shown), "opened checks are shown");
     check(ui.layout && ui.layout.labelBelow && ui.layout.labelLeft && ui.layout.markLeftOfName && ui.layout.sameColumn && ui.layout.noInOut, "count column sits under the savings total, on the left " + JSON.stringify(ui.layout));
-    check(ui.stamp && ui.stampText === "TRAIL SET" && !/Every dollar/.test(ui.stampText) && ui.sticky !== "sticky" && Math.abs(ui.lineDelta - ui.heroDelta) <= 2 && Math.abs(ui.lineDelta) > 100, "stamp still scrolls with the balance");
+    check(ui.stamp && /^TRAIL SET/.test(ui.stampText) && /This week, tap \+ each time you spend/.test(ui.stampText) && !/Every dollar/.test(ui.stampText) && ui.sticky !== "sticky" && Math.abs(ui.lineDelta - ui.heroDelta) <= 2 && Math.abs(ui.lineDelta) > 100, "stamp still scrolls with the balance");
     if (SHOTS) {
       await cdp.eval(`document.getElementById("screen").scrollTop = 0; document.querySelector(".sav-pay-link").scrollIntoView({ block: "center" });`);
       await cdp.shot(SHOTS + "/sav-budget-link.png");
