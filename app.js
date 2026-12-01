@@ -5298,17 +5298,34 @@
       if (lane) lane.style.setProperty("--lane", Math.max(120, (slot.clientWidth || 300) - 34) + "px");
     } else if (strip && strip.parentNode) strip.parentNode.removeChild(strip);
   }
+  /* One schedule for leaves and snow: same count bands, speed, sway, and timing. */
+  function fallSchedule(i) {
+    var band = i % 10;
+    var dur = band < 5 ? (1.5 + (band % 3) * 0.1) : band < 8 ? (2.6 + (band - 5) * 0.15) : (8.1 + (band - 8) * 0.15);
+    return {
+      dur: dur.toFixed(2),
+      delay: ((i % 4) * 0.04).toFixed(2),
+      sway: (i % 2 ? 1 : -1) * (16 + (i * 3) % 14),
+      spin: (i % 3 ? 1 : -1) * (240 + (i * 37) % 200),
+      size: 18 + (i * 7) % 13,
+      left: Math.round((i + 0.5) * 100 / 36 + ((i * 7) % 5) - 2)
+    };
+  }
   function spawnBudgetFall(layer, n, season) {
     var snow = season === "dec";
     var i;
     for (i = 0; i < n; i++) {
       var el = document.createElement("span");
+      var m = fallSchedule(i);
       el.className = snow ? "b-leaf b-snow" : "b-leaf";
       el.setAttribute("aria-hidden", "true");
-      el.style.left = (3 + Math.round(Math.random() * 90)) + "%";
-      var band = i % 10;
-      el.style.animationDuration = (band < 5 ? (1.45 + Math.random() * 0.3) : band < 8 ? (2.55 + Math.random() * 0.4) : (8.2 + Math.random() * 0.4)).toFixed(2) + "s";
-      el.style.animationDelay = (Math.random() * 0.12).toFixed(2) + "s";
+      el.style.left = m.left + "%";
+      el.style.width = m.size + "px";
+      el.style.height = m.size + "px";
+      el.style.setProperty("--fx-dur", m.dur + "s");
+      el.style.setProperty("--fx-delay", m.delay + "s");
+      el.style.setProperty("--fx-sway", m.sway + "px");
+      el.style.setProperty("--fx-spin", m.spin + "deg");
       el.innerHTML = snow ? SNOW_SVG : (i % 2 ? LEAF2_SVG : LEAF_SVG);
       layer.appendChild(el);
       (function (node) {
@@ -21593,13 +21610,8 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     fx.setAttribute("data-kind", kind);
     var h = "", n = 36;
     for (var i = 0; i < n; i++) {
-      var x = Math.round((i + 0.5) * 100 / n + ((i * 7) % 5) - 2);
-      var size = 18 + (i * 7) % 13;
-      var band = i % 10;
-      var dur = (band < 5 ? (1.5 + (band % 3) * 0.1) : band < 8 ? (2.6 + (band - 5) * 0.15) : (8.1 + (band - 8) * 0.15)).toFixed(2);
-      var delay = ((i % 4) * 0.04).toFixed(2);
-      var sway = (i % 2 ? 1 : -1) * (16 + (i * 3) % 14), spin = (i % 3 ? 1 : -1) * (240 + (i * 37) % 200);
-      h += '<span class="season-fx-p" style="left:' + x + "%;width:" + size + "px;height:" + size + "px;--fx-dur:" + dur + "s;--fx-delay:" + delay + "s;--fx-sway:" + sway + "px;--fx-spin:" + spin + 'deg;--fx-top:' + ((i * 11) % 80) + '%">' + SEASON_FX_GLYPHS[kind](i) + "</span>";
+      var m = fallSchedule(i);
+      h += '<span class="season-fx-p" style="left:' + m.left + "%;width:" + m.size + "px;height:" + m.size + "px;--fx-dur:" + m.dur + "s;--fx-delay:" + m.delay + "s;--fx-sway:" + m.sway + "px;--fx-spin:" + m.spin + 'deg;--fx-top:' + ((i * 11) % 80) + '%">' + SEASON_FX_GLYPHS[kind](i) + "</span>";
     }
     fx.innerHTML = h;
     seasonFxClock(fx);

@@ -5025,14 +5025,8 @@ button.left-to-budget { display: block; width: calc(100% - 32px); border: 0; bac
 .budget-stage { position: relative; }
 .budget-leaves { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 3; transition: opacity 2s ease; }
 .budget-leaves.fall-fade { opacity: 0; }
-.b-leaf { position: absolute; top: -36px; width: 22px; height: 22px; pointer-events: none; animation: b-leaf-fall 4s linear forwards; }
-.b-leaf.b-snow { width: 20px; height: 20px; }
+.b-leaf { position: absolute; top: -40px; pointer-events: none; opacity: 0.92; animation: season-fall var(--fx-dur) linear var(--fx-delay) forwards; }
 .b-leaf svg { width: 100%; height: 100%; display: block; }
-@keyframes b-leaf-fall {
-  0% { transform: translate3d(0, -8px, 0) rotate(0deg); opacity: .75; }
-  50% { opacity: .75; }
-  100% { transform: translate3d(16px, 72vh, 0) rotate(70deg); opacity: 0; }
-}
 .b-card { position: relative; z-index: 1; margin: 0 12px 10px; background: var(--card); border: 1px solid color-mix(in srgb, var(--ink) 34%, var(--rule)); border-radius: 16px; padding: 8px 12px 6px; box-shadow: none; }
 .b-card.envelope { display: block; border-bottom: 1px solid color-mix(in srgb, var(--ink) 34%, var(--rule)); }
 .b-card-head { display: flex; width: 100%; align-items: baseline; justify-content: space-between; gap: 10px; min-height: 44px; border: 0; background: transparent; color: inherit; padding: 4px 2px; cursor: pointer; text-align: left; font: inherit; }
