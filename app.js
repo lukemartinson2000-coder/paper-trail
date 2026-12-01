@@ -21476,66 +21476,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   function migrateSeasonTheme() {
     if (state && state.seasonal) { state.theme = "seasonal"; delete state.seasonal; }
   }
-  /* Preview-only palettes (?mock=sofi-light|sofi-dark|mg-light|mg-dark). Not a saved theme and not in the menu. */
-  function mockThemeId() {
-    try {
-      var m = /[?&]mock=(sofi-light|sofi-dark|sofi-swatch|mg-light|mg-dark)(?:&|$)/.exec(location.search || "");
-      return m ? m[1] : "";
-    } catch (e) { return ""; }
-  }
-  function applyMockTheme() {
-    var id = mockThemeId();
-    var root = document.documentElement;
-    if (!id) { if (root.getAttribute("data-mock")) root.removeAttribute("data-mock"); return; }
-    root.setAttribute("data-mock", id);
-    if (id === "sofi-swatch") {
-      root.classList.remove("night", "season-bg", "season-dec");
-      if (document.body) document.body.classList.remove("night", "season-bg", "season-dec");
-      return;
-    }
-    var dark = /-dark$/.test(id);
-    root.classList.remove("season-bg", "season-dec");
-    root.classList.toggle("night", dark);
-    if (document.body) {
-      document.body.classList.remove("season-bg", "season-dec");
-      document.body.classList.toggle("night", dark);
-    }
-    var phone = document.getElementById("phone");
-    if (phone) phone.classList.remove("season-nov", "season-dec");
-    try { seasonSantaStop(); } catch (e2) {}
-  }
-  function sofiSwatchHtml() {
-    function col(title, rows) {
-      return '<section class="sofi-swatch-col"><h2>' + esc(title) + "</h2>" + rows.map(function (r) {
-        return '<div class="sofi-swatch"><span class="sofi-chip" style="background:' + r[1] + '"></span><span class="sofi-swatch-copy"><strong>' + esc(r[0]) + '</strong><span class="mono">' + esc(r[1]) + '</span><span class="caption">' + esc(r[2]) + "</span></span></div>";
-      }).join("") + "</section>";
-    }
-    var light = [
-      ["Background", "#F3F6F8", "Page behind the cards"],
-      ["Surface", "#FFFFFF", "Cards and sheets"],
-      ["Primary", "#008C8A", "Bars, links, and the main action"],
-      ["Accent", "#0B6E6C", "Deeper teal for emphasis"],
-      ["Text", "#12181C", "Headings and amounts"],
-      ["Muted text", "#5C6E78", "Captions and percents"],
-      ["Chart", "#008C8A", "Spending by category"],
-      ["Chart", "#0B6E6C", "Tax mix, pre-tax"],
-      ["Chart", "#3D6F8F", "Tax mix, after-tax"]
-    ];
-    var dark = [
-      ["Background", "#0E1519", "Page behind the cards"],
-      ["Surface", "#182228", "Cards and sheets"],
-      ["Primary", "#2ED3C6", "Bars, links, and the main action"],
-      ["Accent", "#7EE0D6", "Lighter teal for emphasis"],
-      ["Text", "#F4F8F8", "Headings and amounts"],
-      ["Muted text", "#9BB0B8", "Captions and percents"],
-      ["Chart", "#2ED3C6", "Spending by category"],
-      ["Chart", "#7EE0D6", "Tax mix, pre-tax"],
-      ["Chart", "#8FB8D8", "Tax mix, after-tax"]
-    ];
-    return '<div class="sofi-swatches"><h1>SoFi palette</h1><p class="caption">Preview only. Not a saved theme.</p><div class="sofi-swatch-grid">' + col("Light", light) + col("Dark", dark) + "</div></div>";
-  }
   function seasonNow() {
-    if (mockThemeId()) return "";
     migrateSeasonTheme();
     if (!state || state.theme !== "seasonal" || !isPremium()) return "";
     var preview = seasonPreview();
@@ -21837,7 +21778,6 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     }
     /* Lights ride the Budget month bar only. Snow still falls on every tab. */
     seasonLights(phone, s === "dec");
-    applyMockTheme();
   }
   /* Themed close: one turkey runs across, then the existing stamp lands. Skipped for reduced motion. */
   function seasonCloseRun() {
@@ -21865,10 +21805,6 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     applySeason();
     try { paintSaveStatus(); } catch (e) {}
     var screen = document.getElementById("screen");
-    if (screen && mockThemeId() === "sofi-swatch") {
-      screen.innerHTML = sofiSwatchHtml();
-      return;
-    }
     var key = paintKey();
     var keepTop = (key === lastPaintKey && screen) ? screen.scrollTop : 0;
     var month;
