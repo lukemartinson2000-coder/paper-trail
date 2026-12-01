@@ -95,7 +95,7 @@ const SEED = `(() => {
     await sleep(1600);
     out.dec = await cdp.eval(`({ dec: document.body.classList.contains("season-dec"), nov: document.body.classList.contains("season-nov") || document.documentElement.classList.contains("season-nov"), kind: (document.getElementById("season-fx") || {}).getAttribute && document.getElementById("season-fx").getAttribute("data-kind"), flakes: document.querySelectorAll("#season-fx .season-fx-p").length, hat: !!document.querySelector(".season-hat"), holly: !!document.querySelector(".season-sprig"), help: (document.querySelector(".sav-count-h") || {}).textContent || "" })`);
     check(out.dec.dec && out.dec.kind === "snow" && out.dec.flakes === 18 && !out.dec.hat && out.dec.holly, "December snow, not November " + JSON.stringify(out.dec));
-    check(/Count towards savings rate/.test(out.dec.help), "savings header");
+    check(/Count towards retirement savings/.test(out.dec.help), "savings header");
     out.titleFit = await cdp.eval(`(() => {
       const h = document.querySelector(".month-jump"); if (!h) return null;
       const sprig = h.querySelector(".season-sprig");
@@ -120,7 +120,7 @@ const SEED = `(() => {
     await cdp.shot("batch-december.png");
     out.alloc = await cdp.eval(`PaperTrailPreview.allocationMonth(2026, 12)`);
     const food = out.alloc.slices.filter((s) => s.label === "Food")[0];
-    const sav = out.alloc.slices.filter((s) => s.label === "Savings")[0];
+    const sav = out.alloc.slices.filter((s) => s.label === "Retirement savings")[0];
     check(out.alloc.basis === "take-home" && !out.alloc.slices.some((s) => s.label === "Taxes") && near(out.alloc.divisor, 4000) && food && near(food.amount, 3250) && sav && near(sav.amount, 750), "take-home allocation, no invented taxes " + JSON.stringify(out.alloc && { b: out.alloc.basis, d: out.alloc.divisor, slices: out.alloc.slices }));
     out.zero = await cdp.eval(`PaperTrailPreview.allocationMonth(2026, 1)`);
     check(out.zero && !(out.zero.divisor > 0), "zero month has no divisor");
@@ -190,7 +190,7 @@ const SEED = `(() => {
       const amt = (pic, label) => { const s = (pic.slices || []).filter((x) => x.label === label)[0]; return s ? s.amount : 0; };
       const back = PaperTrailPreview.allocationMonth(2026, 12);
       return { basis: dec.basis, source: dec.source, divisor: dec.divisor, of: dec.of, savings: dec.savings, canSav: can.savings, canRate: can.rate,
-        food: amt(dec, "Food"), aside: amt(dec, "Other savings"), taxes: amt(dec, "Taxes"), other: amt(dec, "Other payroll deductions"),
+        food: amt(dec, "Food"), aside: amt(dec, "Other savings (not retirement)"), taxes: amt(dec, "Taxes"), other: amt(dec, "Other payroll deductions"),
         park: amt(dec, "Parking"), k: amt(dec, "401k"), shortfall: dec.shortfall,
         janDiv: jan.divisor, janBasis: jan.basis, yearMixed: year.mixed, yearDiv: year.divisor, yearFood: amt(year, "Food"), yearMonths: year.months,
         restored: back.basis };

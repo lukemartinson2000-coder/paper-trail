@@ -4863,22 +4863,18 @@
       fooBudgetStripHtml(month) +
       "";
     var ltb = roundCents(totals.leftover); /* float dust (e.g. -0.0000001) read "$0.00 over budget" */
-    /* "Every dollar has a job" is the zero case. A leftover or over line stays pinned under the mode bar. */
-    var everyJob = ltb === 0 && (totals.income > 0 || totals.assigned > 0);
+    /* At $0 the row is only the TRAIL SET stamp, centered. A leftover or over line stays pinned under the mode bar. */
+    var stampBit = monthStampEarned(month, totals) ? stampHtml(month.month, stampLandKey === ymKey(month.year, month.month)) : "";
     var ltbInner = ltb > 0 ? '<span class="mono moss">' + money(ltb) + "</span> left to budget."
       : ltb < 0 ? '<span class="mono rust">' + money(ltb) + "</span> over budget"
-      : everyJob ? "Every dollar has a job" : "";
+      : "";
     html += modeToggleHtml() + '<div id="budget-season-slot"></div>';
-    if (ltbInner) {
-      var ltbPin = !everyJob && ltb !== 0 && !month.closedAt;
-      var stampBit = monthStampEarned(month, totals) ? stampHtml(month.month, stampLandKey === ymKey(month.year, month.month)) : "";
-      html += '<div class="budget-ltb-row' + (stampBit ? " has-stamp" : "") + '">';
-      if (ltb !== 0 && !month.closedAt) {
-        html += '<button type="button" class="left-to-budget' + (ltb < 0 ? " over" : "") + (ltbPin ? " ltb-pin" : "") + '" id="left-to-budget" data-act="budget-assign">' + ltbInner + "</button>";
-      } else {
-        html += '<p class="left-to-budget' + (everyJob ? " zero" : "") + '" id="left-to-budget">' + ltbInner + "</p>";
-      }
-      if (stampBit) html += stampBit;
+    if (stampBit) {
+      html += '<div class="budget-ltb-row has-stamp stamp-only">' + stampBit + "</div>";
+    } else if (ltbInner) {
+      var ltbPin = ltb !== 0 && !month.closedAt;
+      html += '<div class="budget-ltb-row">';
+      html += '<button type="button" class="left-to-budget' + (ltb < 0 ? " over" : "") + (ltbPin ? " ltb-pin" : "") + '" id="left-to-budget" data-act="budget-assign">' + ltbInner + "</button>";
       html += "</div>";
     }
     html += wrapMonthHtml(month, totals);
@@ -4925,7 +4921,7 @@
         '<div class="b-card-body" id="b-body-' + esc(cat.id) + '"' + (open ? "" : ' aria-hidden="true" inert') + '><div class="b-card-inner">' +
         '<button type="button" class="b-trend-btn" data-act="open-budget-trend" data-kind="env" data-id="' + esc(cat.id) + '">View 3-month trend</button>';
       if (savGroup) {
-        html += '<p class="sav-count-h"><button type="button" class="sav-count-toggle" data-act="sav-count-toggle" aria-expanded="' + (savOpen ? "true" : "false") + '" aria-controls="sav-count-col" aria-label="' + esc(savCountLabel(savOpen)) + '"><span class="sav-count-chev" aria-hidden="true">›</span></button>Count towards savings rate ' +
+        html += '<p class="sav-count-h"><button type="button" class="sav-count-toggle" data-act="sav-count-toggle" aria-expanded="' + (savOpen ? "true" : "false") + '" aria-controls="sav-count-col" aria-label="' + esc(savCountLabel(savOpen)) + '"><span class="sav-count-chev" aria-hidden="true">›</span></button>Count towards retirement savings ' +
           helpQ("Want to track how much you’re saving for retirement? Include money set aside for retirement, and leave out funds intended for future spending, like a car or vacation. You choose which items count.") + "</p>";
       }
       lines.forEach(function (line) {
@@ -5465,7 +5461,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   var dashRetOpen = false; /* Retirement details, session-only */
   var savCountOpen = false; /* Which Savings lines count. Session-only; the saved choices stay in savLineOn. */
   function savCountLabel(open) {
-    return open ? "Hide which lines count towards the savings rate" : "Show which lines count towards the savings rate";
+    return open ? "Hide which lines count towards retirement savings" : "Show which lines count towards retirement savings";
   }
   function dashState() {
     var d = state.dashboard;
@@ -6346,13 +6342,13 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
         if (savLineOn(cat, ln)) return;
         var amt = roundCents(Math.max(0, Number(ln.assigned) || 0));
         if (!(amt > 0)) return;
-        var name = cat && cat.system === "savings" ? "Other savings" : ((cat && cat.name) || ln.name || "Category");
+        var name = cat && cat.system === "savings" ? "Other savings (not retirement)" : ((cat && cat.name) || ln.name || "Category");
         catMap[name] = roundCents((catMap[name] || 0) + amt);
       });
     });
     var slices = [];
     Object.keys(catMap).forEach(function (n) { slices.push({ label: n, amount: catMap[n], kind: "budget" }); });
-    if (c.savings > 0) slices.push({ label: "Savings", amount: c.savings, kind: "savings" });
+    if (c.savings > 0) slices.push({ label: "Retirement savings", amount: c.savings, kind: "savings" });
     var extra = allocPayrollExtras(rec, c);
     if (extra.taxes > 0) slices.push({ label: "Taxes", amount: extra.taxes, kind: "tax" });
     if (extra.other > 0) slices.push({ label: "Other payroll deductions", amount: extra.other, kind: "deduction" });
@@ -6394,6 +6390,26 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     slices.sort(function (a, b) { return b.amount - a.amount; });
     return { months: recs.length, mixed: false, divisor: div, slices: slices, of: recs[0].of, partial: recs.length < 12 };
   }
+  /* Long bar names break at a space so "Retirement savings" stays readable in a narrow column. */
+  function spendAxisLabel(label) {
+    var text = String(label || "");
+    var cut = text.indexOf(" ");
+    if (cut > 0 && text.length > 12) return esc(text.slice(0, cut)) + "<br>" + esc(text.slice(cut + 1));
+    return esc(text);
+  }
+  /* Vertical bars in the Spending-by-category format. color is optional. */
+  function vertBarChartHtml(items, aria) {
+    var rows = items || [];
+    var maxAmt = Math.max.apply(null, rows.map(function (s) { return Number(s.amount) || 0; }).concat([1]));
+    var barMax = 112;
+    return '<div class="spend-plot tax-bars"><div class="spend-cols" role="img" aria-label="' + esc(aria || "Chart") + '">' + rows.map(function (s) {
+      var h = Math.max(12, Math.round(((Number(s.amount) || 0) / maxAmt) * barMax));
+      var style = "height:" + h + "px" + (s.color ? ";background:" + s.color : "");
+      return '<div class="spend-col"><span class="spend-track"><span class="spend-stack"><span class="spend-amt mono">' + esc(moneyWhole(s.amount)) + '</span>' +
+        '<span class="spend-bar" style="' + style + '"></span></span></span>' +
+        '<span class="spend-foot"><span class="spend-lbl">' + spendAxisLabel(s.label) + "</span></span></div>";
+    }).join("") + "</div></div>";
+  }
   function allocPct(amount, divisor) {
     if (!(divisor > 0)) return null;
     return amount / divisor;
@@ -6419,11 +6435,13 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       '<button type="button" data-dash="spend-span" data-span="year" aria-pressed="' + (view.year ? "true" : "false") + '"' + (view.year ? ' class="on"' : "") + '>Year</button>' +
       "</div></div>";
     if (!(pic.divisor > 0)) return html + '<p class="spend-empty">No planned income for this ' + (view.year ? "year" : "month") + ", so there is nothing to divide.</p></section>";
+    /* Six bars at most: the five largest stay named, and the rest roll into Other. */
     var barSlices = pic.slices.slice();
     if (barSlices.length > 6) {
-      var restAmt = roundCents(barSlices.slice(6).reduce(function (n, s) { return n + s.amount; }, 0));
-      barSlices = barSlices.slice(0, 6);
-      if (restAmt > 0) barSlices.push({ label: "Other", amount: restAmt, kind: "other" });
+      var otherParts = barSlices.slice(5);
+      var restAmt = roundCents(otherParts.reduce(function (n, s) { return n + s.amount; }, 0));
+      barSlices = barSlices.slice(0, 5);
+      if (restAmt > 0) barSlices.push({ label: "Other", amount: restAmt, kind: "other", parts: otherParts });
     }
     if (dashSpendPick && !barSlices.some(function (s) { return s.label === dashSpendPick; })) dashSpendPick = null;
     var maxAmt = Math.max.apply(null, barSlices.map(function (s) { return s.amount; }).concat([1]));
@@ -6451,8 +6469,13 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
         '<span class="spend-track"><span class="spend-stack"><span class="spend-amt mono">' + esc(moneyWhole(s.amount)) + '</span>' +
         '<span class="spend-bar" style="height:' + h + 'px"></span></span></span>' +
         '<span class="spend-foot"><span class="spend-pct">' + esc(pct) + '</span>' +
-        '<span class="spend-lbl">' + esc(s.label) + "</span></span></button>";
+        '<span class="spend-lbl">' + spendAxisLabel(s.label) + "</span></span></button>";
     }).join("") + "</div></div>";
+    if (picked && picked.parts && picked.parts.length) {
+      html += '<div class="spend-other"><p class="spend-other-h">In Other</p><ul class="spend-sum">' + picked.parts.map(function (s) {
+        return '<li><span class="spend-sum-name">' + esc(s.label) + '</span><span class="mono spend-sum-amt">' + esc(moneyWhole(s.amount)) + "</span></li>";
+      }).join("") + "</ul></div>";
+    }
     var sum = '<ul class="spend-sum">' + barSlices.map(function (s) {
       var p = allocPct(s.amount, pic.divisor);
       var on = s.label === dashSpendPick;
@@ -10426,7 +10449,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   function savMarkHtml(cat, line) {
     var on = savLineOn(cat, line), name = (line && line.name) || (cat && cat.name) || "Line";
     var folded = cat && cat.system === "savings" && !savCountOpen;
-    return '<button type="button" class="sav-mark' + (on ? " on" : " off") + '" data-act="sav-mark" data-name="' + esc(name) + '" aria-pressed="' + (on ? "true" : "false") + '" aria-label="' + esc((on ? "Included in savings rate, " : "Excluded from savings rate, ") + name + ". " + (on ? "Activate to exclude." : "Activate to include.")) + '"' +
+    return '<button type="button" class="sav-mark' + (on ? " on" : " off") + '" data-act="sav-mark" data-name="' + esc(name) + '" aria-pressed="' + (on ? "true" : "false") + '" aria-label="' + esc((on ? "Counted toward retirement savings, " : "Not counted toward retirement savings, ") + name + ". " + (on ? "Activate to leave it out." : "Activate to count it.")) + '"' +
       (folded ? ' aria-hidden="true" tabindex="-1"' : "") + '>' +
       (on ? '<svg class="sav-check" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3 8.2 6.2 11.4 13 4.2" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>' : "") +
       "</button>";
@@ -10750,11 +10773,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
         return { name: b.label, amount: b.amount, color: triangleFill(b, i, positive.length) };
       });
       html += '<p class="kicker">Investable mix · ' + year + "</p>";
-      html += pieSvg(slices, "No investable balances.", "label");
-      (tri.buckets || []).forEach(function (b) {
-        html += '<div class="row dense"><span>' + esc(b.label) + '</span><span class="mono">' +
-          money(b.amount) + "</span></div>";
-      });
+      html += vertBarChartHtml(slices.map(function (s) { return { label: s.name, amount: s.amount, color: s.color }; }), "Investable mix");
       html += '<p class="caption">Estimates from Net Worth lines; you can reclassify later. Cash / Lifestyle / Property / loans are out of the triangle.</p>';
     }
     if (showPaycheck) {
@@ -13932,8 +13951,10 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   var themeMq = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
   function isNightNow() {
     var t = state.theme || (state.nightLedger ? "dark" : "auto");
+    /* Seasonal is one look. Night and a system dark preference do not create a second seasonal mode. */
+    if (t === "seasonal") return false;
     if (t === "dark") return true;
-    if (t === "light" || t === "seasonal") return false; /* Seasonal is a light look; months without one fall back to Light. */
+    if (t === "light") return false;
     return !!(themeMq && themeMq.matches);
   }
   function applyNight() {
@@ -20276,7 +20297,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   }
 
   /* V37.5.14 Profile › Data: Excel, PDF report, full backup / restore (all local) ---- */
-  var APP_VERSION = "37.5.165";
+  var APP_VERSION = "37.5.167";
   /* Feedback is a plain mailto: the user's own email app sends it; nothing is tracked or sent by the app. */
   function feedbackMailto() {
     var body = "What were you doing?\n\n\nWhat happened?\n\n\nWhat did you expect?\n\n";
@@ -21711,6 +21732,9 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       var run = document.createElement("div");
       run.id = "season-santa"; run.className = "season-santa"; run.setAttribute("aria-hidden", "true");
       run.innerHTML = SANTA_SVG;
+      /* Start the flight under the sticky month bar so the header never clips the sleigh. */
+      var bar = document.getElementById("month-bar");
+      run.style.top = ((bar ? bar.offsetHeight : 72) + 8) + "px";
       phone.appendChild(run);
       setTimeout(function () { if (run.parentNode) run.parentNode.removeChild(run); }, 9000);
     }
@@ -21731,7 +21755,8 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     document.documentElement.classList.toggle("season-dec", sAll === "dec");
     seasonFx(phone, sAll === "nov" ? "leaves" : sAll === "dec" ? "snow" : "");
     if (sAll === "dec") seasonSantaArm(phone); else seasonSantaStop();
-    var nightOn = isNightNow();
+    /* November and December seasonal stay on that one palette even if Night or the system is dark. */
+    var nightOn = on ? false : isNightNow();
     if (document.body) document.body.classList.toggle("night", nightOn);
     document.documentElement.classList.toggle("night", nightOn);
     var s = state.tab === "budget" ? sAll : "";

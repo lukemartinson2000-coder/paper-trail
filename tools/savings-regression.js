@@ -155,6 +155,7 @@ const FETCH_STUB = `
 
 function seedSource(state) {
   return `(() => {
+    window.PT_TEST_TODAY = "2026-11-15";
     localStorage.setItem("PaperTrail.preview.v6", ${JSON.stringify(JSON.stringify(state))});
     localStorage.setItem("PaperTrail.tourSeen.stats", "1");
     localStorage.setItem("PaperTrail.tourSeen.spend", "1");
@@ -274,32 +275,34 @@ function near(a, b, eps) {
           noInOut: marks.every((m) => !/\\b(In|Out)\\b/.test(m.text))
         };
       }
-      const ltb = document.getElementById("left-to-budget");
+      const stampRow = document.querySelector(".budget-ltb-row");
       const hero = document.querySelector(".budget-hero");
       const screen = document.getElementById("screen");
       const pad = document.createElement("div");
       pad.style.height = "900px";
       screen.appendChild(pad);
-      const b0 = ltb.getBoundingClientRect().top, h0 = hero.getBoundingClientRect().top;
+      const b0 = stampRow.getBoundingClientRect().top, h0 = hero.getBoundingClientRect().top;
       screen.scrollTop = 240;
       return {
         link: link ? { act: link.getAttribute("data-act"), plan: link.getAttribute("data-plan"), text: link.textContent.trim() } : null,
         caption: (document.querySelector(".sav-pay-link + .caption") || {}).textContent || "",
         marks: marks, layout: layout, folded: folded, still: still,
-        slogan: ltb.textContent.trim(), sticky: getComputedStyle(ltb).position,
-        lineDelta: Math.round(ltb.getBoundingClientRect().top - b0),
+        stamp: !!(stampRow && stampRow.querySelector(".stamp")),
+        stampText: stampRow ? stampRow.innerText.replace(/\\s+/g, " ").trim() : "",
+        sticky: getComputedStyle(stampRow).position,
+        lineDelta: Math.round(stampRow.getBoundingClientRect().top - b0),
         heroDelta: Math.round(hero.getBoundingClientRect().top - h0)
       };
     })()`);
     const ui = out.uiBudget;
     check(ui.link && ui.link.act === "set-plan" && ui.link.plan === "premium" && ui.link.text === "Include paycheck savings", "free paycheck link uses the premium gate");
     check(/Count retirement contributions and employer contributions from your pay/.test(ui.caption), "paycheck link caption");
-    check(ui.folded && ui.folded.expanded === "false" && ui.folded.label === "Show which lines count towards the savings rate" && ui.folded.controls === "sav-count-col" && /Count towards savings rate/.test(ui.folded.header) && ui.folded.help && ui.folded.hidden && ui.folded.checksInDom >= 1, "checks hidden until expand " + JSON.stringify(ui.folded));
-    check(ui.still && ui.still.head && ui.still.amtRight && ui.still.nameLeft && ui.still.shifted && ui.still.scroll && ui.still.mid > 0.05 && ui.still.mid < 0.98 && ui.still.open === "true" && ui.still.openLabel === "Hide which lines count towards the savings rate", "expand shifts names right and fades the checks in " + JSON.stringify(ui.still));
-    check(ui.marks.some((m) => m.name === "House fund" && m.pressed === "true" && /Included in savings rate/.test(m.label) && m.check && m.shown && !/\b(In|Out)\b/.test(m.text)), "house fund marker is a check, not in/out");
+    check(ui.folded && ui.folded.expanded === "false" && ui.folded.label === "Show which lines count towards retirement savings" && ui.folded.controls === "sav-count-col" && /Count towards retirement savings/.test(ui.folded.header) && ui.folded.help && ui.folded.hidden && ui.folded.checksInDom >= 1, "checks hidden until expand " + JSON.stringify(ui.folded));
+    check(ui.still && ui.still.head && ui.still.amtRight && ui.still.nameLeft && ui.still.shifted && ui.still.scroll && ui.still.mid > 0.05 && ui.still.mid < 0.98 && ui.still.open === "true" && ui.still.openLabel === "Hide which lines count towards retirement savings", "expand shifts names right and fades the checks in " + JSON.stringify(ui.still));
+    check(ui.marks.some((m) => m.name === "House fund" && m.pressed === "true" && /Counted toward retirement savings/.test(m.label) && m.check && m.shown && !/\b(In|Out)\b/.test(m.text)), "house fund marker is a check, not in/out");
     check(ui.marks.every((m) => m.shown), "opened checks are shown");
     check(ui.layout && ui.layout.labelBelow && ui.layout.labelLeft && ui.layout.markLeftOfName && ui.layout.sameColumn && ui.layout.noInOut, "count column sits under the savings total, on the left " + JSON.stringify(ui.layout));
-    check(ui.slogan === "Every dollar has a job" && ui.sticky !== "sticky" && Math.abs(ui.lineDelta - ui.heroDelta) <= 2 && Math.abs(ui.lineDelta) > 100, "slogan still scrolls with the balance");
+    check(ui.stamp && ui.stampText === "TRAIL SET" && !/Every dollar/.test(ui.stampText) && ui.sticky !== "sticky" && Math.abs(ui.lineDelta - ui.heroDelta) <= 2 && Math.abs(ui.lineDelta) > 100, "stamp still scrolls with the balance");
     if (SHOTS) {
       await cdp.eval(`document.getElementById("screen").scrollTop = 0; document.querySelector(".sav-pay-link").scrollIntoView({ block: "center" });`);
       await cdp.shot(SHOTS + "/sav-budget-link.png");
