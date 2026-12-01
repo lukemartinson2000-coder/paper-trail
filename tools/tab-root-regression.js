@@ -206,23 +206,155 @@ const SEED = `(() => {
     await sleep(200);
     await ev(`document.querySelector('[data-act=trend-span][data-span="6m"]').click()`);
     await sleep(200);
-    const legendAll = await ev(`(() => [...document.querySelectorAll(".b-trend-key")].map((b) => ({ name: (b.querySelector(".b-key-name") || b).textContent.trim(), idle: b.classList.contains("is-idle"), op: getComputedStyle(b).opacity })))()`);
+    const legendAll = await ev(`(() => [...document.querySelectorAll(".b-trend-legend > .b-trend-key")].map((b) => ({ name: (b.querySelector(".b-key-name") || b).textContent.trim(), amt: (b.querySelector(".b-key-amt") || {}).textContent || "", idle: b.classList.contains("is-idle"), op: getComputedStyle(b).opacity })))()`);
     console.log("legend all", JSON.stringify(legendAll));
-    if (!legendAll || legendAll.map((x) => x.name).join("|") !== "Side|Paycheck 1|Bonus") fail.push("default legend order " + JSON.stringify(legendAll));
+    if (!legendAll || legendAll.map((x) => x.name).join("|") !== "Paycheck 1|Bonus|Side") fail.push("default legend order " + JSON.stringify(legendAll));
     if (legendAll.some((x) => x.idle || x.op === "0.35")) fail.push("default legend should stay full color");
-    await shot("income-trend-all.png");
+    if (legendAll[0].amt.indexOf("2,000") < 0 || legendAll[2].amt.indexOf("80") < 0) fail.push("period totals missing " + JSON.stringify(legendAll));
+    if (await ev(`!!document.querySelector("[data-act=trend-other]")`)) fail.push("Other appeared for 3 sources");
+    const smallSegs = await ev(`document.querySelector('[data-act=trend-pick][data-key="2026-12"] .b-trend-seg') ? document.querySelectorAll('[data-act=trend-pick][data-key="2026-12"] .b-trend-seg').length : 0`);
+    if (smallSegs !== 3) fail.push("3 sources should be 3 segments, got " + smallSegs);
     await ev(`document.querySelector('[data-act=trend-pick][data-key="2026-12"]').click()`);
     await sleep(200);
-    const legendPick = await ev(`(() => [...document.querySelectorAll(".b-trend-key")].map((b) => ({ text: b.textContent.replace(/\\s+/g, " ").trim(), name: (b.querySelector(".b-key-name") || {}).textContent || "", idle: b.classList.contains("is-idle"), op: getComputedStyle(b).opacity })))()`);
+    const legendPick = await ev(`(() => [...document.querySelectorAll(".b-trend-legend > .b-trend-key")].map((b) => ({ text: b.textContent.replace(/\\s+/g, " ").trim(), name: (b.querySelector(".b-key-name") || {}).textContent || "", idle: b.classList.contains("is-idle"), op: getComputedStyle(b).opacity })))()`);
     console.log("legend pick", JSON.stringify(legendPick));
     if (!legendPick || legendPick.map((x) => x.name).join("|") !== "Paycheck 1|Bonus|Side") fail.push("picked legend order " + JSON.stringify(legendPick));
     if (!legendPick[0] || legendPick[0].idle || legendPick[0].text.indexOf("2,000") < 0) fail.push("largest amount not first " + JSON.stringify(legendPick && legendPick[0]));
     if (!legendPick[2] || !legendPick[2].idle || legendPick[2].op !== "0.35") fail.push("zero item not greyed " + JSON.stringify(legendPick && legendPick[2]));
-    await shot("income-trend-month.png");
     await ev(`document.querySelector('[data-act=trend-pick][data-key="2026-12"]').click()`);
     await sleep(150);
-    const legendBack = await ev(`[...document.querySelectorAll(".b-trend-key")].map((b) => (b.querySelector(".b-key-name") || b).textContent.trim()).join("|")`);
-    if (legendBack !== "Side|Paycheck 1|Bonus") fail.push("deselect did not restore legend " + legendBack);
+    const legendBack = await ev(`[...document.querySelectorAll(".b-trend-legend > .b-trend-key")].map((b) => (b.querySelector(".b-key-name") || b).textContent.trim()).join("|")`);
+    if (legendBack !== "Paycheck 1|Bonus|Side") fail.push("deselect did not restore legend " + legendBack);
+
+    const sources = [
+      ["pay1", "Paycheck 1", 8000],
+      ["pay2", "Paycheck 2", 6200],
+      ["var", "Variable Comp", 4100],
+      ["bonus", "Annual Bonus", 2500],
+      ["k401", "401k Deferral", 1800],
+      ["rsu", "RSU Vesting", 0],
+      ["consult", "Consulting", 900],
+      ["venmo", "Venmo", 400],
+      ["fsa", "FSA", 250],
+      ["hsa", "HSA", 180],
+      ["irs", "IRS Return 2025", 150],
+      ["gift", "Gift", 80],
+      ["interest", "Interest", 40],
+      ["rebate", "Rebate", 25],
+      ["refund", "Refund", 15],
+      ["cash", "Cash back", 10],
+      ["survey", "Survey", 8],
+      ["sold", "Sold stuff", 5],
+      ["found", "Found money", 0],
+      ["reimb", "Reimbursement", 1]
+    ];
+    const big = JSON.parse(JSON.stringify(state));
+    big.months["2026-11"] = {
+      year: 2026, month: 11,
+      incomes: [
+        { id: "rsu", name: "RSU Vesting", amount: 0, date: "2026-11-02" },
+        { id: "found", name: "Found money", amount: 0, date: "2026-11-03" },
+        { id: "irs", name: "IRS Return 2025", amount: 0, date: "2026-11-04" }
+      ],
+      categories: [],
+      transactions: [
+        { id: "in-rsu", type: "income", payee: "RSU", amount: 1200, incomeId: "rsu", date: "2026-11-02" },
+        { id: "in-found", type: "income", payee: "Found", amount: 45, incomeId: "found", date: "2026-11-03" },
+        { id: "in-irs", type: "income", payee: "IRS", amount: 500, incomeId: "irs", date: "2026-11-04" }
+      ]
+    };
+    big.months["2026-12"].incomes = sources.map((s) => ({ id: s[0], name: s[1], amount: s[2], date: "2026-12-01" }));
+    big.months["2026-12"].categories[0].lines = [500, 400, 300, 200, 150, 100, 80, 40, 20].map((amt, i) => ({
+      id: "line" + i, name: "Line " + (i + 1), assigned: amt, sortOrder: i
+    }));
+    const bigSeed = `(() => { localStorage.setItem("PaperTrail.preview.v6", ${JSON.stringify(JSON.stringify(big))}); })();`;
+    await send("Page.addScriptToEvaluateOnNewDocument", { source: bigSeed });
+    await send("Page.navigate", { url: BASE });
+    for (let i = 0; i < 40; i++) { if (await ev("!!document.querySelector('[data-act=open-budget-trend][data-kind=income]')")) break; await sleep(150); }
+    await ev(`document.querySelector('[data-act=open-budget-trend][data-kind=income]').click()`);
+    await sleep(200);
+    await ev(`document.querySelector('[data-act=trend-span][data-span="6m"]').click()`);
+    await sleep(250);
+    const many = await ev(`(() => {
+      const main = [...document.querySelectorAll(".b-trend-legend > .b-trend-key")].map((b) => ({
+        name: b.querySelector(".b-key-name").textContent.trim(),
+        amt: b.querySelector(".b-key-amt").textContent.trim(),
+        idle: b.classList.contains("is-idle"),
+        op: getComputedStyle(b).opacity
+      }));
+      const head = (document.querySelector(".b-trend-amt") || {}).textContent || "";
+      const segs = document.querySelectorAll('[data-act=trend-pick][data-key="2026-12"] .b-trend-seg').length;
+      const otherSeg = document.querySelector('[data-act=trend-pick][data-key="2026-12"] .b-trend-seg.is-other');
+      const cols = getComputedStyle(document.querySelector(".b-trend-legend")).gridTemplateColumns;
+      return { main, head, segs, otherTop: otherSeg ? otherSeg === otherSeg.parentNode.lastElementChild : false, cols, subs: document.querySelectorAll(".b-trend-key.is-sub").length };
+    })()`);
+    console.log("many", many.head, many.segs, many.main.map((x) => x.name + " " + x.amt).join(" | "));
+    const expectPeriod = ["Paycheck 1", "Paycheck 2", "Variable Comp", "Annual Bonus", "401k Deferral", "RSU Vesting", "Consulting", "Other"];
+    if (!many.main || many.main.map((x) => x.name).join("|") !== expectPeriod.join("|")) fail.push("top 7 + Other " + JSON.stringify(many.main && many.main.map((x) => x.name)));
+    if (many.main.some((x) => x.idle)) fail.push("period legend faded a row");
+    if (many.segs !== 8) fail.push("chart should stack 7 + Other, got " + many.segs);
+    if (!many.otherTop) fail.push("Other is not the top segment");
+    if (many.subs !== 0) fail.push("Other started expanded");
+    const periodSum = many.main.reduce((n, row) => n + Number(String(row.amt).replace(/[^0-9]/g, "")), 0);
+    const headNum = Number(String(many.head).replace(/[^0-9]/g, ""));
+    if (periodSum !== headNum) fail.push("legend period sum " + periodSum + " != headline " + headNum);
+    if (many.main[5].amt.indexOf("1,200") < 0 || many.main[7].amt.indexOf("1,709") < 0) fail.push("period amounts " + JSON.stringify(many.main));
+    await ev(`document.querySelector(".b-trend-legend").scrollIntoView({block:"end"})`);
+    await sleep(100);
+    await shot("income-trend-all.png");
+
+    await ev(`document.querySelector('[data-act=trend-pick][data-key="2026-12"]').click()`);
+    await sleep(200);
+    const pickedMany = await ev(`(() => [...document.querySelectorAll(".b-trend-legend > .b-trend-key")].map((b) => ({
+      name: b.querySelector(".b-key-name").textContent.trim(),
+      amt: b.querySelector(".b-key-amt").textContent.trim(),
+      idle: b.classList.contains("is-idle"),
+      op: getComputedStyle(b).opacity
+    })))()`);
+    console.log("picked many", pickedMany.map((x) => x.name + (x.idle ? " idle" : "")).join(" | "));
+    const expectPick = ["Paycheck 1", "Paycheck 2", "Variable Comp", "Annual Bonus", "401k Deferral", "Other", "Consulting", "RSU Vesting"];
+    if (pickedMany.map((x) => x.name).join("|") !== expectPick.join("|")) fail.push("month order " + JSON.stringify(pickedMany.map((x) => x.name)));
+    if (pickedMany[5].amt.indexOf("1,164") < 0 || pickedMany[5].idle) fail.push("Other month amount " + JSON.stringify(pickedMany[5]));
+    if (!pickedMany[7].idle || pickedMany[7].op !== "0.35") fail.push("RSU not greyed " + JSON.stringify(pickedMany[7]));
+    const pickHead = await ev(`(document.querySelector(".b-trend-amt") || {}).textContent || ""`);
+    const pickSum = pickedMany.reduce((n, row) => n + Number(String(row.amt).replace(/[^0-9]/g, "")), 0);
+    if (pickSum !== Number(String(pickHead).replace(/[^0-9]/g, ""))) fail.push("month legend sum " + pickSum + " != " + pickHead);
+    await ev(`document.querySelector(".b-trend-legend").scrollIntoView({block:"end"})`);
+    await sleep(80);
+    await shot("income-trend-month.png");
+
+    await ev(`document.querySelector("[data-act=trend-other]").click()`);
+    await sleep(200);
+    const opened = await ev(`(() => ({
+      expanded: (document.querySelector("[data-act=trend-other]") || {}).getAttribute("aria-expanded"),
+      rows: [...document.querySelectorAll(".b-trend-key.is-sub")].map((b) => ({
+        name: b.querySelector(".b-key-name").textContent.trim(),
+        idle: b.classList.contains("is-idle"),
+        op: getComputedStyle(b).opacity
+      }))
+    }))()`);
+    console.log("other open", opened.expanded, opened.rows.map((x) => x.name + (x.idle ? " idle" : "")).join(" | "));
+    const expectSub = ["Venmo", "FSA", "HSA", "IRS Return 2025", "Gift", "Interest", "Rebate", "Refund", "Cash back", "Survey", "Sold stuff", "Reimbursement", "Found money"];
+    if (opened.expanded !== "true") fail.push("Other did not expand");
+    if (!opened.rows || opened.rows.map((x) => x.name).join("|") !== expectSub.join("|")) fail.push("Other members " + JSON.stringify(opened.rows && opened.rows.map((x) => x.name)));
+    if (!opened.rows[12].idle || opened.rows[12].op !== "0.35") fail.push("Found money not greyed inside Other");
+    if (opened.rows.slice(0, 12).some((x) => x.idle)) fail.push("an active Other member was greyed");
+    await ev(`document.querySelector("[data-act=trend-other]").scrollIntoView({block:"start"})`);
+    await sleep(80);
+    await shot("income-trend-other.png");
+    await ev(`document.querySelector("[data-act=trend-other]").click()`);
+    await sleep(150);
+    if (await ev(`document.querySelectorAll(".b-trend-key.is-sub").length`)) fail.push("Other did not collapse");
+
+    await ev(`document.querySelector("[data-act=trend-back]").click()`);
+    await sleep(200);
+    await ev(`document.querySelector('[data-act=open-budget-trend][data-kind=env][data-id=food]').click()`);
+    await sleep(250);
+    const envLegend = await ev(`[...document.querySelectorAll(".b-trend-legend > .b-trend-key")].map((b) => b.querySelector(".b-key-name").textContent.trim()).join("|")`);
+    const envSegs = await ev(`document.querySelectorAll(".b-trend-col:not(.is-empty) .b-trend-seg").length`);
+    console.log("envelope", envLegend, "segs", envSegs);
+    if (envLegend !== "Line 1|Line 2|Line 3|Line 4|Line 5|Line 6|Line 7|Other") fail.push("envelope top 7 " + envLegend);
+    if (!envSegs || envSegs % 8 !== 0) fail.push("envelope segments not grouped by 8: " + envSegs);
   } catch (e) {
     fail.push(String(e && e.stack || e));
   } finally {

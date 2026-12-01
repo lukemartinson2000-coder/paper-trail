@@ -5079,12 +5079,17 @@ button.left-to-budget { display: block; width: calc(100% - 32px); border: 0; bac
 .b-trend-xlabel { height: 28px; font-size: calc(11px * var(--fs-scale)); color: var(--muted); }
 .b-trend-empty { font-size: calc(10px * var(--fs-scale)); color: var(--muted); }
 .b-trend-avg { pointer-events: none; }
-.b-trend-legend { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
-.b-trend-key { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; border: 0; background: transparent; color: var(--ink); font: 500 calc(13px * var(--fs-scale)) var(--ui); cursor: pointer; border-radius: 8px; padding: 4px 6px; }
+.b-trend-legend { display: grid; grid-template-columns: 1fr; row-gap: 0; margin: 8px 0 4px; }
+.b-trend-key { display: flex; align-items: center; gap: 6px; min-width: 0; width: 100%; min-height: 36px; border: 0; background: transparent; color: var(--ink); font: 500 calc(13px * var(--fs-scale)) var(--ui); cursor: pointer; border-radius: 8px; padding: 2px 2px; text-align: left; }
 .b-trend-key.on { background: color-mix(in srgb, var(--moss) 16%, transparent); }
 .b-trend-key.is-idle { opacity: 0.35; }
-.b-trend-key .b-key-amt { color: var(--muted); font-variant-numeric: tabular-nums; }
-.b-swatch { width: 10px; height: 10px; border-radius: 3px; }
+.b-trend-key.is-other, .b-trend-other-list { grid-column: 1 / -1; }
+.b-trend-key.is-sub { cursor: default; min-height: 32px; }
+.b-trend-other-list { display: grid; grid-template-columns: 1fr; padding: 0 0 2px 16px; }
+.b-trend-key .b-key-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.b-trend-key .b-key-amt { margin-left: auto; flex: 0 0 auto; color: var(--muted); font-variant-numeric: tabular-nums; }
+.b-trend-key .b-key-caret { flex: 0 0 auto; color: var(--muted); font-size: calc(11px * var(--fs-scale)); }
+.b-swatch { width: 10px; height: 10px; border-radius: 3px; flex: 0 0 auto; }
 .b-insight { margin: 8px 0; padding: 10px 12px; border: 1px solid var(--rule); border-radius: 14px; background: var(--card); }
 .b-insight-k { margin: 0 0 4px; font: 650 calc(11px * var(--fs-scale)) var(--ui); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
 .b-insight-line { margin: 0; font-size: calc(15px * var(--fs-scale)); color: var(--ink); }
