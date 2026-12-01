@@ -4933,7 +4933,8 @@
         '<button class="line-assigned-btn mono ' + budgetAmtCls(lineShown, lineOver ? "rust" : "moss") + '" type="button" data-act="income-item" data-id="' + esc(item.id) +
         '" aria-label="' + esc("Open " + (item.name || "Paycheck 1") + ", " + money(lineShown)) + '">' + money(lineShown) + "</button></div>";
     });
-    html += '<button class="add-line income-add" type="button" data-act="add-income">+ Add paycheck</button></div></div></section>';
+    html += '<button class="add-line income-add" type="button" data-act="add-income">+ Add paycheck</button>' +
+      '<button type="button" class="income-pay-link" data-act="it-true-manual">Enter pay manually</button></div></div></section>';
     var ordered = sortedCategories(month);
     ordered.forEach(function (cat) {
       var assigned = catAssigned(cat);
@@ -15291,7 +15292,6 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       '<div class="ed-row ed-amt-row"><span class="lbl">Amount</span><button type="button" class="ed-amt' + (edUi.pad ? " active" : "") + '" data-ed="pad" aria-label="' + esc(amtShown ? "Amount, " + amtShown : "Amount") + '"><span class="ed-amt-v' + (edAmtLen() > 10 ? " long" : "") + '">' + edAmountText() + "</span></button></div>" +
       '<label class="ed-row"><span class="lbl">Date</span><input type="date" data-ed-in="date" enterkeyhint="next" aria-label="Date" class="' + (dateVal ? "" : "ed-date-empty") + '" value="' + esc(dateVal) + '"></label></div>';
     h += edItemsHtml(month);
-    if (inc) h += '<p class="caption ed-pay-note">This amount is take-home. It does not change the paycheck plan.</p><button type="button" class="ed-pay-link" data-act="it-true-manual">Update pay</button>';
     h += '<div class="ed-note' + (noteOpen ? " is-open" : "") + '"><button type="button" class="ed-add-note" data-ed="note-open" aria-expanded="' + (edUi.noteOpen ? "true" : "false") + '" aria-controls="ed-note-box"' + (edUi.noteOpen ? ' tabindex="-1" aria-hidden="true"' : "") + '>Add note</button>' +
       '<div class="ed-note-box" id="ed-note-box"' + (edUi.noteOpen ? "" : ' aria-hidden="true"') + '><label class="ed-row"><span class="lbl">Note</span><input type="text" name="note" data-ed-in="note" maxlength="200" autocomplete="off" enterkeyhint="done" aria-label="Note" tabindex="' + (edUi.noteOpen ? "0" : "-1") + '" value="' + esc(d.note || "") + '"></label></div></div>';
     if (edUi.err) h += '<p class="sheet-field-error ed-err" role="alert">' + esc(edUi.err) + "</p>";
@@ -16010,8 +16010,6 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
         spendAmountAccessoryHtml(month, true) +
         field("Amount", "amount", String(spendDraft.amount), "number") +
         field("Date", "date", spendDraft.date, "date") +
-        '<p class="caption">This amount is take-home. Choose the paycheck with the budget item picker. Nothing is selected for you, and it does not change the paycheck plan.</p>' +
-        '<button type="button" class="ed-pay-link" data-act="it-true-manual">Update pay</button>' +
         field("Note", "note", spendDraft.note || "");
     } else {
       var kind = spendDraft.refundKind || "";
