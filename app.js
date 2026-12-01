@@ -3,8 +3,8 @@
   "use strict";
 
   var STORAGE_KEY = "PaperTrail.preview.v6";
-  /* v37.5.169: a new book starts with Giving, Housing, Food, and Everything else.
-   * Existing months are never rewritten. */
+  /* v37.5.169: a new book starts with Giving, Savings, Housing, Food, Debt, and Everything else.
+   * Savings and Debt use the same group flags as the full defaults. Existing months are never rewritten. */
   var DEFAULT_LINES = {
     Savings: ["Checking", "High yield savings", "Roth IRA", "Travel fund"],
     Housing: ["Mortgage", "Utilities", "HOA"],
@@ -20,7 +20,7 @@
   };
   /* A brand-new book only. Existing months keep whatever envelopes they already have. */
   function newUserTemplates() {
-    return ["Giving", "Housing", "Food", "Everything else"].map(function (name) {
+    return ["Giving", "Savings", "Housing", "Food", "Debt", "Everything else"].map(function (name) {
       return { name: name, lineNames: defaultLineNames(name), flat: flatDefault(name) };
     });
   }
@@ -4466,8 +4466,6 @@
     var changed = false, cats = month.categories;
     var mk = makeId || function (s) { return "sys-" + s + "-" + month.year + "-" + month.month; };
     var sav = savingsGroup(month);
-    /* New books start without a Savings envelope. Don't invent one for them. */
-    if (!sav && month.leanStart) return false;
     if (!sav) {
       var max = cats.reduce(function (n, c) { return Math.max(n, Number(c.sortOrder) || 0); }, 0);
       sav = { id: mk("savings"), name: "Savings", system: "savings", assigned: 0, sortOrder: max + 1, lines: [] };
@@ -15315,7 +15313,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       (edUi.capNote ? '<p class="caption ed-cap-note" role="status">Up to ' + ED_SPLIT_MAX + " items</p>" : "") +
       '<input type="search" class="ed-search" data-ed-in="q" placeholder="Search budget items" value="' + esc(edUi.q || "") + '"></div>' +
       '<div class="ed-picker-list">' + edPickerRowsHtml(month) + "</div>" +
-      '<div class="ed-picker-foot"><button type="button" class="primary ed-picker-close" data-ed="picker-done">' + (nSel > 1 ? "Done · " + nSel + " items" : "Done") + "</button></div></div>";
+      '<div class="ed-picker-foot"><button type="button" class="ed-picker-close' + (nSel > 0 ? " is-ready" : " is-muted") + '" data-ed="picker-done">' + (nSel > 1 ? "Done · " + nSel + " items" : "Done") + "</button></div></div>";
   }
   function renderEdAdd(month) {
     month = month || ensureMonth(state.year, state.month);
@@ -15644,7 +15642,11 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     if (hint && !(spendDraft && spendDraft.type === "income")) hint.textContent = "Check a budget item. Check more than one to split.";
     var nSel = (spendDraft.legs || []).filter(function (l) { return l.lineId; }).length;
     var foot = picker.querySelector(".ed-picker-close");
-    if (foot) foot.textContent = nSel > 1 ? ("Done · " + nSel + " items") : "Done";
+    if (foot) {
+      foot.textContent = nSel > 1 ? ("Done · " + nSel + " items") : "Done";
+      foot.classList.toggle("is-ready", nSel > 0);
+      foot.classList.toggle("is-muted", !(nSel > 0));
+    }
     var cap = picker.querySelector(".ed-cap-note");
     if (edUi.capNote && !cap) {
       var search = picker.querySelector(".ed-search");

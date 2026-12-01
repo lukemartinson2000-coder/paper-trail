@@ -5590,7 +5590,9 @@ input.money-fixed{width:100%;max-width:100%;box-sizing:border-box;font-variant-n
 .sheet.ed-add .ed-actions{flex:none;margin:0 -12px;padding:8px 12px calc(8px + env(safe-area-inset-bottom));background:var(--paper);border-top:1px solid var(--rule);z-index:4}
 .sheet.ed-add .ed-actions .ed-save,
 .inc-item .ed-actions .ed-save{margin:0;width:100%;min-height:48px;padding:13px 16px;border-radius:999px;border:1px solid var(--moss);background:var(--moss);color:#f7f4ee;font:600 calc(16px * var(--fs-scale)) var(--ui);box-sizing:border-box}
-.sheet.ed-add .ed-picker-close{border-radius:999px}
+.sheet.ed-add .ed-picker-close{border-radius:999px;width:100%;min-height:48px;box-sizing:border-box;font:600 calc(16px * var(--fs-scale)) var(--ui)}
+.sheet.ed-add .ed-picker-close.is-ready{border:1px solid var(--moss);background:var(--moss);color:#f7f4ee}
+.sheet.ed-add .ed-picker-close.is-muted{border:1px solid var(--rule);background:var(--card);color:var(--muted);opacity:.55;filter:saturate(.4)}
 .sheet.ed-add .ed-save:disabled,.sheet.ed-add .ed-save.is-muted{opacity:.5;filter:saturate(.45);cursor:default}
 .sheet.ed-add .ed-actions .sheet-delete{margin:8px 0 0}
 .sheet.ed-add .ed-pad{position:relative;flex:none;bottom:auto}

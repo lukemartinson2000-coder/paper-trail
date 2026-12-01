@@ -109,6 +109,14 @@ const SEED = `(() => {
     await ev(keys("1200"));
     await ev(`document.querySelector('[data-ed="picker"]').click()`);
     await sleep(250);
+    const emptyDone = await ev(`(() => {
+      const d = document.querySelector("[data-ed='picker-done']");
+      const cs = getComputedStyle(d);
+      return { cls: d.className, bg: cs.backgroundColor, color: cs.color };
+    })()`);
+    console.log("emptyDone", JSON.stringify(emptyDone));
+    if (!emptyDone || emptyDone.cls.indexOf("is-muted") < 0 || emptyDone.cls.indexOf("is-ready") >= 0) fail.push("Done should be quiet with nothing checked " + JSON.stringify(emptyDone));
+    await shot("picker-done-empty.png");
     const scrolled = await ev(`(() => {
       const list = document.querySelector(".ed-picker-list");
       const done = document.querySelector("[data-ed='picker-done']");
@@ -128,14 +136,17 @@ const SEED = `(() => {
         doneHits: !!(hit && (hit === done || done.contains(hit))),
         doneTop: Math.round(r.top), doneBottom: Math.round(r.bottom),
         listCanScroll: list.scrollHeight > list.clientHeight + 20,
-        checked: again && again.getAttribute("aria-checked") };
+        checked: again && again.getAttribute("aria-checked"),
+        doneCls: document.querySelector("[data-ed='picker-done']").className,
+        doneBg: getComputedStyle(document.querySelector("[data-ed='picker-done']")).backgroundColor };
     })()`);
     console.log("scrolled", JSON.stringify(scrolled));
     if (!scrolled.listCanScroll) fail.push("picker list did not scroll");
     if (!scrolled.doneHits || scrolled.doneBottom > 844 || scrolled.doneTop < 0) fail.push("Done not visible after scroll " + JSON.stringify(scrolled));
     if (Math.abs(scrolled.after - scrolled.held) > 48) fail.push("checking jumped the list " + JSON.stringify(scrolled));
     if (scrolled.checked !== "true") fail.push("tick did not stick " + JSON.stringify(scrolled));
-    await shot("picker-scrolled-done.png");
+    if (!scrolled.doneCls || scrolled.doneCls.indexOf("is-ready") < 0 || scrolled.doneBg === emptyDone.bg) fail.push("Done should be green once an item is checked " + JSON.stringify(scrolled));
+    await shot("picker-done-checked.png");
     await ev(`document.querySelector("[data-ed='picker-done']").click()`);
     await sleep(280);
     const back = await ev(`(() => {
