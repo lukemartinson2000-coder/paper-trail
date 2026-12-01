@@ -4252,7 +4252,7 @@
       '<button class="icon-btn" type="button" data-act="next-month" aria-label="Next month">›</button>' +
       budgetTools +
       (state.tab === "budget"
-        ? '<div class="bar-menu"><button class="icon-btn" type="button" data-act="bar-menu" aria-label="Settings" aria-haspopup="menu" aria-expanded="false" aria-controls="budget-menu"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button><div class="bar-menu-pop" id="budget-menu" hidden role="menu" aria-label="Settings"><button type="button" role="menuitem" data-act="open-profile">Profile and settings</button><button type="button" role="menuitem" data-act="set-theme" data-theme="auto">Theme · Auto</button><button type="button" role="menuitem" data-act="set-theme" data-theme="light">Theme · Light</button><button type="button" role="menuitem" data-act="set-theme" data-theme="dark">Theme · Night</button><button type="button" role="menuitem" data-act="set-theme" data-theme="seasonal"' + (isPremium() ? "" : " disabled") + ">Theme · Seasonal" + (isPremium() ? "" : " (Premium)") + '</button><button type="button" role="menuitem" data-act="open-about">About and privacy</button></div></div>'
+        ? '<div class="bar-menu"><button class="icon-btn" type="button" data-act="bar-menu" aria-label="Settings" aria-haspopup="menu" aria-expanded="false" aria-controls="budget-menu"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button><div class="bar-menu-pop" id="budget-menu" hidden role="menu" aria-label="Settings"><button type="button" role="menuitem" data-act="open-profile">Profile and settings</button><button type="button" role="menuitem" data-act="open-about">About and privacy</button><button type="button" role="menuitem" data-act="menu-display" aria-expanded="false" aria-controls="menu-display">Display</button><div class="bar-menu-display" id="menu-display" hidden><button type="button" role="menuitem" data-act="set-theme" data-theme="auto">Auto</button><button type="button" role="menuitem" data-act="set-theme" data-theme="light">Light</button><button type="button" role="menuitem" data-act="set-theme" data-theme="dark">Night</button><button type="button" role="menuitem" data-act="set-theme" data-theme="seasonal"' + (isPremium() ? "" : " disabled") + ">Seasonal" + (isPremium() ? "" : " (Premium)") + "</button></div></div></div>"
         : '<button class="icon-btn" type="button" data-act="open-profile" aria-label="Profile">⚙</button>');
   }
 
@@ -4325,8 +4325,45 @@
     return '<svg class="stamp-emblem" viewBox="0 0 24 24" aria-hidden="true" data-emblem="' + e[0] + '">' + e[1] + "</svg>";
   }
   var stampLandKey = "";
+  function stampMark(m) {
+    return stampEmblemSvg(m) + "<span>TRAIL SET</span>";
+  }
   function stampHtml(m, landing) {
-    return '<div class="stamp' + (landing ? " stamp-land" : "") + '" aria-label="Stamp: trail set, every dollar has a job">' + stampEmblemSvg(m) + "<span>TRAIL SET</span></div>";
+    return '<button type="button" class="stamp' + (landing ? " stamp-land" : "") + '" data-act="stamp-sheet" aria-label="Trail set. Every dollar is assigned.">' + stampMark(m) + "</button>";
+  }
+  /* Closed months before this one that landed on $0 left to budget. */
+  function stampCollectionMonths() {
+    var now = appNow();
+    var cur = now.getFullYear() * 12 + (now.getMonth() + 1);
+    return Object.keys(state.months || {}).map(function (k) { return state.months[k]; }).filter(function (rec) {
+      if (!rec || !rec.closedAt) return false;
+      var idx = Number(rec.year) * 12 + Number(rec.month);
+      if (!(idx < cur)) return false;
+      try { return !!sums(rec).stamped; } catch (e) { return false; }
+    }).sort(function (a, b) { return (a.year * 12 + a.month) - (b.year * 12 + b.month); });
+  }
+  function openStampSheet() {
+    var modal = document.getElementById("modal");
+    modal.hidden = false;
+    modal.innerHTML = '<div class="sheet stamp-sheet" role="dialog" aria-label="Trail set">' +
+      '<div class="sheet-top"><h3>Trail set</h3><button type="button" class="sheet-x" data-act="close-modal" aria-label="Close">✕</button></div>' +
+      '<p class="stamp-sheet-lead">Every dollar is assigned.</p>' +
+      '<button type="button" class="primary stamp-collect-btn" data-act="stamp-collection">View my collection</button></div>';
+    armSheetA11y(modal);
+  }
+  function openStampCollection() {
+    var list = stampCollectionMonths();
+    var cells = list.length ? list.map(function (rec) {
+      return '<figure class="stamp-cell"><div class="stamp" aria-hidden="true">' + stampMark(rec.month) + "</div>" +
+        "<figcaption>" + esc(MONTH_NAMES[rec.month - 1] + " " + rec.year) + "</figcaption></figure>";
+    }).join("") : '<p class="caption">Closed months that hit $0 left to budget show up here.</p>';
+    var modal = document.getElementById("modal");
+    modal.hidden = false;
+    modal.innerHTML = '<div class="sheet stamp-sheet" role="dialog" aria-label="Stamp collection">' +
+      '<div class="sheet-top"><h3>Collection</h3><button type="button" class="sheet-x" data-act="close-modal" aria-label="Close">✕</button></div>' +
+      '<p class="caption">Each stamp is a closed month that hit $0 left to budget.</p>' +
+      '<div class="stamp-grid">' + cells + "</div></div>";
+    armSheetA11y(modal);
   }
   /* The TRAIL SET stamp shows as soon as every dollar is assigned (income > 0 and $0 left).
    * Wrap-up is separate. If money is unassigned again, the stamp goes away. */
@@ -4714,11 +4751,10 @@
     requestAnimationFrame(tick);
   }
 
-  /* Session-only. Every Budget visit starts with the cards closed; one card open at a time. */
+  /* Planned opens every card. Spent and Remaining start closed; one card open at a time. */
   var budgetCardOpen = "";
+  function budgetAllOpen() { return envelopeMode() === "planned"; }
   var budgetTrend = null;
-  var budgetFallSeason = "";
-  var budgetFallTimer = false;
   /* Bar width is the share of the plan still left. Nothing spent is a full bar; spending shrinks it. */
   function budgetRemainFrac(assigned, spent) {
     var a = Number(assigned) || 0;
@@ -4881,17 +4917,13 @@
     html += '<div class="budget-stage budget-hero"><div id="budget-leaves" class="budget-leaves" aria-hidden="true"></div>';
     var incShown = incomeShown(totals.income, totals.received);
     var incOver = envelopeMode() === "remaining" && incShown < -0.004;
-    var incOpen = budgetCardOpen === "income";
+    var incOpen = budgetAllOpen() || budgetCardOpen === "income";
     html += '<section class="b-card' + (incOpen ? " open" : "") + '" data-card="income">' +
-      '<div class="b-card-head-row">' +
       '<button type="button" class="b-card-head" data-act="toggle-budget-card" data-id="income" aria-expanded="' + (incOpen ? "true" : "false") + '" aria-controls="b-body-income">' +
-      '<span class="b-card-name">Income</span></button>' +
-      (incOver
-        ? '<button type="button" class="b-card-amt mono rust" id="income-remaining" data-act="income-mismatch" aria-label="Income is over, open what came in">' + money(incShown) + "</button>"
-        : '<span class="b-card-amt mono ' + budgetAmtCls(incShown, "moss") + '" id="income-remaining">' + money(incShown) + "</span>") +
-      "</div>" +
+      '<span class="b-card-name">Income</span><span class="b-card-amt mono ' + budgetAmtCls(incShown, incOver ? "rust" : "moss") + '" id="income-remaining">' + money(incShown) + "</span></button>" +
       '<div class="b-card-body" id="b-body-income"' + (incOpen ? "" : ' aria-hidden="true" inert') + '><div class="b-card-inner">' +
       '<button type="button" class="b-trend-btn" data-act="open-budget-trend" data-kind="income">View 3-month trend</button>' +
+      (incOver ? '<button type="button" class="b-trend-btn" data-act="income-mismatch">What came in</button>' : "") +
       '<p class="b-card-note">Take-home paychecks ' + helpQ("What lands in your account after tax. Gross pay lives on your Income statement. Remaining is planned minus the income you’ve logged.") + "</p>";
     (month.incomes || []).forEach(function (item) {
       var lineShown = incomeShown(item.amount, receivedFor(month, item.id));
@@ -4901,7 +4933,8 @@
         '<button class="line-assigned-btn mono ' + budgetAmtCls(lineShown, lineOver ? "rust" : "moss") + '" type="button" data-act="income-item" data-id="' + esc(item.id) +
         '" aria-label="' + esc("Open " + (item.name || "Paycheck 1") + ", " + money(lineShown)) + '">' + money(lineShown) + "</button></div>";
     });
-    html += '<button class="add-line income-add" type="button" data-act="add-income">+ Add paycheck</button></div></div></section>';
+    html += '<button class="add-line income-add" type="button" data-act="add-income">+ Add paycheck</button>' +
+      '<button type="button" class="income-pay-link" data-act="it-true-manual">Enter pay manually</button></div></div></section>';
     var ordered = sortedCategories(month);
     ordered.forEach(function (cat) {
       var assigned = catAssigned(cat);
@@ -4910,7 +4943,7 @@
       var amountClass = envelopeMode() === "remaining" ? tone(roundCents(shown)) : "ink";
       var savGroup = cat.system === "savings";
       var savOpen = savGroup && savCountOpen;
-      var open = budgetCardOpen === cat.id;
+      var open = budgetAllOpen() || budgetCardOpen === cat.id;
       var frac = Math.round(budgetRemainFrac(assigned, spent) * 100);
       var lines = isFlat(cat) ? (cat.lines || []).slice(0, 1) : sortedLines(cat);
       html += '<section class="b-card envelope' + (open ? " open" : "") + (savGroup ? " sav-envelope" + (savOpen ? " sav-count-open" : "") : "") + '"' +
@@ -5265,27 +5298,60 @@
       if (lane) lane.style.setProperty("--lane", Math.max(120, (slot.clientWidth || 300) - 34) + "px");
     } else if (strip && strip.parentNode) strip.parentNode.removeChild(strip);
   }
+  /* One schedule for leaves and snow: same count bands, speed, sway, and timing. */
+  function fallSchedule(i) {
+    var band = i % 10;
+    var dur = band < 5 ? (1.5 + (band % 3) * 0.1) : band < 8 ? (2.6 + (band - 5) * 0.15) : (8.1 + (band - 8) * 0.15);
+    return {
+      dur: dur.toFixed(2),
+      delay: ((i % 4) * 0.04).toFixed(2),
+      sway: (i % 2 ? 1 : -1) * (16 + (i * 3) % 14),
+      spin: (i % 3 ? 1 : -1) * (240 + (i * 37) % 200),
+      size: 18 + (i * 7) % 13,
+      left: Math.round((i + 0.5) * 100 / 36 + ((i * 7) % 5) - 2)
+    };
+  }
   function spawnBudgetFall(layer, n, season) {
     var snow = season === "dec";
     var i;
     for (i = 0; i < n; i++) {
       var el = document.createElement("span");
+      var m = fallSchedule(i);
       el.className = snow ? "b-leaf b-snow" : "b-leaf";
       el.setAttribute("aria-hidden", "true");
-      el.style.left = (6 + Math.round(Math.random() * 86)) + "%";
-      el.style.animationDuration = (2.7 + Math.random() * 0.5).toFixed(2) + "s";
-      el.style.animationDelay = (Math.random() * 0.3).toFixed(2) + "s";
-      el.innerHTML = snow ? (i % 2 ? SNOW2_SVG : SNOW_SVG) : (i % 2 ? LEAF2_SVG : LEAF_SVG);
+      el.style.left = m.left + "%";
+      el.style.width = m.size + "px";
+      el.style.height = m.size + "px";
+      el.style.setProperty("--fx-dur", m.dur + "s");
+      el.style.setProperty("--fx-delay", m.delay + "s");
+      el.style.setProperty("--fx-sway", m.sway + "px");
+      el.style.setProperty("--fx-spin", m.spin + "deg");
+      el.innerHTML = snow ? SNOW_SVG : (i % 2 ? LEAF2_SVG : LEAF_SVG);
       layer.appendChild(el);
       (function (node) {
         node.addEventListener("animationend", function () { if (node.parentNode) node.parentNode.removeChild(node); });
       })(el);
     }
   }
+  /* One opening burst. Later paints never add pieces, so the fall only thins out. */
+  var budgetFallOnce = false;
+  function armBudgetLeaves() {
+    var layer = document.getElementById("budget-leaves");
+    if (!layer) return;
+    var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    var season = seasonNow();
+    var fall = season === "nov" || season === "dec";
+    if (reduce || !fall || state.tab !== "budget" || !fxBurstOn || seasonFxDone || budgetFallOnce) {
+      if (!fxBurstOn || seasonFxDone) { layer.innerHTML = ""; layer.classList.remove("fall-fade"); }
+      return;
+    }
+    budgetFallOnce = true;
+    spawnBudgetFall(layer, 24, season);
+  }
   function budgetPaintCards() {
     Array.prototype.forEach.call(document.querySelectorAll(".b-card"), function (card) {
       var id = card.getAttribute("data-card") || "";
-      var on = !!id && id === budgetCardOpen;
+      var on = budgetAllOpen() || (!!id && id === budgetCardOpen);
       card.classList.toggle("open", on);
       var body = card.querySelector(".b-card-body");
       var btn = card.querySelector(".b-card-head");
@@ -5295,31 +5361,6 @@
         else { body.setAttribute("aria-hidden", "true"); body.setAttribute("inert", ""); }
       }
     });
-  }
-  function armBudgetLeaves() {
-    var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    var layer = document.getElementById("budget-leaves");
-    var season = seasonNow();
-    var fall = season === "nov" || season === "dec";
-    if (!layer || reduce || !fall || state.tab !== "budget") {
-      if (layer) layer.innerHTML = "";
-      budgetFallSeason = "";
-      return;
-    }
-    if (budgetFallSeason !== season || !layer.childElementCount) {
-      layer.innerHTML = "";
-      budgetFallSeason = season;
-      spawnBudgetFall(layer, 8, season);
-    }
-    if (budgetFallTimer) return;
-    budgetFallTimer = true;
-    setInterval(function () {
-      var box = document.getElementById("budget-leaves");
-      var s = seasonNow();
-      if (!box || document.hidden || (s !== "nov" && s !== "dec") || state.tab !== "budget") return;
-      if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-      spawnBudgetFall(box, 1 + (Date.now() % 2), s);
-    }, 30000);
   }
   function pinLeftToBudget(screen) {
     var bar = screen.querySelector(".mode-toggle"), ltb = screen.querySelector(".left-to-budget.ltb-pin");
@@ -15074,32 +15115,6 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     return true;
   }
 
-  /* Income saved without a line → the next paycheck line that isn't fully received (never a full one). */
-  /* Deterministic pick — lowest-numbered "Paycheck N" first, then other lines in list order.
-     (Sorting by line date let a Paycheck 3 dated earlier than Paycheck 2 jump the queue.) */
-  function incomeLineOrderKey(item, index) {
-    var m = String((item && item.name) || "").trim().match(/^Paycheck(?:\s+(\d+))?$/i);
-    if (m) return (m[1] ? parseInt(m[1], 10) : 1) * 1000 + index;
-    return 1000000 + index;
-  }
-
-  function nextOpenIncomeLine(month, extraFromTxId) {
-    var lines = (month.incomes || []).map(function (item, index) {
-      return { item: item, key: incomeLineOrderKey(item, index) };
-    }).sort(function (a, b) { return a.key - b.key; }).map(function (x) { return x.item; });
-    return lines.filter(function (item) {
-      var planned = Number(item.amount) || 0;
-      if (!(planned > 0)) return false;
-      var got = receivedFor(month, item.id);
-      if (extraFromTxId) {
-        (month.transactions || []).forEach(function (tx) {
-          if (tx.id === extraFromTxId && isIncomeTx(tx) && String(tx.incomeId) === String(item.id)) got -= Number(tx.amount) || 0;
-        });
-      }
-      return cents(got) < cents(planned);
-    })[0] || null;
-  }
-
   /* Suggested payee chips narrow as you type (in place, so the field keeps focus). */
   function filterMerchantChips(typed) {
     if (!spendDraft || spendDraft.id || spendDraft.type === "income") return;
@@ -15192,6 +15207,17 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     });
     return out;
   }
+  function edBudgetLines(month) {
+    if (spendDraft && spendDraft.type === "income") {
+      var cat = { id: "income", name: "Income" };
+      return (month.incomes || []).map(function (item) {
+        var planned = Number(item.amount) || 0;
+        var got = receivedFor(month, item.id);
+        return { cat: cat, line: { id: item.id, name: item.name || "Paycheck" }, key: "income:" + item.id, rem: roundCents(planned - got) };
+      });
+    }
+    return edLines(month);
+  }
   /* v37.5.70 calculator-style entry: edUi.amt holds cents digits, so typing 1234 reads $12.34 and 5 reads $0.05.
    * A new transaction's amount stays blank until digits are typed. An edit shows the saved amount. */
   function edAmountBlank() { return !(spendDraft && spendDraft.id) && !(edUi && edUi.amt); }
@@ -15226,7 +15252,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
         '</span><span class="ed-rem' + (x.rem < 0 ? " rust" : "") + '"><span class="ed-rem-amt">' + esc(formatMoney(roundCents(x.rem), 2)) + '</span> <span class="ed-rem-word">remaining</span></span></span></button>' +
         '<button type="button" class="ed-tick' + (on ? " on" : "") + '" data-ed="tick" data-key="' + esc(x.key) + '" role="checkbox" aria-checked="' + (on ? "true" : "false") + '" aria-label="' + esc((on ? "Selected, " : "Select ") + x.line.name) + '"><span aria-hidden="true">' + (on ? "✓" : "") + "</span></button></div>";
     }
-    var lines = edLines(month).filter(matches);
+    var lines = edBudgetLines(month).filter(matches);
     var pin = null;
     if (lastId) {
       for (var i = 0; i < lines.length; i++) if (String(lines[i].line.id) === lastId) { pin = lines[i]; break; }
@@ -15243,8 +15269,9 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   }
   function edPickerHtml(month) {
     var nSel = (spendDraft.legs || []).filter(function (l) { return l.lineId; }).length;
+    var incPick = spendDraft && spendDraft.type === "income";
     return '<div class="ed-picker" role="dialog" aria-label="Budget items"><div class="sheet-top"><h3>Budget item</h3></div>' +
-      '<p class="caption ed-picker-hint">Check a budget item. Check more than one to split.</p>' +
+      '<p class="caption ed-picker-hint">' + (incPick ? "Check a paycheck. Nothing is selected until you choose one." : "Check a budget item. Check more than one to split.") + "</p>" +
       (edUi.capNote ? '<p class="caption ed-cap-note" role="status">Up to ' + ED_SPLIT_MAX + " items</p>" : "") +
       '<input type="search" class="ed-search" data-ed-in="q" placeholder="Search budget items" value="' + esc(edUi.q || "") + '">' +
       '<div class="ed-picker-list">' + edPickerRowsHtml(month) + "</div>" +
@@ -15273,19 +15300,14 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       '<label class="ed-row"><span class="lbl">' + (inc ? "From" : "Merchant") + '</span><input type="text" data-ed-in="payee" autocomplete="off" enterkeyhint="next" aria-label="' + (inc ? "From" : "Merchant") + '" value="' + esc(d.payee || "") + '"></label>' +
       '<div class="ed-row ed-amt-row"><span class="lbl">Amount</span><button type="button" class="ed-amt' + (edUi.pad ? " active" : "") + '" data-ed="pad" aria-label="' + esc(amtShown ? "Amount, " + amtShown : "Amount") + '"><span class="ed-amt-v' + (edAmtLen() > 10 ? " long" : "") + '">' + edAmountText() + "</span></button></div>" +
       '<label class="ed-row"><span class="lbl">Date</span><input type="date" data-ed-in="date" enterkeyhint="next" aria-label="Date" class="' + (dateVal ? "" : "ed-date-empty") + '" value="' + esc(dateVal) + '"></label></div>';
-    if (inc) {
-      h += '<label class="field">Income item<select data-ed-in="incomeId"><option value="">Next paycheck (auto)</option>' +
-        (month.incomes || []).map(function (i) { return '<option value="' + esc(i.id) + '"' + (String(d.incomeId) === String(i.id) ? " selected" : "") + ">" + esc(i.name || "Income") + "</option>"; }).join("") + "</select></label>";
-    } else {
-      h += edItemsHtml(month);
-    }
+    h += edItemsHtml(month);
     h += '<div class="ed-note' + (noteOpen ? " is-open" : "") + '"><button type="button" class="ed-add-note" data-ed="note-open" aria-expanded="' + (edUi.noteOpen ? "true" : "false") + '" aria-controls="ed-note-box"' + (edUi.noteOpen ? ' tabindex="-1" aria-hidden="true"' : "") + '>Add note</button>' +
       '<div class="ed-note-box" id="ed-note-box"' + (edUi.noteOpen ? "" : ' aria-hidden="true"') + '><label class="ed-row"><span class="lbl">Note</span><input type="text" name="note" data-ed-in="note" maxlength="200" autocomplete="off" enterkeyhint="done" aria-label="Note" tabindex="' + (edUi.noteOpen ? "0" : "-1") + '" value="' + esc(d.note || "") + '"></label></div></div>';
     if (edUi.err) h += '<p class="sheet-field-error ed-err" role="alert">' + esc(edUi.err) + "</p>";
     var gap = edSplitGap();
     h += "</div>" + edMerchHtml() + edPadHtml() +
       '<div class="ed-actions"><button type="submit" class="primary ed-save' + (gap ? " is-muted" : "") + '"' + (gap ? " disabled" : "") + ' aria-label="' + esc(gap ? gap.aria : "Save") + '">' + esc(gap ? gap.label : "Save") + "</button></div>";
-    if (edUi.picker && !inc) h += edPickerHtml(month);
+    if (edUi.picker) h += edPickerHtml(month);
     h += "</form>";
     var modal = document.getElementById("modal");
     modal.hidden = false;
@@ -15350,8 +15372,10 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     var h = '<div class="ed-itemsec ed-budget-card"><p class="ed-budget-h">Budget Item(s)</p>';
     h += '<div class="ed-filled">';
     picked.forEach(function (l, i) {
-      var f = findLine(month, l.lineId), nm = f && f.line ? f.line.name : "Item";
-      var rem = roundCents(remainingForLine(month, l.lineId, d.id || ""));
+      var incItem = d.type === "income" ? (month.incomes || []).filter(function (item) { return String(item.id) === String(l.lineId); })[0] : null;
+      var f = incItem ? null : findLine(month, l.lineId);
+      var nm = incItem ? (incItem.name || "Income") : (f && f.line ? f.line.name : "Item");
+      var rem = incItem ? roundCents((Number(incItem.amount) || 0) - receivedFor(month, incItem.id)) : roundCents(remainingForLine(month, l.lineId, d.id || ""));
       h += '<div class="ed-split-line"><button type="button" class="ed-split-minus" data-ed="unsplit" data-i="' + i + '" aria-label="' + esc("Remove " + nm) + '"><span class="ed-minus-ring" aria-hidden="true"></span></button>' +
         '<button type="button" class="ed-split-main" data-ed="picker"' +
         (sugg && i === 0 ? ' aria-label="' + esc(nm + ". " + suggWhy) + '"' : ' aria-label="' + esc("Budget item, " + nm) + '"') + '>' +
@@ -15360,7 +15384,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
         '<span class="ed-split-amt"><input type="text" inputmode="numeric" autocomplete="off" class="ed-row-amt mono" data-ed-leg="' + i + '" aria-label="Amount for ' + esc(nm) + '" value="' + esc(formatMoney(Number(l.amount) || 0, 2)) + '"></span></div>';
     });
     h += "</div>";
-    if (picked.length < ED_SPLIT_MAX) h += '<button type="button" class="ed-add-split" data-ed="add-split">Add Split</button>';
+    if (d.type !== "income" && picked.length < ED_SPLIT_MAX) h += '<button type="button" class="ed-add-split" data-ed="add-split">Add Split</button>';
     return h + "</div>";
   }
   /* Up to three previous merchants in a bar above Save (or the number pad). Prefix, then contains.
@@ -15456,23 +15480,30 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       var vv = window.visualViewport;
       var visH = vv ? vv.height : window.innerHeight;
       var host = sh.parentNode && sh.parentNode.getBoundingClientRect ? sh.parentNode.getBoundingClientRect() : { top: 0, height: visH };
-      var top = 0;
       var room = Math.round(Math.min(visH, host.height || visH));
-      var h = Math.max(220, room);
+      var picking = edUi && edUi.picker;
       sh.style.position = "absolute";
-      sh.style.top = top + "px";
+      sh.style.top = "auto";
       sh.style.left = "0";
       sh.style.right = "0";
-      sh.style.bottom = "auto";
+      sh.style.bottom = "0";
       sh.style.width = "100%";
-      sh.style.height = h + "px";
-      sh.style.maxHeight = h + "px";
       sh.style.transform = "none";
       sh.style.marginBottom = "0";
+      if (picking) {
+        var picker = sh.querySelector(".ed-picker");
+        var need = picker ? picker.offsetHeight : 320;
+        var ph = Math.max(220, Math.min(room, need + 2));
+        sh.style.height = ph + "px";
+        sh.style.maxHeight = ph + "px";
+      } else {
+        sh.style.height = "auto";
+        sh.style.maxHeight = room + "px";
+      }
       var ae = document.activeElement;
       var typing = !!(ae && sh.contains(ae) && ae.matches && ae.matches("input, select, textarea"));
       document.body.classList.toggle("ed-typing", typing);
-      if (edUi && edUi.pad && (typing || h < 560) && !sh.classList.contains("ed-out")) edCollapsePad();
+      if (edUi && edUi.pad && (typing || room < 560) && !sh.classList.contains("ed-out")) edCollapsePad();
       sheetKeepInFrame();
       var screen = document.getElementById("screen");
       if (screen && screen.scrollTop) screen.scrollTop = 0;
@@ -15701,7 +15732,15 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       edApplyAuto(month);
       return;
     }
-    if (a === "type") { spendDraft.type = b.getAttribute("data-type") === "income" ? "income" : "expense"; renderEdAdd(month); return; }
+    if (a === "type") {
+      spendDraft.type = b.getAttribute("data-type") === "income" ? "income" : "expense";
+      spendDraft.incomeId = "";
+      spendDraft.autoCat = false;
+      spendDraft.mappedFromHistory = false;
+      spendDraft.legs = [{ id: nextId(), categoryId: "", lineId: "", amount: 0, refund: 0, note: "" }];
+      renderEdAdd(month);
+      return;
+    }
     if (a === "pad") { edShowPad(); return; }
     if (a === "done") { edCollapsePad(); return; }
     if (a === "note-open") { edOpenNote(); return; }
@@ -15767,6 +15806,13 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       /* Checking a box keeps the picker open so another item can be checked. Done applies them. */
       edUi.multi = true;
       var parts = String(b.getAttribute("data-key")).split(":"), legs = (spendDraft.legs || []).filter(function (l) { return l.lineId; });
+      if (spendDraft.type === "income") {
+        var already = String(spendDraft.incomeId || "") === String(parts[1] || "");
+        spendDraft.incomeId = already ? "" : (parts[1] || "");
+        spendDraft.legs = [{ id: nextId(), categoryId: spendDraft.incomeId ? "income" : "", lineId: spendDraft.incomeId || "", amount: Number(spendDraft.amount) || 0, refund: 0, note: "" }];
+        if (!edPaintPicker(month)) renderEdAdd(month);
+        return;
+      }
       var has = legs.filter(function (l) { return l.lineId === parts[1]; })[0];
       edUi.capNote = false;
       if (!has && legs.length >= ED_SPLIT_MAX) { edUi.capNote = true; if (!edPaintPicker(month)) renderEdAdd(month); return; }
@@ -15831,6 +15877,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     var amt = Number(spendDraft.amount) || 0, legs = (spendDraft.legs || []).filter(function (l) { return l.lineId; });
     var err = "";
     if (!(amt > 0)) err = "Enter an amount.";
+    else if (spendDraft.type === "income" && !spendDraft.incomeId) err = "Choose a budget item.";
     else if (spendDraft.type !== "income" && !legs.length) err = "Choose a budget item.";
     else if (spendDraft.type !== "income" && edSplitGap()) err = "Split amounts must add up to " + formatMoney(amt, 2) + ".";
     if (err) { e.preventDefault(); e.stopImmediatePropagation(); edUi.err = err; renderEdAdd(); return; }
@@ -15855,9 +15902,9 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
         amount: txTotal(tx),
         legs: isIncomeTx(tx) ? [{
           id: nextId(),
-          categoryId: "",
-          lineId: "",
-          amount: 0,
+          categoryId: tx.incomeId ? "income" : "",
+          lineId: tx.incomeId || "",
+          amount: txTotal(tx),
           refund: 0,
           note: ""
         }] : txLegs(tx).map(function (leg) {
@@ -15939,19 +15986,6 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       }).join("") + "</div>";
   }
 
-  function incomeLineOptions(month, selectedId) {
-    var html = '<label class="field">Income line<select name="incomeId">';
-    var auto = nextOpenIncomeLine(month, spendDraft && spendDraft.id);
-    html += '<option value=""' + (!selectedId ? " selected" : "") + ">" +
-      esc(auto ? "Next paycheck not fully received (auto · " + (auto.name || "Income") + ")" : "Next paycheck not fully received (auto)") + "</option>";
-    (month.incomes || []).forEach(function (item) {
-      html += '<option value="' + esc(item.id) + '"' + (String(item.id) === String(selectedId) ? " selected" : "") + ">" +
-        esc((item.name || "Income") + " · planned " + money(item.amount) + " · received " + money(receivedFor(month, item.id))) +
-        "</option>";
-    });
-    return html + "</select></label>";
-  }
-
   function refundKindSelectHtml(kind) {
     var opts = [
       ["", "No refund"],
@@ -15985,9 +16019,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
         spendAmountAccessoryHtml(month, true) +
         field("Amount", "amount", String(spendDraft.amount), "number") +
         field("Date", "date", spendDraft.date, "date") +
-        incomeLineOptions(month, spendDraft.incomeId) +
-        field("Note", "note", spendDraft.note || "") +
-        '<p class="caption">Income counts toward this line’s Received. Leave the line on auto and it goes to the next paycheck that isn’t fully received. It never counts as spending and doesn’t change envelopes.</p>';
+        field("Note", "note", spendDraft.note || "");
     } else {
       var kind = spendDraft.refundKind || "";
       var split = true; // Expenses always use the checklist (1 checked = normal, 2+ = split)
@@ -16074,7 +16106,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     var d = spendDraft, inc = d.type === "income", names = [];
     if (inc) {
       var il = (month.incomes || []).filter(function (x) { return String(x.id) === String(d.incomeId); })[0];
-      names.push(il ? (il.name || "Income") : "Next paycheck (auto)");
+      names.push(il ? (il.name || "Income") : "No paycheck chosen");
     } else (d.legs || []).forEach(function (leg) {
       var f = leg.lineId ? findLine(month, leg.lineId) : null;
       if (f) names.push(f.line.name || f.cat.name || "Envelope");
@@ -16342,7 +16374,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   function openEditSpend(tx, month) {
     fillSpendDraft(tx);
     if (spendDraft) spendDraft.txAt = txStorageAt(month && month.transactions, tx);
-    if (!spendDraft || spendDraft.type === "income" || spendDraft.refundKind) {
+    if (!spendDraft || spendDraft.refundKind) {
       renderSpendSheet(month);
       return;
     }
@@ -20297,7 +20329,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   }
 
   /* V37.5.14 Profile › Data: Excel, PDF report, full backup / restore (all local) ---- */
-  var APP_VERSION = "37.5.167";
+  var APP_VERSION = "37.5.168";
   /* Feedback is a plain mailto: the user's own email app sends it; nothing is tracked or sent by the app. */
   function feedbackMailto() {
     var body = "What were you doing?\n\n\nWhat happened?\n\n\nWhat did you expect?\n\n";
@@ -21515,8 +21547,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   var LEAF_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.5l1.7 4 2.6-1.4-.6 4.6 3.6-2.2-.8 3.6 3.5.6-2.8 2.6 1.4 1.5-4.6.6.5 2.3-3.6-1.5-.3 3.3h-1.2l-.3-3.3-3.6 1.5.5-2.3-4.6-.6 1.4-1.5-2.8-2.6 3.5-.6-.8-3.6 3.6 2.2-.6-4.6 2.6 1.4z" fill="#C85A26"/>' +
     '<path d="M12 22.6V7M12 14l-4.2-3.6M12 14l4.2-3.6M12 17.6l-5-1.4M12 17.6l5-1.4" stroke="#8A3414" stroke-width=".8" stroke-linecap="round" fill="none"/></svg>';
   var LEAF2_SVG = LEAF_SVG.replace('#C85A26', '#D9A441').replace('#8A3414', '#8C6418');
-  var SNOW_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#8FB4D4" stroke-width="1.7" stroke-linecap="round"><path d="M12 2.2v19.6M4.2 7.1l15.6 9.8M19.8 7.1L4.2 16.9"/></g><circle cx="12" cy="12" r="1.5" fill="#F7FBFF"/></svg>';
-  var SNOW2_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#B7D0E6" stroke-width="1.7" stroke-linecap="round"><path d="M12 3v18M5.2 6.4l13.6 11.2M18.8 6.4L5.2 17.6"/></g><circle cx="12" cy="12" r="1.3" fill="#fff"/></svg>';
+  var SNOW_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#E6BE4F" stroke-width="1.7" stroke-linecap="round"><path d="M12 2.2v19.6M4.2 7.1l15.6 9.8M19.8 7.1L4.2 16.9"/></g><circle cx="12" cy="12" r="1.5" fill="#C4A15A"/></svg>';
   var PUMPKIN_SVG = '<svg viewBox="0 0 26 22" aria-hidden="true"><ellipse cx="7.6" cy="13.4" rx="6" ry="7" fill="#C9661F"/><ellipse cx="18.4" cy="13.4" rx="6" ry="7" fill="#C9661F"/>' +
     '<ellipse cx="13" cy="13.4" rx="5.6" ry="7.6" fill="#E3832F"/><path d="M13 6.2v14.6M9 7.2c-1.6 3.6-1.6 9 0 12.4M17 7.2c1.6 3.6 1.6 9 0 12.4" stroke="#B5561A" stroke-width=".8" fill="none"/>' +
     '<path d="M12.2 6.6c-.2-2 .2-3.6 1.6-5l1.3.9c-1 1.2-1.3 2.4-1.2 4.1z" fill="#5C4A24"/><path d="M14.4 3.2c2.2-1.6 4.8-1.2 6 .4-2.2 1.2-4.2 1.1-6-.4z" fill="#5E7F34"/></svg>';
@@ -21540,9 +21571,8 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       var c = ["#A4521C", "#8E3320", "#B07A1E", "#6E3A18"][i % 4];
       return '<svg viewBox="0 0 20 20" width="100%" height="100%"><path d="M10 1C6 5 3 8 4 12c1 3 4 5 6 7 2-2 5-4 6-7 1-4-2-7-6-11z" fill="' + c + '"/><path d="M10 4v15" stroke="rgba(40,20,8,.45)" stroke-width=".8"/></svg>';
     },
-    snow: function (i) {
-      var fill = i % 5 === 0 ? "rgba(196,161,90,.85)" : "rgba(255,255,255,.92)";
-      return '<svg viewBox="0 0 20 20" width="100%" height="100%"><path d="M10 1.5v17M2.2 5.5l15.6 9M17.8 5.5L2.2 14.5" stroke="' + fill + '" stroke-width="1.4" stroke-linecap="round"/><circle cx="10" cy="10" r="1.3" fill="' + fill + '"/></svg>';
+    snow: function () {
+      return '<svg viewBox="0 0 20 20" width="100%" height="100%"><path d="M10 1.5v17M2.2 5.5l15.6 9M17.8 5.5L2.2 14.5" stroke="#E6BE4F" stroke-width="1.4" stroke-linecap="round"/><circle cx="10" cy="10" r="1.3" fill="#C4A15A"/></svg>';
     }
   };
   var HOLLY_SVG = '<svg viewBox="0 0 28 22" aria-hidden="true"><path d="M6 14c-4-2-5-8-2-10 3 1 5 5 6 8-2 1-3 2-4 2z" fill="#1F6B4A"/><path d="M22 14c4-2 5-8 2-10-3 1-5 5-6 8 2 1 3 2 4 2z" fill="#174E36"/><circle cx="11" cy="15" r="2.1" fill="#A33B45"/><circle cx="15.2" cy="13.4" r="2.1" fill="#A33B45"/><circle cx="13.2" cy="17.2" r="1.8" fill="#C4A15A"/></svg>';
@@ -21578,12 +21608,10 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       phone.insertBefore(fx, phone.firstChild);
     }
     fx.setAttribute("data-kind", kind);
-    var h = "", n = 18;
+    var h = "", n = 36;
     for (var i = 0; i < n; i++) {
-      var x = Math.round((i + 0.5) * 100 / n + ((i * 7) % 5) - 2);
-      var size = 18 + (i * 7) % 13, dur = 9 + (i * 5) % 8, delay = -((i * 2.9) % dur);
-      var sway = (i % 2 ? 1 : -1) * (16 + (i * 3) % 14), spin = (i % 3 ? 1 : -1) * (240 + (i * 37) % 200);
-      h += '<span class="season-fx-p" style="left:' + x + "%;width:" + size + "px;height:" + size + "px;--fx-dur:" + dur + "s;--fx-delay:" + delay.toFixed(1) + "s;--fx-sway:" + sway + "px;--fx-spin:" + spin + 'deg;--fx-top:' + ((i * 11) % 80) + '%">' + SEASON_FX_GLYPHS[kind](i) + "</span>";
+      var m = fallSchedule(i);
+      h += '<span class="season-fx-p" style="left:' + m.left + "%;width:" + m.size + "px;height:" + m.size + "px;--fx-dur:" + m.dur + "s;--fx-delay:" + m.delay + "s;--fx-sway:" + m.sway + "px;--fx-spin:" + m.spin + 'deg;--fx-top:' + ((i * 11) % 80) + '%">' + SEASON_FX_GLYPHS[kind](i) + "</span>";
     }
     fx.innerHTML = h;
     seasonFxClock(fx);
@@ -21592,7 +21620,20 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
    * Normal speed, then a slower fall, then the pieces fade and the loop stops.
    * The clock starts the first time this page shows a falling season. Tab switches
    * do not restart it. A hidden tab does not spend the clock. */
-  var SEASON_FX_TIMING = { normalMs: 5000, slowMs: 30000, easeMs: 1500, fadeMs: 2500, slowRate: 0.28 };
+  /* Opening burst, then only fewer pieces, faded out by about 7s. */
+  var SEASON_FX_TIMING = { normalMs: 4000, slowMs: 1200, easeMs: 400, fadeMs: 1000, slowRate: 1 };
+  var FX_GAP_MS = 30000;
+  var fxBurstOn = false;
+  function fxLastAt() {
+    try { return Number(localStorage.getItem("PaperTrail.fxLastRun")) || 0; } catch (e) { return 0; }
+  }
+  function fxCooling() {
+    var last = fxLastAt();
+    return last > 0 && Date.now() - last < FX_GAP_MS;
+  }
+  function fxMarkRun() {
+    try { localStorage.setItem("PaperTrail.fxLastRun", String(Date.now())); } catch (e) {}
+  }
   var seasonFxSeen = null, seasonFxTimer = null, seasonFxDone = false;
   function seasonFxTiming() {
     var t = {
@@ -21607,18 +21648,18 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   }
   function seasonFxPhase(seen, t) {
     var slowAt = t.normalMs, holdAt = t.normalMs + t.easeMs, stopAt = t.normalMs + t.slowMs, deadAt = stopAt + t.fadeMs;
-    if (seen < slowAt) return { rate: 1, fade: false, dead: false };
+    if (seen < slowAt) return { rate: 1, fade: false, dead: false, drop: false, behind: false };
     if (seen < holdAt) {
       var u = (seen - slowAt) / t.easeMs, e = u * u * (3 - 2 * u);
-      return { rate: 1 + (t.slowRate - 1) * e, fade: false, dead: false };
+      return { rate: 1 + (t.slowRate - 1) * e, fade: false, dead: false, drop: false, behind: false };
     }
-    if (seen < stopAt) return { rate: t.slowRate, fade: false, dead: false };
-    if (seen < deadAt) return { rate: t.slowRate * (1 - (seen - stopAt) / t.fadeMs), fade: true, dead: false };
-    return { rate: 0, fade: true, dead: true };
+    if (seen < stopAt) return { rate: t.slowRate, fade: false, dead: false, drop: false, behind: false };
+    if (seen < deadAt) return { rate: t.slowRate * (1 - (seen - stopAt) / t.fadeMs), fade: true, dead: false, drop: false, behind: false };
+    return { rate: 0, fade: true, dead: true, drop: false, behind: false };
   }
   function seasonFxApply(fx, phase) {
     if (!fx) return;
-    fx.classList.toggle("fx-stop", !!phase.fade);
+    fx.classList.toggle("fx-stop", !!(phase.fade || phase.dead));
     fx.classList.toggle("fx-dead", !!phase.dead);
     fx.setAttribute("data-fx-seen", String(Math.round(seasonFxSeen || 0)));
     fx.setAttribute("data-fx-rate", phase.dead ? "0" : String(Math.round(phase.rate * 100) / 100));
@@ -21678,9 +21719,16 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     seasonLightsApply(phase);
   }
   function seasonFxClock(fx) {
-    if (seasonFxDone) { seasonFxApply(fx, seasonFxPhase(seasonFxSeen || 0, seasonFxTiming())); return; }
     if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (seasonFxDone) { seasonFxApply(fx, seasonFxPhase(seasonFxSeen || 0, seasonFxTiming())); return; }
     if (seasonFxTimer) { seasonFxApply(fx, seasonFxPhase(seasonFxSeen || 0, seasonFxTiming())); return; }
+    if (fxCooling()) {
+      seasonFxDone = true;
+      if (fx) { fx.innerHTML = ""; fx.classList.add("fx-stop"); fx.classList.add("fx-dead"); }
+      return;
+    }
+    fxMarkRun();
+    fxBurstOn = true;
     seasonFxSeen = 0;
     var step = 200;
     seasonFxApply(fx, seasonFxPhase(0, seasonFxTiming()));
@@ -21702,6 +21750,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     if (!pop || pop.hidden) return;
     var toggle = e.target.closest && e.target.closest('[data-act="bar-menu"]');
     if (toggle) return;
+    if (e.target.closest && e.target.closest('[data-act="menu-display"]')) return;
     pop.hidden = true;
     var btn = document.querySelector('[data-act="bar-menu"]');
     if (btn) btn.setAttribute("aria-expanded", "false");
@@ -22056,7 +22105,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     /* A transaction stays until Save or Delete: no ✕ and no Cancel. Other sheets keep both. */
     var lockTx = saveAct === "save-spend-sheet";
     modal.innerHTML =
-      '<form class="sheet" data-act="' + saveAct + '">' +
+      '<form class="sheet' + (lockTx ? " sheet-fit" : "") + '" data-act="' + saveAct + '">' +
       /* Sticky top bar with a close X so long sheets (budget line, category, income) close without scrolling; bottom Cancel stays. */
       '<div class="sheet-top"><h3>' + esc(title) + "</h3>" +
       (lockTx ? "" : '<button type="button" class="sheet-x" data-act="close-modal" aria-label="Close">✕</button>') +
@@ -23376,6 +23425,8 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     } else if (act === "sav-pay-link") {
       openItTrueSetup();
     } else if (act === "it-true-setup" || act === "it-true-manual") {
+      document.body.classList.remove("ed-add-open");
+      document.body.classList.remove("tx-editor-open");
       openGuidedPay();
     } else if (act === "it-true-flat") {
       openItTrueManual();
@@ -23812,7 +23863,16 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
           if (item) { try { item.focus(); } catch (err) {} }
         }
       }
-    } else if (act === "open-settings" || act === "open-profile") openProfile();
+    } else if (act === "menu-display") {
+      var displayBox = document.getElementById("menu-display");
+      if (displayBox) {
+        var showDisplay = displayBox.hidden;
+        displayBox.hidden = !showDisplay;
+        actEl.setAttribute("aria-expanded", showDisplay ? "true" : "false");
+      }
+    } else if (act === "stamp-sheet") openStampSheet();
+    else if (act === "stamp-collection") openStampCollection();
+    else if (act === "open-settings" || act === "open-profile") openProfile();
     else if (act === "copy-month") copyBudgetOntoNext();
     else if (act === "copy-last-month") copyLastMonthOntoCurrent();
     else if (act === "start-fresh") openStartFresh();
@@ -23860,6 +23920,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       saveState();
       render();
     } else if (act === "toggle-budget-card") {
+      if (budgetAllOpen()) return;
       var cardId = actEl.getAttribute("data-id") || "";
       budgetCardOpen = budgetCardOpen === cardId ? "" : cardId;
       state.budgetIncomeOpen = budgetCardOpen === "income";
@@ -23899,6 +23960,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       render();
     } else if (act === "envelope-mode") {
       state.envelopeMode = actEl.getAttribute("data-mode") || "remaining";
+      if (state.envelopeMode !== "planned") budgetCardOpen = "";
       saveState();
       render();
     } else if (act === "open-envelope") {
@@ -24641,12 +24703,15 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       if (spendDraft.type === "income") {
         var incAmount = Number(spendDraft.amount) || 0;
         var incLine = (month.incomes || []).filter(function (item) { return String(item.id) === String(spendDraft.incomeId); })[0];
-        // No line picked → quietly the next paycheck that isn't fully received.
-        if (!incLine && !spendDraft.incomeId) incLine = nextOpenIncomeLine(month, spendDraft.id);
+        if (!incLine) {
+          var pickedInc = (spendDraft.legs || []).filter(function (leg) { return leg.lineId; })[0];
+          if (pickedInc) incLine = (month.incomes || []).filter(function (item) { return String(item.id) === String(pickedInc.lineId); })[0];
+          if (incLine) spendDraft.incomeId = incLine.id;
+        }
         if (!(incAmount > 0) || !incLine) {
-          spendDraft.error = !(incAmount > 0) ? "Enter an amount greater than $0."
-            : "Every paycheck this month is fully received — pick an income line or add a paycheck.";
-          renderSpendSheet(month);
+          spendDraft.error = !(incAmount > 0) ? "Enter an amount greater than $0." : "Choose a budget item.";
+          if (edUi) { edUi.err = spendDraft.error; renderEdAdd(month); }
+          else renderSpendSheet(month);
           return;
         }
         if (incAmount > MONEY_MAX) {
