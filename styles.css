@@ -217,6 +217,16 @@ button {
 .rust, .berry { color: var(--danger); }
 .ink { color: var(--ink); }
 
+button.stamp { appearance: none; -webkit-appearance: none; background: transparent; cursor: pointer; font: inherit; color: var(--stamp); }
+.stamp-sheet { height: auto; max-height: min(78vh, 640px); }
+.stamp-sheet-lead { margin: 8px 4px 14px; font-family: var(--serif); font-size: calc(18px * var(--fs-scale)); color: var(--ink); }
+.stamp-collect-btn { display: block; width: 100%; margin: 0 0 14px; }
+.stamp-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px 8px; margin: 4px 0 16px; }
+.stamp-cell { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.stamp-cell .stamp { transform: none; }
+.stamp-cell figcaption { font-size: calc(12px * var(--fs-scale)); color: var(--muted); text-align: center; }
+.ed-pay-note { margin: 6px 12px 0; }
+.ed-pay-link { display: block; width: calc(100% - 24px); margin: 8px 12px 4px; padding: 10px 12px; border: 1px dashed var(--moss); border-radius: 10px; background: transparent; color: var(--moss); font: 650 calc(14px * var(--fs-scale)) var(--ui); text-align: left; cursor: pointer; }
 .stamp {
   flex-shrink: 0;
   font-family: var(--serif);
@@ -4255,6 +4265,7 @@ body.tx-editor-open .modal:not(.wrap-open) {
   background: var(--paper);
 }
 body.sheet-nav-hide .modal:not(.wrap-open) { align-items: stretch; }
+body.ed-add-open .modal:not(.wrap-open) { align-items: flex-end; background: rgba(36, 31, 26, 0.28); }
 body.sheet-nav-hide .modal:not(.wrap-open) > .sheet:not(.ed-add),
 body.sheet-nav-hide .modal:not(.wrap-open) > form.sheet:not(.ed-add) {
   flex: 1 1 auto;
@@ -4273,6 +4284,13 @@ body.sheet-nav-hide .sheet:not(.ed-add) > .sheet-scroll {
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
 }
+body.sheet-nav-hide .modal:not(.wrap-open) > form.sheet.sheet-fit {
+  flex: 0 1 auto;
+  height: auto;
+  max-height: 100%;
+  margin-top: auto;
+}
+body.sheet-nav-hide .sheet.sheet-fit > .sheet-scroll { flex: 0 1 auto; }
 body.sheet-nav-hide .sheet:not(.ed-add) > .sheet-actions,
 .inc-item > .ed-actions {
   flex: none;
@@ -5005,7 +5023,8 @@ button.left-to-budget { display: block; width: calc(100% - 32px); border: 0; bac
 .b-card-head-row .b-card-head { flex: 1; width: auto; }
 .b-card-amt { margin-left: auto; border: 0; background: transparent; padding: 6px 2px; min-height: 44px; font: 650 calc(18px * var(--fs-scale)) var(--ui); font-variant-numeric: tabular-nums; cursor: pointer; color: inherit; }
 .budget-stage { position: relative; }
-.budget-leaves { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 0; }
+.budget-leaves { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 0; transition: opacity .4s ease; }
+.budget-leaves.fall-fade { opacity: 0; }
 .b-leaf { position: absolute; top: -30px; width: 16px; height: 16px; pointer-events: none; animation: b-leaf-fall 3s linear forwards; }
 .b-leaf.b-snow { width: 14px; height: 14px; }
 .b-leaf svg { width: 100%; height: 100%; display: block; }
@@ -5568,7 +5587,7 @@ input.money-fixed{width:100%;max-width:100%;box-sizing:border-box;font-variant-n
 .sheet.ed-add{display:flex;flex-direction:column;overflow:hidden;padding-bottom:0}
 .sheet.ed-add .ed-head{flex:none}
 .ed-delete-x{color:var(--danger)}
-.sheet.ed-add .ed-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overflow-anchor:none}
+.sheet.ed-add .ed-scroll{flex:0 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overflow-anchor:none}
 .sheet.ed-add .ed-actions{flex:none;margin:0 -12px;padding:8px 12px calc(8px + env(safe-area-inset-bottom));background:var(--paper);border-top:1px solid var(--rule);z-index:4}
 .sheet.ed-add .ed-actions .ed-save,
 .inc-item .ed-actions .ed-save{margin:0;width:100%;min-height:48px;padding:13px 16px;border-radius:999px;border:1px solid var(--moss);background:var(--moss);color:#f7f4ee;font:600 calc(16px * var(--fs-scale)) var(--ui);box-sizing:border-box}
@@ -5600,7 +5619,7 @@ input.money-fixed{width:100%;max-width:100%;box-sizing:border-box;font-variant-n
 @media (prefers-reduced-motion:reduce){.sheet.ed-add.ed-enter,.sheet.ed-add.ed-out,.ed-picker{animation:none}}
 body.ed-add-open,body.ed-add-open #screen{overflow:hidden;overscroll-behavior:none}
 body.ed-add-open .modal:not(.wrap-open){align-items:stretch;justify-content:flex-start;overflow:hidden;overscroll-behavior:contain}
-.sheet.ed-add{position:absolute;top:0;left:0;right:0;bottom:0;width:100%;max-height:none;overscroll-behavior:contain}
+.sheet.ed-add{position:absolute;top:auto;left:0;right:0;bottom:0;width:100%;height:auto;max-height:100%;overscroll-behavior:contain}
 .sheet.ed-add .ed-scroll,.sheet.ed-add .ed-picker,.sheet.ed-add .ed-picker-list{overscroll-behavior:contain}
 .sheet.ed-add input,.sheet.ed-add select,.sheet.ed-add textarea,.sheet.ed-add .ed-search{font-size:16px !important}
 .sheet.ed-add .ed-head{margin-top:0;margin-bottom:0}
@@ -5952,7 +5971,7 @@ body.ed-add-open .modal:not(.wrap-open) { bottom: 0; }
 .ed-picker .ed-name-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; min-width: 0; max-width: 100%; }
 .ed-item-label { min-width: 0; overflow: visible; text-overflow: clip; white-space: normal; font-size: calc(16px * var(--fs-scale)); font-weight: 400; line-height: 1.25; }
 .ed-last-used { flex: none; color: var(--muted); font-size: calc(11px * var(--fs-scale)); font-weight: 500; letter-spacing: 0; }
-.sheet.ed-add .ed-picker { padding-bottom: 0; }
+.sheet.ed-add .ed-picker { top: 0; right: 0; bottom: auto; left: 0; height: auto; max-height: min(78vh, 640px); padding-bottom: 0; }
 .sheet.ed-add .ed-picker-list { padding-bottom: 12px; }
 .sheet.ed-add .ed-picker-foot { margin: 0 -16px; padding: 10px 16px 16px; background: var(--paper); z-index: 2; }
 .ed-picker .ed-item .ed-rem { display: block; margin: 2px 0 0; text-align: left; white-space: normal; font-size: 12px; font-weight: 400; color: var(--muted); line-height: 1.3; }
@@ -6139,6 +6158,8 @@ body.fx-paused .season-santa { animation-play-state: paused; }
 .bar-menu .icon-btn svg { width: 22px; height: 22px; }
 .bar-menu-pop { position: absolute; right: 0; top: calc(100% + 6px); z-index: 40; min-width: 210px; max-width: min(280px, calc(100vw - 24px)); background: var(--card); color: var(--ink); border: 1px solid var(--rule); border-radius: 12px; box-shadow: 0 12px 28px rgba(0,0,0,.14); padding: 6px; display: flex; flex-direction: column; }
 .bar-menu-pop[hidden] { display: none; }
+.bar-menu-display { display: flex; flex-direction: column; margin: 0 0 2px 8px; padding-left: 8px; border-left: 2px solid var(--rule); }
+.bar-menu-display[hidden] { display: none; }
 .bar-menu-pop button { min-height: 44px; text-align: left; border: 0; background: transparent; color: inherit; font: inherit; padding: 8px 10px; border-radius: 8px; cursor: pointer; }
 .bar-menu-pop button:disabled { opacity: .5; cursor: default; }
 .bar-menu-pop button:focus-visible, .bar-menu .icon-btn:focus-visible { outline: 2px solid var(--moss); outline-offset: 2px; }
@@ -6167,6 +6188,6 @@ body.night .ed-pad .ed-done { color: rgb(18, 19, 21); }
 @media (prefers-reduced-motion: reduce){.reserves-card .chev{transition:none}}
 .dash-snap + .dash-streak{margin:-4px 4px 12px;justify-content:center}
 /* Shared falling-season end: fade, then drop the animation so it costs nothing. */
-.season-fx-p { transition: opacity 2.5s ease; }
+.season-fx-p { transition: opacity .4s ease; }
 .season-fx.fx-stop .season-fx-p { opacity: 0; }
 .season-fx.fx-dead .season-fx-p { animation: none; will-change: auto; opacity: 0; }
