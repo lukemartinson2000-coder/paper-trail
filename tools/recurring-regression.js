@@ -156,6 +156,52 @@ function bookFrom(raw) {
     if (coffee.join(",") !== "2026-03-20,2026-03-27") fail.push("weekly catch-up " + coffee.join(","));
     if (first.txs.filter((t) => t.recurId === "gym").length !== 1) fail.push("gym duplicate survived");
 
+    const deck0 = await ev(`(() => {
+      const card = document.querySelector(".recur-deck-card");
+      if (!card) return null;
+      return {
+        who: (card.querySelector(".recur-deck-who") || {}).textContent || "",
+        amt: (card.querySelector(".recur-deck-amt") || {}).textContent || "",
+        count: (card.querySelector(".recur-deck-count") || {}).textContent || "",
+        k: (card.querySelector(".recur-deck-k") || {}).textContent || "",
+        meta: [...card.querySelectorAll(".recur-deck-meta")].map((n) => n.textContent).join(" | "),
+        pencil: !!card.querySelector("[data-act=recur-deck-edit]"),
+        yes: !!card.querySelector(".recur-deck-round.is-yes"),
+        inline: document.querySelectorAll(".recur-card").length
+      };
+    })()`);
+    console.log("deck", JSON.stringify(deck0));
+    if (!deck0 || deck0.who !== "Rent" || deck0.count !== "1 of 2" || deck0.k !== "Recurring") fail.push("deck stack " + JSON.stringify(deck0));
+    if (!deck0.pencil || !deck0.yes || deck0.inline) fail.push("deck controls " + JSON.stringify(deck0));
+    if (deck0.meta.indexOf("Groceries") < 0 || deck0.meta.indexOf("Monthly") < 0) fail.push("deck meta " + deck0.meta);
+    await shot("recur-deck-stack.png");
+    await ev(`document.querySelector("[data-act=recur-deck-edit]").click()`);
+    await sleep(250);
+    const editTitle = await ev(`(() => ({
+      title: (document.querySelector("#modal h3") || {}).textContent || "",
+      submit: (document.querySelector('#modal form.sheet button[type="submit"]') || {}).textContent || ""
+    }))()`);
+    if (editTitle.title !== "Edit before confirming" || editTitle.submit !== "Confirm") fail.push("pencil edit " + JSON.stringify(editTitle));
+    await shot("recur-edit.png");
+    await ev(`document.querySelector("[data-act=close-modal]").click()`);
+    await sleep(200);
+    if (!(await ev(`!!document.querySelector(".recur-deck")`))) fail.push("cancel closed the deck");
+    await ev(`document.querySelector(".recur-deck-round.is-yes").click()`);
+    await sleep(450);
+    const one = await ev(`(() => {
+      const card = document.querySelector(".recur-deck-card");
+      if (!card) return null;
+      return { who: (card.querySelector(".recur-deck-who") || {}).textContent || "", count: (card.querySelector(".recur-deck-count") || {}).textContent || "" };
+    })()`);
+    console.log("one", JSON.stringify(one));
+    if (!one || one.who !== "Spotify" || one.count) fail.push("single card " + JSON.stringify(one));
+    const rentPosted = (await readBook()).txs.filter((t) => t.recurId === "rent" && t.recurDue === "2026-03-31" && !t.autoAdded);
+    if (rentPosted.length !== 1) fail.push("check did not confirm March rent " + rentPosted.length);
+    await shot("recur-deck-one.png");
+    await ev(`document.querySelector("[data-act=recur-deck-later]").click()`);
+    await sleep(150);
+    if (await ev(`!!document.querySelector(".recur-deck")`)) fail.push("later did not dismiss the deck");
+
     await ev(`document.querySelector('[data-act=add-spend]').click()`);
     await sleep(250);
     await ev(`document.querySelector('[data-ed-in=recur]').click()`);
@@ -170,21 +216,18 @@ function bookFrom(raw) {
 
     await ev(`document.querySelector('.tab[data-tab=spend]').click()`);
     await sleep(300);
+    if (await ev(`!!document.querySelector(".recur-deck")`)) {
+      await ev(`document.querySelector("[data-act=recur-deck-later]").click()`);
+      await sleep(150);
+    }
     const badge = await ev(`(document.querySelector('.tab-badge') || {}).textContent || ''`);
+    const nudge = await ev(`(document.querySelector('.recur-open-row') || {}).textContent || ''`);
     const cards = await ev(`document.querySelectorAll('.recur-card').length`);
-    console.log("badge", badge, "cards", cards);
-    if (badge !== "2") fail.push("pending badge " + badge);
-    if (cards !== 2) fail.push("ready cards " + cards);
-    await ev(`document.querySelector('.recur-ready').scrollIntoView({block:'start'})`);
-    await sleep(80);
-    await shot("recur-ready.png");
-    await ev(`[...document.querySelectorAll('.recur-card')].find((c) => /Rent/.test(c.textContent)).querySelector('[data-act=recur-edit-pending]').click()`);
-    await sleep(250);
-    const editTitle = await ev(`(document.querySelector('#modal h3') || {}).textContent || ''`);
-    if (editTitle !== "Edit before confirming") fail.push("edit sheet " + editTitle);
-    await shot("recur-edit.png");
-    await ev(`document.querySelector('[data-act=close-modal]').click()`);
-    await sleep(200);
+    console.log("badge", badge, "nudge", nudge, "cards", cards);
+    if (badge !== "1") fail.push("pending badge " + badge);
+    if (!/1 to confirm/.test(nudge)) fail.push("nudge row " + nudge);
+    if (cards) fail.push("inline ready cards still present");
+    await shot("recur-tab.png");
 
     await ev(`document.querySelector('[data-act=prev-month]').click()`);
     await sleep(150);
@@ -204,7 +247,7 @@ function bookFrom(raw) {
     await sleep(250);
     const rows = await ev(`[...document.querySelectorAll('.recur-row')].map((r) => r.textContent.replace(/\\s+/g, ' ').trim())`);
     console.log("list", rows);
-    if (!rows || !rows.some((t) => /Rent/.test(t) && /Monthly/.test(t) && /03\/31\/2026/.test(t))) fail.push("recurring list " + JSON.stringify(rows));
+    if (!rows || !rows.some((t) => /Rent/.test(t) && /Monthly/.test(t) && /04\/30\/2026/.test(t))) fail.push("recurring list " + JSON.stringify(rows));
     await shot("recur-list.png");
     const beforeStop = (await readBook()).txs.filter((t) => t.recurId === "rent").length;
     await ev(`[...document.querySelectorAll('.recur-row')].find((r) => /Rent/.test(r.textContent)).querySelector('[data-act=recur-stop]').click()`);
@@ -223,6 +266,22 @@ function bookFrom(raw) {
       await ev(`document.querySelector('[data-act=next-month]').click()`);
       await sleep(150);
     }
+    if (await ev(`!!document.querySelector(".recur-deck")`)) {
+      await ev(`document.querySelector("[data-act=recur-deck-later]").click()`);
+      await sleep(120);
+    }
+    await ev(`([...document.querySelectorAll('.b-card-name')].find((n) => n.textContent.trim() === 'Income') || document.body).click()`);
+    await sleep(200);
+    const incomeRows = await ev(`(() => {
+      const card = [...document.querySelectorAll('.b-card')].find((c) => ((c.querySelector('.b-card-name') || {}).textContent || '').trim() === 'Income');
+      if (!card) return null;
+      return { inputs: card.querySelectorAll('.line-inline').length, names: card.querySelectorAll('button.line-name').length, text: card.innerText.slice(0, 180) };
+    })()`);
+    console.log("income", JSON.stringify(incomeRows));
+    if (!incomeRows || incomeRows.inputs || !incomeRows.names) fail.push("income rows " + JSON.stringify(incomeRows));
+    await ev(`([...document.querySelectorAll('.b-card')].find((c) => ((c.querySelector('.b-card-name') || {}).textContent || '').trim() === 'Income') || document.body).scrollIntoView({block:'start'})`);
+    await sleep(80);
+    await shot("starter-income.png");
     await ev(`([...document.querySelectorAll('.b-card-name')].find((n) => n.textContent.trim() === 'Food') || document.body).click()`);
     await sleep(250);
     const starter = await ev(`(() => {
@@ -242,11 +301,14 @@ function bookFrom(raw) {
     if (!starter.add || starter.add.indexOf("Add item") < 0) fail.push("add item missing");
     await ev(`(document.querySelector('.line-edit-note') || document.body).scrollIntoView({block:'center'})`);
     await sleep(80);
-    await shot("starter-after.png");
+    await shot("starter-expense.png");
 
     await ev(`document.querySelector('.tab[data-tab=spend]').click()`);
     await sleep(250);
-    await ev(`[...document.querySelectorAll('.recur-card')].find((c) => /Spotify/.test(c.textContent)).querySelector('[data-act=recur-confirm]').click()`);
+    if (!(await ev(`!!document.querySelector(".recur-deck-card")`))) fail.push("transactions tab did not reopen the deck");
+    await ev(`document.querySelector("[data-act=recur-deck-edit]").click()`);
+    await sleep(200);
+    await ev(`document.querySelector('#modal form.sheet button[type="submit"]').click()`);
     await sleep(300);
     const confirmed = await readBook();
     const spot = confirmed.txs.filter((t) => t.recurId === "spotify");

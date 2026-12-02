@@ -4945,12 +4945,26 @@ body.night .sg-grid td.sg-goalcol.empty { color: color-mix(in srgb, var(--gold) 
 .tab-badge { position: absolute; top: 4px; left: calc(50% + 6px); min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px;
   background: #b3261e; color: #fff; font-size: calc(11px * var(--fs-scale)); font-weight: 700; line-height: 18px; text-align: center; }
 .tab-badge.is-pending { background: var(--moss); }
-.recur-ready { margin: 8px 0 12px; }
-.recur-card { margin: 0 0 8px; padding: 12px; border: 1px solid var(--rule); border-radius: 14px; background: var(--card); }
-.recur-card-top { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; font-size: calc(16px * var(--fs-scale)); }
-.recur-card-acts { display: flex; gap: 8px; margin-top: 10px; }
-.recur-card-acts button { flex: 1; min-height: 40px; border-radius: 10px; border: 1px solid var(--rule); background: transparent; color: var(--ink); font: 650 calc(15px * var(--fs-scale)) var(--ui); }
-.recur-card-acts .primary { background: var(--moss); border-color: var(--moss); color: #fff; }
+.recur-open-row { display: flex; align-items: center; gap: 8px; width: calc(100% - 32px); margin: 8px 16px 12px; min-height: 44px; padding: 8px 12px; border: 1px solid var(--rule); border-radius: 12px; background: var(--card); color: var(--ink); font: 600 calc(15px * var(--fs-scale)) var(--ui); text-align: left; }
+.recur-open-n { display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; background: var(--moss); color: #fff; font-size: calc(12px * var(--fs-scale)); font-weight: 700; }
+.recur-deck { position: absolute; inset: 0; z-index: 45; display: flex; align-items: center; justify-content: center; padding: 28px 22px 80px; background: rgba(36, 31, 26, 0.46); }
+.recur-deck-stage { position: relative; width: min(340px, 100%); }
+.recur-deck-peek { position: absolute; left: 14px; right: 14px; top: -10px; height: 100%; border-radius: 28px; background: color-mix(in srgb, var(--card) 72%, var(--ink)); opacity: 0.55; }
+.recur-deck-card { position: relative; width: 100%; box-sizing: border-box; padding: 18px 22px 22px; border-radius: 28px; background: var(--card); text-align: center; box-shadow: 0 18px 48px rgba(36, 31, 26, 0.2); }
+.recur-deck-card.is-out { animation: recur-deck-out 260ms ease forwards; }
+@keyframes recur-deck-out { to { transform: translateX(-110%); opacity: 0; } }
+.recur-deck-x { position: absolute; top: 10px; right: 10px; width: 36px; height: 36px; border: 0; border-radius: 18px; background: transparent; color: var(--muted); font-size: calc(18px * var(--fs-scale)); cursor: pointer; }
+.recur-deck-k { margin: 8px 0 0; font: 700 calc(11px * var(--fs-scale)) var(--ui); letter-spacing: 0.14em; text-transform: uppercase; color: var(--moss); }
+.recur-deck-count { margin: 4px 0 0; color: var(--muted); font-size: calc(13px * var(--fs-scale)); }
+.recur-deck-who { margin: 14px 0 0; font-family: var(--serif); font-size: calc(34px * var(--fs-scale)); font-weight: 650; letter-spacing: -0.03em; line-height: 1.1; }
+.recur-deck-amt { margin: 6px 0 0; font-family: var(--serif); font-size: calc(40px * var(--fs-scale)); font-weight: 650; letter-spacing: -0.03em; }
+.recur-deck-meta { margin: 6px 0 0; color: var(--muted); font-size: calc(16px * var(--fs-scale)); }
+.recur-deck-acts { display: flex; justify-content: center; gap: 28px; margin-top: 26px; }
+.recur-deck-round { width: 68px; height: 68px; border-radius: 34px; border: 1.5px solid var(--rule); background: var(--paper); color: var(--ink); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.recur-deck-round.is-yes { background: var(--moss); border-color: var(--moss); color: #fff; }
+@media (prefers-reduced-motion: reduce) {
+  .recur-deck-card.is-out { animation: none; }
+}
 .recur-row { display: flex; align-items: center; gap: 8px; padding: 10px 2px; border-bottom: 1px solid var(--rule); }
 .recur-main { flex: 1; min-width: 0; display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; border: 0; background: transparent; color: inherit; text-align: left; padding: 0; font: inherit; }
 .recur-merchant { font-size: calc(16px * var(--fs-scale)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

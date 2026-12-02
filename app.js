@@ -4929,7 +4929,8 @@
 
   /* Empty starter rows (Groceries, Rent, …) read as labels. A field with a pencil is obviously editable. */
   function lineIsStarterHint(month, cat, line) {
-    if (!line || line.system === "checking" || !cat) return false;
+    /* Paycheck rows stay plain buttons. The pencil fields are only for expense lines. */
+    if (!line || line.system === "checking" || !cat || /^income$/i.test(cat.name)) return false;
     if ((Number(line.assigned) || 0) > 0 || spentOnLine(month, line.id) > 0) return false;
     if (line.starter) return true;
     return defaultLineNames(cat.name).indexOf(line.name) >= 0;
@@ -5876,18 +5877,76 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     }
     state.recurring.push(rule);
   }
+  var recurDeck = null;
+  var recurDeckWantsOpen = true;
+  var recurDeckBusy = false;
   function recurReadyHtml() {
     recurNormalize();
-    var items = state.recurringPending;
-    if (!items.length) return "";
-    return '<section class="recur-ready" aria-label="Ready to confirm"><p class="section-label">Ready to confirm</p>' +
-      items.map(function (p) {
-        var where = p.type === "income" ? (p.incomeName || "Income") : (p.lineName || "Budget item");
-        return '<article class="recur-card"><div class="recur-card-top"><strong>' + esc(p.payee || "Recurring") + '</strong><span class="mono">' + money(p.amount) + "</span></div>" +
-          '<p class="caption">' + esc(usDate(p.date || p.due)) + " · " + esc(where) + "</p>" +
-          '<div class="recur-card-acts"><button type="button" class="primary" data-act="recur-confirm" data-id="' + esc(p.id) + '">✓ Confirm</button>' +
-          '<button type="button" data-act="recur-edit-pending" data-id="' + esc(p.id) + '">Edit</button></div></article>';
-      }).join("") + "</section>";
+    var n = (state.recurringPending || []).length;
+    if (!n) return "";
+    return '<button type="button" class="recur-open-row" data-act="recur-deck-open"><span class="recur-open-n">' + n + "</span> " +
+      (n === 1 ? "1 to confirm" : n + " to confirm") + "</button>";
+  }
+  function recurSyncDeck() {
+    var n = (state.recurringPending || []).length;
+    if (!n) { recurDeck = null; return; }
+    if (recurDeckWantsOpen) {
+      if (!recurDeck) recurDeck = { i: 0 };
+      recurDeckWantsOpen = false;
+    }
+    if (recurDeck && (recurDeck.i || 0) >= n) recurDeck.i = n - 1;
+    if (recurDeck && recurDeck.i < 0) recurDeck.i = 0;
+  }
+  function paintRecurDeck() {
+    var phone = document.getElementById("phone");
+    var old = document.getElementById("recur-deck");
+    var items = (state && state.recurringPending) || [];
+    if (!phone || !recurDeck || !items.length) {
+      if (old) old.remove();
+      document.body.classList.remove("recur-deck-open");
+      return;
+    }
+    var i = Math.max(0, Math.min(recurDeck.i || 0, items.length - 1));
+    recurDeck.i = i;
+    var p = items[i];
+    var rule = (state.recurring || []).filter(function (r) { return String(r.id) === String(p.recurId); })[0];
+    var where = p.type === "income" ? (p.incomeName || "Income") : (p.lineName || "Budget item");
+    var freq = recurFreqLabel(rule && rule.frequency);
+    var count = items.length > 1 ? '<p class="recur-deck-count">' + (i + 1) + " of " + items.length + "</p>" : "";
+    var peek = items.length > 1 ? '<div class="recur-deck-peek" aria-hidden="true"></div>' : "";
+    var html = '<div id="recur-deck" class="recur-deck" role="dialog" aria-modal="true" aria-label="Recurring">' +
+      '<div class="recur-deck-stage">' + peek +
+      '<article class="recur-deck-card">' +
+      '<button type="button" class="recur-deck-x" data-act="recur-deck-later" aria-label="Later">✕</button>' +
+      '<p class="recur-deck-k">Recurring</p>' + count +
+      '<h2 class="recur-deck-who">' + esc(p.payee || "Recurring") + "</h2>" +
+      '<p class="recur-deck-amt mono">' + money(p.amount) + "</p>" +
+      '<p class="recur-deck-meta">' + esc(usDate(p.date || p.due)) + "</p>" +
+      '<p class="recur-deck-meta">' + esc(where) + " · " + esc(freq) + "</p>" +
+      '<div class="recur-deck-acts">' +
+      '<button type="button" class="recur-deck-round" data-act="recur-deck-edit" aria-label="Edit"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M4 20l4.2-.8L18.4 9a1.8 1.8 0 0 0 0-2.6l-.8-.8a1.8 1.8 0 0 0-2.6 0L4.8 15.8 4 20z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M13.2 6.6l4.2 4.2" fill="none" stroke="currentColor" stroke-width="1.7"/></svg></button>' +
+      '<button type="button" class="recur-deck-round is-yes" data-act="recur-confirm" data-id="' + esc(p.id) + '" aria-label="Confirm"><svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>' +
+      "</div></article></div></div>";
+    if (old) old.outerHTML = html;
+    else phone.insertAdjacentHTML("beforeend", html);
+    document.body.classList.add("recur-deck-open");
+  }
+  function recurDeckAccept(id) {
+    if (recurDeckBusy) return;
+    var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    var card = document.querySelector(".recur-deck-card");
+    function go() {
+      recurDeckBusy = false;
+      recurConfirmPending(id);
+      try { closeModal(); } catch (err) {}
+      saveState();
+      if (!(state.recurringPending || []).length) recurDeck = null;
+      render();
+    }
+    if (!card || reduce || !recurDeck) { go(); return; }
+    recurDeckBusy = true;
+    card.classList.add("is-out");
+    setTimeout(go, 260);
   }
   function recurFreqLabel(freq) {
     return freq === "weekly" ? "Weekly" : freq === "yearly" ? "Yearly" : "Monthly";
@@ -5927,6 +5986,10 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     fields += field("Date", "date", pending.date || pending.due, "date") +
       '<input type="hidden" name="id" value="' + esc(pending.id) + '">';
     openSheet("Edit before confirming", fields, "save-recur-pending");
+    if (recurDeck && recurDeck.editing === pending.id) {
+      var confirmBtn = document.querySelector('#modal form.sheet button[type="submit"]');
+      if (confirmBtn) confirmBtn.textContent = "Confirm";
+    }
   }
   function openRecurRuleEdit(rule) {
     var month = ensureMonth(state.year, state.month);
@@ -20914,7 +20977,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   }
 
   /* V37.5.14 Profile › Data: Excel, PDF report, full backup / restore (all local) ---- */
-  var APP_VERSION = "37.5.172";
+  var APP_VERSION = "37.5.173";
   /* Feedback is a plain mailto: the user's own email app sends it; nothing is tracked or sent by the app. */
   function feedbackMailto() {
     var body = "What were you doing?\n\n\nWhat happened?\n\n\nWhat did you expect?\n\n";
@@ -22539,6 +22602,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     }
   
     applyPendingFocusRestore();
+    try { recurSyncDeck(); paintRecurDeck(); } catch (e) {}
 }
 
   function showSheetFieldError(form, name, msg) {
@@ -23618,6 +23682,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     if (state.tab !== "stats" || state.statsDoor !== "worth") state.worthDetails = false;
     if (state.tab !== "stats" || state.statsDoor !== "statement") state.statementDetails = false;
     if (state.statsDoor !== "vault") vaultPickMode = false;
+    if (state.tab === "spend") recurDeckWantsOpen = true;
     saveState();
     render();
   }
@@ -24479,14 +24544,26 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
         saveState();
         openRecurringList();
       }
-    } else if (act === "recur-edit-pending") {
-      var editPend = (state.recurringPending || []).filter(function (p) { return String(p.id) === String(actEl.getAttribute("data-id")); })[0];
+    } else if (act === "recur-edit-pending" || act === "recur-deck-edit") {
+      var editPend = null;
+      if (act === "recur-deck-edit") {
+        var deckItems = state.recurringPending || [];
+        editPend = recurDeck ? deckItems[recurDeck.i || 0] : null;
+        if (editPend && recurDeck) recurDeck.editing = editPend.id;
+      } else {
+        editPend = (state.recurringPending || []).filter(function (p) { return String(p.id) === String(actEl.getAttribute("data-id")); })[0];
+      }
       if (editPend) openRecurPendingEdit(editPend);
+    } else if (act === "recur-deck-later") {
+      recurDeck = null;
+      recurDeckWantsOpen = false;
+      paintRecurDeck();
+    } else if (act === "recur-deck-open") {
+      recurDeckWantsOpen = false;
+      recurDeck = { i: 0 };
+      paintRecurDeck();
     } else if (act === "recur-confirm") {
-      recurConfirmPending(actEl.getAttribute("data-id"));
-      try { closeModal(); } catch (err) {}
-      saveState();
-      render();
+      recurDeckAccept(actEl.getAttribute("data-id"));
     }
     else if (act === "copy-month") copyBudgetOntoNext();
     else if (act === "copy-last-month") copyLastMonthOntoCurrent();
@@ -25201,6 +25278,11 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
             pend.categoryName = picked.cat.name;
             pend.lineName = picked.line.name;
           }
+        }
+        if (recurDeck && recurDeck.editing === pend.id) {
+          recurConfirmPending(pend.id);
+          recurDeck.editing = "";
+          if (!(state.recurringPending || []).length) recurDeck = null;
         }
       }
       closeModal();
