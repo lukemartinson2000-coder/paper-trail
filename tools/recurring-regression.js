@@ -299,9 +299,52 @@ function bookFrom(raw) {
     console.log("starter", JSON.stringify(starter));
     if (!starter || starter.inputs < 4 || !starter.note) fail.push("starter affordance " + JSON.stringify(starter));
     if (!starter.add || starter.add.indexOf("Add item") < 0) fail.push("add item missing");
+    const colors = await ev(`(() => {
+      const rgb = (el) => el ? getComputedStyle(el).color : "";
+      const food = [...document.querySelectorAll('.b-card')].find((c) => ((c.querySelector('.b-card-name') || {}).textContent || '').trim() === 'Food');
+      const inc = [...document.querySelectorAll('.b-card')].find((c) => ((c.querySelector('.b-card-name') || {}).textContent || '').trim() === 'Income');
+      return {
+        group: rgb(food && food.querySelector('.b-card-name')),
+        total: rgb(food && food.querySelector('.b-card-head .mono')),
+        edit: rgb(food && food.querySelector('.line-inline')),
+        pencil: rgb(food && food.querySelector('.plan-pencil')),
+        pay: rgb(inc && inc.querySelector('.line-name-ink')),
+        payAmt: rgb(inc && inc.querySelector('.line-assigned-btn')),
+        pencils: (inc && inc.querySelectorAll('.plan-pencil').length) || 0
+      };
+    })()`);
+    console.log("colors", JSON.stringify(colors));
+    const green = "rgb(31, 122, 97)";
+    const ink = "rgb(28, 30, 33)";
+    const grey = "rgb(92, 96, 102)";
+    if (!colors || colors.group !== ink || (colors.total !== ink && colors.total !== grey)) fail.push("group should be black or grey " + JSON.stringify(colors));
+    if (colors.edit !== green || colors.pencil !== green || colors.pay !== green || colors.payAmt !== green) fail.push("editable text should be green " + JSON.stringify(colors));
+    if (!colors.pencils) fail.push("income row missing a pencil");
     await ev(`(document.querySelector('.line-edit-note') || document.body).scrollIntoView({block:'center'})`);
     await sleep(80);
     await shot("starter-expense.png");
+    await ev(`document.querySelector('[data-act=bar-menu]').click()`);
+    await sleep(150);
+    await ev(`document.querySelector('[data-act=menu-display]').click()`);
+    await sleep(100);
+    await ev(`document.querySelector('[data-act=set-theme][data-theme=dark]').click()`);
+    await sleep(300);
+    const night = await ev(`(() => {
+      const rgb = (el) => el ? getComputedStyle(el).color : "";
+      const food = [...document.querySelectorAll('.b-card')].find((c) => ((c.querySelector('.b-card-name') || {}).textContent || '').trim() === 'Food');
+      return {
+        night: document.body.classList.contains("night"),
+        group: rgb(food && food.querySelector('.b-card-name')),
+        edit: rgb(food && food.querySelector('.line-inline'))
+      };
+    })()`);
+    console.log("night", JSON.stringify(night));
+    if (!night || !night.night) fail.push("night theme did not apply");
+    if (night.group === night.edit) fail.push("night group and edit colors match " + JSON.stringify(night));
+    if (night.edit !== "rgb(82, 199, 158)") fail.push("night edit green " + night.edit);
+    await ev(`(document.querySelector('.b-card .line-edit-note') || document.body).scrollIntoView({block:'center'})`);
+    await sleep(80);
+    await shot("starter-night.png");
 
     await ev(`document.querySelector('.tab[data-tab=spend]').click()`);
     await sleep(250);

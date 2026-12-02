@@ -4971,7 +4971,7 @@
     var ltb = roundCents(totals.leftover); /* float dust (e.g. -0.0000001) read "$0.00 over budget" */
     /* At $0 the row is only the TRAIL SET stamp, centered. A leftover or over line stays pinned under the mode bar. */
     var stampBit = monthStampEarned(month, totals) ? stampHtml(month.month, stampLandKey === ymKey(month.year, month.month)) : "";
-    var ltbInner = ltb > 0 ? '<span class="mono moss">' + money(ltb) + "</span> left to budget."
+    var ltbInner = ltb > 0 ? '<span class="mono">' + money(ltb) + "</span> left to budget."
       : ltb < 0 ? '<span class="mono rust">' + money(ltb) + "</span> over budget"
       : "";
     html += modeToggleHtml() + '<div id="budget-season-slot"></div>';
@@ -4991,7 +4991,7 @@
     var incOpen = budgetAllOpen() || budgetCardOpen === "income";
     html += '<section class="b-card' + (incOpen ? " open" : "") + '" data-card="income">' +
       '<button type="button" class="b-card-head" data-act="toggle-budget-card" data-id="income" aria-expanded="' + (incOpen ? "true" : "false") + '" aria-controls="b-body-income">' +
-      '<span class="b-card-name">Income</span><span class="b-card-amt mono ' + budgetAmtCls(incShown, incOver ? "rust" : "moss") + '" id="income-remaining">' + money(incShown) + "</span></button>" +
+      '<span class="b-card-name">Income</span><span class="b-card-amt mono ' + budgetAmtCls(incShown, incOver ? "rust" : "ink") + '" id="income-remaining">' + money(incShown) + "</span></button>" +
       '<div class="b-card-body" id="b-body-income"' + (incOpen ? "" : ' aria-hidden="true" inert') + '><div class="b-card-inner">';
     if (!((month.incomes || []).some(function (item) { return (Number(item.amount) || 0) > 0; }))) {
       var firstPay = (month.incomes || [])[0];
@@ -5003,10 +5003,10 @@
     (month.incomes || []).forEach(function (item) {
       var lineShown = incomeShown(item.amount, receivedFor(month, item.id));
       var lineOver = envelopeMode() === "remaining" && lineShown < -0.004;
-      html += '<div class="b-line"><button class="line-name" type="button" data-act="income-item" data-id="' + esc(item.id) + '" aria-label="' + esc("Open " + (item.name || "Paycheck 1") + ", " + money(lineShown)) + '">' + esc(item.name || "Paycheck 1") + "</button>" +
+      html += '<div class="b-line"><button class="line-name plan-edit" type="button" data-act="income-item" data-id="' + esc(item.id) + '" aria-label="' + esc("Edit " + (item.name || "Paycheck 1") + ", " + money(lineShown)) + '"><span class="plan-pencil" aria-hidden="true">✎</span><span class="line-name-ink">' + esc(item.name || "Paycheck 1") + "</span></button>" +
         docCueHtml("income") +
-        '<button class="line-assigned-btn mono ' + budgetAmtCls(lineShown, lineOver ? "rust" : "moss") + '" type="button" data-act="income-item" data-id="' + esc(item.id) +
-        '" aria-label="' + esc("Open " + (item.name || "Paycheck 1") + ", " + money(lineShown)) + '">' + money(lineShown) + "</button></div>";
+        '<button class="line-assigned-btn mono plan-edit' + (lineOver ? " rust" : "") + '" type="button" data-act="income-item" data-id="' + esc(item.id) +
+        '" aria-label="' + esc("Edit amount for " + (item.name || "Paycheck 1")) + '">' + money(lineShown) + "</button></div>";
     });
     html += '<button class="add-line income-add" type="button" data-act="add-income">+ Add paycheck</button>' +
       '<button type="button" class="income-pay-link" data-act="it-true-manual">Enter pay manually</button></div></div></section>';
@@ -5037,7 +5037,6 @@
         var lineSpent = spentOnLine(month, line.id);
         var lineAssigned = Number(line.assigned) || 0;
         var lineShown = envelopeAmount(lineAssigned, lineSpent);
-        var lineClass = envelopeMode() === "remaining" ? tone(roundCents(lineShown)) : "ink";
         var lineFrac = Math.round(budgetRemainFrac(lineAssigned, lineSpent) * 100);
         var cueKind = /^debt$/i.test(cat.name) ? "loan"
           : /^insurance$/i.test(cat.name) ? "insurance"
@@ -5052,17 +5051,17 @@
         if (savShowMarker(cat, line)) html += savMarkHtml(cat, line);
         else if (savGroup) html += '<span class="sav-mark-slot" aria-hidden="true"></span>';
         if (hint) {
-          html += '<label class="line-edit line-edit-name"><span class="line-edit-aff" aria-hidden="true">✎</span>' +
-            '<input class="line-inline" data-act="line-inline" data-field="name" data-id="' + esc(line.id) + '" value="' + esc(line.name) + '" aria-label="' + esc("Edit " + line.name) + '"></label>';
+          html += '<label class="line-edit line-edit-name"><span class="plan-pencil" aria-hidden="true">✎</span>' +
+            '<input class="line-inline plan-edit" data-act="line-inline" data-field="name" data-id="' + esc(line.id) + '" value="' + esc(line.name) + '" aria-label="' + esc("Edit " + line.name) + '"></label>';
         } else {
-          html += lineNameButton(line.name, "", 'data-act="edit-line-item" data-id="' + esc(line.id) + '"');
+          html += '<button class="line-name plan-edit" type="button" data-act="edit-line-item" data-id="' + esc(line.id) + '" aria-label="' + esc("Edit " + line.name) + '"><span class="plan-pencil" aria-hidden="true">✎</span><span class="line-name-ink">' + esc(line.name) + "</span></button>";
         }
         if (cueKind) html += docCueHtml(cueKind, line.id, line.name);
         if (hint) {
-          html += '<label class="line-edit line-edit-amt"><input class="line-inline mono" data-act="line-inline" data-field="assigned" data-id="' + esc(line.id) + '" inputmode="decimal" value="' + esc(money(lineAssigned)) + '" aria-label="' + esc("Edit amount for " + line.name) + '"></label>';
+          html += '<label class="line-edit line-edit-amt"><input class="line-inline mono plan-edit" data-act="line-inline" data-field="assigned" data-id="' + esc(line.id) + '" inputmode="decimal" value="' + esc(money(lineAssigned)) + '" aria-label="' + esc("Edit amount for " + line.name) + '"></label>';
         } else {
-          html += '<button class="line-assigned-btn mono ' + budgetAmtCls(lineShown, lineClass) + '" type="button" data-act="edit-line-item" data-focus="assigned" data-id="' +
-            esc(line.id) + '" aria-label="' + esc(envelopeMode() + " " + money(lineShown) + " for " + line.name) + '">' + money(lineShown) + "</button>";
+          html += '<button class="line-assigned-btn mono plan-edit' + (roundCents(lineShown) < 0 ? " rust" : "") + '" type="button" data-act="edit-line-item" data-focus="assigned" data-id="' +
+            esc(line.id) + '" aria-label="' + esc("Edit amount for " + line.name) + '">' + money(lineShown) + "</button>";
         }
         html += '<div class="b-prog thin" aria-hidden="true"><span style="width:' + lineFrac + '%"></span></div></div>';
       });
@@ -20977,7 +20976,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   }
 
   /* V37.5.14 Profile › Data: Excel, PDF report, full backup / restore (all local) ---- */
-  var APP_VERSION = "37.5.173";
+  var APP_VERSION = "37.5.174";
   /* Feedback is a plain mailto: the user's own email app sends it; nothing is tracked or sent by the app. */
   function feedbackMailto() {
     var body = "What were you doing?\n\n\nWhat happened?\n\n\nWhat did you expect?\n\n";

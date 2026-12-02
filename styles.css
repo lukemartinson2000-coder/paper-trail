@@ -5044,7 +5044,7 @@ body.night .launch-splash .ls-trail circle { fill: #A585F0; }
 .line-left.left-to-budget { margin: 2px 0 4px; padding: 0; }
 /* Sits directly under the sticky Planned / Spent / Remaining bar. position: relative keeps this line in normal
  * flow with the balance (a static box after a sticky bar can stay stuck with that bar on iPhone). */
-.left-to-budget.zero { position: relative; top: auto; z-index: 1; color: var(--moss); }
+.left-to-budget.zero { position: relative; top: auto; z-index: 1; color: var(--ink); }
 button.left-to-budget { display: block; width: calc(100% - 32px); border: 0; background: transparent; color: inherit; cursor: pointer; font: inherit; }
 .budget-ltb-row { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0 12px 10px; min-height: 56px; position: relative; }
 .budget-ltb-row .left-to-budget { margin: 0; flex: 1; }
@@ -5088,6 +5088,35 @@ button.left-to-budget { display: block; width: calc(100% - 32px); border: 0; bac
 .line-edit-name { flex: 1 1 auto; padding: 4px 8px; }
 .line-edit-amt { flex: 0 0 auto; margin-left: auto; padding: 4px 8px; }
 .line-edit-aff { color: var(--moss); font-size: calc(14px * var(--fs-scale)); line-height: 1; }
+/* Plan screen: green is only for something you can edit. Group names, totals, and summaries stay black or grey.
+   --moss already clears 4.5:1 on white, on the night card, and on the December cream card. */
+.b-card-head,
+.b-card-head .b-card-name,
+.b-card-head .mono { color: var(--ink); }
+.b-card-head .mono.zero-amt { color: var(--muted) !important; }
+.b-card-head .mono.rust,
+.b-card .b-line .plan-edit.rust,
+.b-card .b-line .line-assigned-btn.plan-edit.rust { color: var(--danger) !important; }
+.b-card .b-line .plan-edit,
+.b-card .b-line .plan-edit .line-name-ink,
+.b-card .b-line .line-inline.plan-edit,
+.b-card .plan-pencil,
+.b-card .line-edit-aff { color: var(--moss); }
+.b-card .b-line .line-name.plan-edit { display: inline-flex; align-items: center; gap: 6px; }
+.plan-pencil { flex: 0 0 auto; font-size: calc(13px * var(--fs-scale)); line-height: 1; }
+body.night .b-card .b-line button.line-name.plan-edit,
+body.night .b-card .b-line .plan-edit,
+body.night .b-card .b-line .plan-edit .line-name-ink,
+body.night .b-card .b-line .line-inline.plan-edit,
+body.night .b-card .b-line .line-assigned-btn.plan-edit,
+body.night .b-card .plan-pencil,
+body.night .b-card .line-edit-aff { color: var(--moss) !important; }
+body.night .b-card-head,
+body.night .b-card-head .b-card-name,
+body.night .b-card-head .mono { color: var(--ink) !important; }
+body.night .b-card-head .mono.zero-amt { color: var(--muted) !important; }
+body.night .b-card-head .mono.rust,
+body.night .b-card .b-line .plan-edit.rust { color: var(--danger) !important; }
 .line-inline { width: 100%; min-width: 0; border: 0; background: transparent; color: var(--ink); font: 400 calc(16px * var(--fs-scale)) var(--ui); padding: 4px 0; }
 .line-edit-amt .line-inline { width: 5.5em; text-align: right; font-variant-numeric: tabular-nums; font-size: calc(15px * var(--fs-scale)); }
 .line-inline:focus { outline: none; }
