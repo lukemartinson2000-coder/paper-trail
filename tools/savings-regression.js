@@ -295,7 +295,7 @@ function near(a, b, eps) {
       };
     })()`);
     const ui = out.uiBudget;
-    check(ui.link && ui.link.act === "set-plan" && ui.link.plan === "premium" && ui.link.text === "Include paycheck savings", "free paycheck link uses the premium gate");
+    check(ui.link && ui.link.act === "sav-pay-link" && /Include paycheck savings/.test(ui.link.text) && ui.link.plan !== "premium", "paycheck savings is open without a premium gate");
     check(/Count retirement contributions and employer contributions from your pay/.test(ui.caption), "paycheck link caption");
     check(ui.folded && ui.folded.expanded === "false" && ui.folded.label === "Show which lines count towards retirement savings" && ui.folded.controls === "sav-count-col" && /Count towards retirement savings/.test(ui.folded.header) && ui.folded.help && ui.folded.hidden && ui.folded.checksInDom >= 1, "checks hidden until expand " + JSON.stringify(ui.folded));
     check(ui.still && ui.still.head && ui.still.amtRight && ui.still.nameLeft && ui.still.shifted && ui.still.scroll && ui.still.mid > 0.05 && ui.still.mid < 0.98 && ui.still.open === "true" && ui.still.openLabel === "Hide which lines count towards retirement savings", "expand shifts names right and fades the checks in " + JSON.stringify(ui.still));

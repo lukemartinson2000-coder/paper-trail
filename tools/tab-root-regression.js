@@ -121,7 +121,9 @@ const SEED = `(() => {
     await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
     await send("Page.addScriptToEvaluateOnNewDocument", { source: SEED });
     await send("Page.navigate", { url: BASE });
-    for (let i = 0; i < 40; i++) { if (await ev("!!document.querySelector('[data-act=open-budget-trend]')")) break; await sleep(150); }
+    for (let i = 0; i < 40; i++) { if (await ev("!!document.querySelector('[data-act=envelope-mode]')")) break; await sleep(150); }
+    await ev(`document.querySelector('[data-act=envelope-mode][data-mode=spent]').click()`);
+    await sleep(200);
 
     const monthBefore = await ev(`(document.querySelector(".month-jump") || {}).textContent || ""`);
     await ev(`document.querySelector('[data-act=open-budget-trend][data-kind=env]').click()`);
@@ -270,7 +272,9 @@ const SEED = `(() => {
     const bigSeed = `(() => { localStorage.setItem("PaperTrail.preview.v6", ${JSON.stringify(JSON.stringify(big))}); })();`;
     await send("Page.addScriptToEvaluateOnNewDocument", { source: bigSeed });
     await send("Page.navigate", { url: BASE });
-    for (let i = 0; i < 40; i++) { if (await ev("!!document.querySelector('[data-act=open-budget-trend][data-kind=income]')")) break; await sleep(150); }
+    for (let i = 0; i < 40; i++) { if (await ev("!!document.querySelector('[data-act=envelope-mode]')")) break; await sleep(150); }
+    await ev(`document.querySelector('[data-act=envelope-mode][data-mode=spent]').click()`);
+    await sleep(200);
     await ev(`document.querySelector('[data-act=open-budget-trend][data-kind=income]').click()`);
     await sleep(200);
     await ev(`document.querySelector('[data-act=trend-span][data-span="6m"]').click()`);

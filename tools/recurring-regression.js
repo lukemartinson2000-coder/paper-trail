@@ -279,6 +279,24 @@ function bookFrom(raw) {
     })()`);
     console.log("income", JSON.stringify(incomeRows));
     if (!incomeRows || incomeRows.inputs || !incomeRows.names) fail.push("income rows " + JSON.stringify(incomeRows));
+    const incomeCard = await ev(`(() => {
+      const card = [...document.querySelectorAll('.b-card')].find((c) => ((c.querySelector('.b-card-name') || {}).textContent || '').trim() === 'Income');
+      if (!card) return null;
+      const add = card.querySelector('[data-act=add-income]');
+      return {
+        takeHome: !!card.querySelector('.take-home-line'),
+        add: add ? add.textContent.trim() : '',
+        quiet: add ? getComputedStyle(add).color : '',
+        manual: !!card.querySelector('[data-act=it-true-manual]'),
+        trend: card.querySelectorAll('.b-trend-btn').length,
+        pay: (card.querySelector('.line-name-ink') || {}).textContent || ''
+      };
+    })()`);
+    console.log("income card", JSON.stringify(incomeCard));
+    if (!incomeCard || incomeCard.takeHome || incomeCard.add !== "+ Add item" || !incomeCard.manual || incomeCard.trend || incomeCard.pay !== "Paycheck 1") fail.push("income card " + JSON.stringify(incomeCard));
+    const planTrends = await ev(`document.querySelectorAll('.b-trend-btn').length`);
+    if (planTrends) fail.push("plan view still has a trend button");
+    await shot("plan-no-trend.png");
     await ev(`([...document.querySelectorAll('.b-card')].find((c) => ((c.querySelector('.b-card-name') || {}).textContent || '').trim() === 'Income') || document.body).scrollIntoView({block:'start'})`);
     await sleep(80);
     await shot("starter-income.png");
@@ -323,6 +341,34 @@ function bookFrom(raw) {
     await ev(`(document.querySelector('.line-edit-note') || document.body).scrollIntoView({block:'center'})`);
     await sleep(80);
     await shot("starter-expense.png");
+    await ev(`document.querySelector('[data-act=envelope-mode][data-mode=spent]').click()`);
+    await sleep(250);
+    await ev(`([...document.querySelectorAll('.b-card-name')].find((n) => n.textContent.trim() === 'Food') || document.body).click()`);
+    await sleep(200);
+    const spentTrends = await ev(`document.querySelectorAll('.b-trend-btn').length`);
+    if (!spentTrends) fail.push("spent view lost the trend button");
+    await ev(`(document.querySelector('.b-trend-btn') || document.body).scrollIntoView({block:'center'})`);
+    await sleep(80);
+    await shot("spent-trend.png");
+    await ev(`document.querySelector('[data-act=envelope-mode][data-mode=planned]').click()`);
+    await sleep(200);
+    await ev(`document.querySelector('.tab[data-tab=stats]').click()`);
+    await sleep(400);
+    await ev(`document.querySelector('[data-act=stats-door][data-door=review]').click()`);
+    await sleep(300);
+    await ev(`document.querySelector('[data-act=stats-door][data-door=paystubs]').click()`);
+    await sleep(400);
+    const payFree = await ev(`(() => ({
+      title: (document.querySelector("h2") || {}).textContent || "",
+      manual: !!document.querySelector("[data-act=it-true-manual]"),
+      lock: !!document.querySelector("[data-act=set-plan]"),
+      plan: (JSON.parse(localStorage.getItem("PaperTrail.preview.v6") || "{}").plan) || ""
+    }))()`);
+    console.log("pay", JSON.stringify(payFree));
+    if (!payFree || payFree.plan !== "free" || !payFree.manual || payFree.lock || !/Pay/.test(payFree.title)) fail.push("free pay screen " + JSON.stringify(payFree));
+    await shot("pay-free.png");
+    await ev(`document.querySelector('.tab[data-tab=budget]').click()`);
+    await sleep(250);
     await ev(`document.querySelector('[data-act=bar-menu]').click()`);
     await sleep(150);
     await ev(`document.querySelector('[data-act=menu-display]').click()`);

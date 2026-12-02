@@ -4314,7 +4314,9 @@
   }
 
   function isPremium() {
-    return (state.plan || "free") === "premium";
+    /* Every feature is open for now. The plan value and every gate stay, so this can
+     * go back to (state.plan || "free") === "premium" when billing returns. */
+    return true;
   }
 
   function setPlan(plan) {
@@ -4993,11 +4995,7 @@
       '<button type="button" class="b-card-head" data-act="toggle-budget-card" data-id="income" aria-expanded="' + (incOpen ? "true" : "false") + '" aria-controls="b-body-income">' +
       '<span class="b-card-name">Income</span><span class="b-card-amt mono ' + budgetAmtCls(incShown, incOver ? "rust" : "ink") + '" id="income-remaining">' + money(incShown) + "</span></button>" +
       '<div class="b-card-body" id="b-body-income"' + (incOpen ? "" : ' aria-hidden="true" inert') + '><div class="b-card-inner">';
-    if (!((month.incomes || []).some(function (item) { return (Number(item.amount) || 0) > 0; }))) {
-      var firstPay = (month.incomes || [])[0];
-      if (firstPay) html += '<button type="button" class="add-line take-home-line" data-act="income-item" data-id="' + esc(firstPay.id) + '">Add your take-home</button>';
-    }
-    html += '<button type="button" class="b-trend-btn" data-act="open-budget-trend" data-kind="income">View 3-month trend</button>' +
+    html += budgetTrendBtn("income") +
       (incOver ? '<button type="button" class="b-trend-btn" data-act="income-mismatch">What came in</button>' : "") +
       '<p class="b-card-note">Take-home paychecks ' + helpQ("What lands in your account after tax. Gross pay lives on your Income statement. Remaining is planned minus the income you’ve logged.") + "</p>";
     (month.incomes || []).forEach(function (item) {
@@ -5008,7 +5006,7 @@
         '<button class="line-assigned-btn mono plan-edit' + (lineOver ? " rust" : "") + '" type="button" data-act="income-item" data-id="' + esc(item.id) +
         '" aria-label="' + esc("Edit amount for " + (item.name || "Paycheck 1")) + '">' + money(lineShown) + "</button></div>";
     });
-    html += '<button class="add-line income-add" type="button" data-act="add-income">+ Add paycheck</button>' +
+    html += '<button class="add-line add-line-quiet" type="button" data-act="add-income" aria-label="Add an income item">+ Add item</button>' +
       '<button type="button" class="income-pay-link" data-act="it-true-manual">Enter pay manually</button></div></div></section>';
     var ordered = sortedCategories(month);
     ordered.forEach(function (cat) {
@@ -5027,7 +5025,7 @@
         '<span class="b-card-name">' + esc(cat.name) + '</span><span class="mono ' + budgetAmtCls(shown, amountClass) + '">' + money(shown) + "</span></button>" +
         '<div class="b-prog" aria-hidden="true"><span style="width:' + frac + '%"></span></div>' +
         '<div class="b-card-body" id="b-body-' + esc(cat.id) + '"' + (open ? "" : ' aria-hidden="true" inert') + '><div class="b-card-inner">' +
-        '<button type="button" class="b-trend-btn" data-act="open-budget-trend" data-kind="env" data-id="' + esc(cat.id) + '">View 3-month trend</button>';
+        budgetTrendBtn("env", cat.id);
       if (savGroup) {
         html += '<p class="sav-count-h"><button type="button" class="sav-count-toggle" data-act="sav-count-toggle" aria-expanded="' + (savOpen ? "true" : "false") + '" aria-controls="sav-count-col" aria-label="' + esc(savCountLabel(savOpen)) + '"><span class="sav-count-chev" aria-hidden="true">›</span></button>Count towards retirement savings ' +
           helpQ("Want to track how much you’re saving for retirement? Include money set aside for retirement, and leave out funds intended for future spending, like a car or vacation. You choose which items count.") + "</p>";
@@ -5551,6 +5549,12 @@
     return ""; /* The "Mapped from your history" line is gone from Budget. */
   }
 
+  /* The 3-month trend stays on Spent and Remaining. Plan is the place to edit lines, not to chart them. */
+  function budgetTrendBtn(kind, id) {
+    if (envelopeMode() === "planned") return "";
+    return '<button type="button" class="b-trend-btn" data-act="open-budget-trend" data-kind="' + kind + '"' +
+      (id ? ' data-id="' + esc(id) + '"' : "") + ">View 3-month trend</button>";
+  }
   function modeToggleHtml() {
     var mode = envelopeMode();
     return '<div class="mode-toggle" role="tablist" aria-label="Envelope amount">' +
@@ -18444,7 +18448,8 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   }
   function profAccountSummary() {
     var s = cloudSession(), em = cloudSignedIn() && s && s.user && s.user.email;
-    return (em || (cloudCfg() ? "Not signed in" : "This device")) + " · " + (isPremium() ? "Premium" : "Free");
+    /* The Free/Premium word is hidden while every feature is open, so the account line is not a plan badge. */
+    return em || (cloudCfg() ? "Not signed in" : "This device");
   }
   function profPersonalSummary(profile) {
     var bits = [], b = birthdayISO();
@@ -18471,16 +18476,10 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     var n = (profile.documents || []).length;
     return n ? n + (n === 1 ? " file" : " files") : "None yet";
   }
-  /* Plan is one toggle for now; it can become its own section (billing, history) later. */
+  /* The Free/Premium test switch is hidden while every feature is open. setPlan() still
+   * stores a plan, and this markup is what to put back when isPremium() reads it again. */
   function profilePlanHtml() {
-    return '<div class="profile-plan" id="profile-plan"><p class="sheet-label">Plan</p>' +
-      '<p class="plan-test-label" id="plan-test-label">Test mode: Premium is free during testing.</p>' +
-      '<div class="plan-toggle" role="tablist" aria-labelledby="plan-test-label">' +
-      '<button type="button" data-act="set-plan" data-plan="free"' +
-      (!isPremium() ? ' class="on" aria-pressed="true"' : ' aria-pressed="false"') + ">Free</button>" +
-      '<button type="button" data-act="set-plan" data-plan="premium"' +
-      (isPremium() ? ' class="on" aria-pressed="true"' : ' aria-pressed="false"') + ">Premium</button></div>" +
-      '<p class="caption">Free shows a glimpse of your grade and two Wrapped slides. Premium unlocks the full grade, how you compare, the tax triangle and the full Wrapped.</p></div>';
+    return "";
   }
   function profileDangerHtml() {
     return '<div class="profile-danger" id="profile-danger">' +
@@ -20976,7 +20975,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   }
 
   /* V37.5.14 Profile › Data: Excel, PDF report, full backup / restore (all local) ---- */
-  var APP_VERSION = "37.5.174";
+  var APP_VERSION = "37.5.175";
   /* Feedback is a plain mailto: the user's own email app sends it; nothing is tracked or sent by the app. */
   function feedbackMailto() {
     var body = "What were you doing?\n\n\nWhat happened?\n\n\nWhat did you expect?\n\n";
