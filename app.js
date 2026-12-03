@@ -1374,6 +1374,7 @@
             var nl = { id: nextId(), name: lineName, assigned: 0, sortOrder: li, loanBalance: 0, loanApr: 0, loanMinPayment: 0, loanOriginalBalance: 0, loanDebtType: "" };
             /* Savings › Checking is the locked system line wrap-up parks leftovers in (never a second plain copy). */
             if (name === "Savings" && lineName === "Checking") nl.system = "checking";
+            else nl.starter = true;
             return nl;
           })
         };
@@ -3141,7 +3142,9 @@
       loanSort: { key: "balance", dir: "desc" },
       payoffExtra: 100,
       payoffLoanId: "",
-      onboarding: { status: "done", skipped: {} }
+      onboarding: { status: "done", skipped: {} },
+      recurring: [],
+      recurringPending: []
     };
   }
 
@@ -3558,6 +3561,8 @@
       parsed.worthDetails = false;
       parsed.statementDetails = false;
       if (parsed.matters && typeof parsed.matters === "object") parsed.matters.deeperOpen = false;
+      if (!Array.isArray(parsed.recurring)) parsed.recurring = [];
+      if (!Array.isArray(parsed.recurringPending)) parsed.recurringPending = [];
       claimIdsIn(parsed, 0);
       return parsed;
     } catch (err) {
@@ -4282,7 +4287,7 @@
       '<button class="icon-btn" type="button" data-act="next-month" aria-label="Next month">›</button>' +
       budgetTools +
       (state.tab === "budget"
-        ? '<div class="bar-menu"><button class="icon-btn" type="button" data-act="bar-menu" aria-label="Settings" aria-haspopup="menu" aria-expanded="false" aria-controls="budget-menu"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button><div class="bar-menu-pop" id="budget-menu" hidden role="menu" aria-label="Settings"><button type="button" role="menuitem" data-act="open-profile">Profile and settings</button><button type="button" role="menuitem" data-act="open-about">About and privacy</button><button type="button" role="menuitem" data-act="menu-display" aria-expanded="false" aria-controls="menu-display">Display</button><div class="bar-menu-display" id="menu-display" hidden><button type="button" role="menuitem" data-act="set-theme" data-theme="auto">Auto</button><button type="button" role="menuitem" data-act="set-theme" data-theme="light">Light</button><button type="button" role="menuitem" data-act="set-theme" data-theme="dark">Night</button><button type="button" role="menuitem" data-act="set-theme" data-theme="seasonal"' + (isPremium() ? "" : " disabled") + ">Seasonal" + (isPremium() ? "" : " (Premium)") + "</button></div></div></div>"
+        ? '<div class="bar-menu"><button class="icon-btn" type="button" data-act="bar-menu" aria-label="Settings" aria-haspopup="menu" aria-expanded="false" aria-controls="budget-menu"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button><div class="bar-menu-pop" id="budget-menu" hidden role="menu" aria-label="Settings"><button type="button" role="menuitem" data-act="open-recurring">Recurring</button><button type="button" role="menuitem" data-act="open-profile">Profile and settings</button><button type="button" role="menuitem" data-act="open-about">About and privacy</button><button type="button" role="menuitem" data-act="menu-display" aria-expanded="false" aria-controls="menu-display">Display</button><div class="bar-menu-display" id="menu-display" hidden><button type="button" role="menuitem" data-act="set-theme" data-theme="auto">Auto</button><button type="button" role="menuitem" data-act="set-theme" data-theme="light">Light</button><button type="button" role="menuitem" data-act="set-theme" data-theme="dark">Night</button><button type="button" role="menuitem" data-act="set-theme" data-theme="seasonal"' + (isPremium() ? "" : " disabled") + ">Seasonal" + (isPremium() ? "" : " (Premium)") + "</button></div></div></div>"
         : '<button class="icon-btn" type="button" data-act="open-profile" aria-label="Profile">⚙</button>');
   }
 
@@ -4292,12 +4297,13 @@
       ["spend", "Transactions"],
       ["stats", "Dashboard"]
     ];
-    var uncatN = 0;
+    var uncatN = 0, pendN = 0;
     try { uncatN = uncategorizedTxs(ensureMonth(state.year, state.month)).length; } catch (e) {}
+    try { pendN = (state.recurringPending || []).length; } catch (e) {}
     document.getElementById("tab-bar").innerHTML = tabs.map(function (t) {
       return '<button class="tab' + (state.tab === t[0] ? " active" : "") +
         '" type="button" data-act="tab" data-tab="' + t[0] + '">' +
-        tabIcon(t[0]) + esc(t[1]) + (t[0] === "spend" && uncatN ? '<span class="tab-badge" aria-label="' + uncatN + ' need a category">' + uncatN + "</span>" : "") + "</button>";
+        tabIcon(t[0]) + esc(t[1]) + (t[0] === "spend" && (pendN || uncatN) ? '<span class="tab-badge' + (pendN ? " is-pending" : "") + '" aria-label="' + (pendN ? pendN + " ready to confirm" : uncatN + " need a category") + '">' + (pendN || uncatN) + "</span>" : "") + "</button>";
     }).join("");
     /* Sheets stop above the tab bar so a tab tap always works as "clear the screen". */
     (function () {
@@ -4308,7 +4314,9 @@
   }
 
   function isPremium() {
-    return (state.plan || "free") === "premium";
+    /* Every feature is open for now. The plan value and every gate stay, so this can
+     * go back to (state.plan || "free") === "premium" when billing returns. */
+    return true;
   }
 
   function setPlan(plan) {
@@ -4921,6 +4929,36 @@
     saveState();
   }
 
+  /* Empty starter rows (Groceries, Rent, …) read as labels. A field with a pencil is obviously editable. */
+  function lineIsStarterHint(month, cat, line) {
+    /* Paycheck rows stay plain buttons. The pencil fields are only for expense lines. */
+    if (!line || line.system === "checking" || !cat || /^income$/i.test(cat.name)) return false;
+    if ((Number(line.assigned) || 0) > 0 || spentOnLine(month, line.id) > 0) return false;
+    if (line.starter) return true;
+    return defaultLineNames(cat.name).indexOf(line.name) >= 0;
+  }
+  function commitLineInline(el) {
+    if (!el || el.dataset.lineSaved === "1") return;
+    var month = ensureMonth(state.year, state.month);
+    var found = findLine(month, el.getAttribute("data-id"));
+    if (!found || found.line.system === "checking") return;
+    var fieldName = el.getAttribute("data-field");
+    if (fieldName === "name") {
+      var name = String(el.value || "").replace(/^\s+|\s+$/g, "");
+      if (!name || name === found.line.name) return;
+      found.line.name = name;
+    } else {
+      var raw = String(el.value || "").replace(/[^0-9.]/g, "");
+      var amt = roundCents(Number(raw) || 0);
+      if (amt === roundCents(Number(found.line.assigned) || 0)) return;
+      found.line.assigned = amt;
+    }
+    if ((Number(found.line.assigned) || 0) > 0) delete found.line.starter;
+    delete found.line.autoCopy;
+    el.dataset.lineSaved = "1";
+    saveState();
+    render();
+  }
   function renderBudget(month, totals) {
     noteStamp(month, totals);
     if (budgetTrend) return budgetTrendHtml(month);
@@ -4935,7 +4973,7 @@
     var ltb = roundCents(totals.leftover); /* float dust (e.g. -0.0000001) read "$0.00 over budget" */
     /* At $0 the row is only the TRAIL SET stamp, centered. A leftover or over line stays pinned under the mode bar. */
     var stampBit = monthStampEarned(month, totals) ? stampHtml(month.month, stampLandKey === ymKey(month.year, month.month)) : "";
-    var ltbInner = ltb > 0 ? '<span class="mono moss">' + money(ltb) + "</span> left to budget."
+    var ltbInner = ltb > 0 ? '<span class="mono">' + money(ltb) + "</span> left to budget."
       : ltb < 0 ? '<span class="mono rust">' + money(ltb) + "</span> over budget"
       : "";
     html += modeToggleHtml() + '<div id="budget-season-slot"></div>';
@@ -4955,24 +4993,20 @@
     var incOpen = budgetAllOpen() || budgetCardOpen === "income";
     html += '<section class="b-card' + (incOpen ? " open" : "") + '" data-card="income">' +
       '<button type="button" class="b-card-head" data-act="toggle-budget-card" data-id="income" aria-expanded="' + (incOpen ? "true" : "false") + '" aria-controls="b-body-income">' +
-      '<span class="b-card-name">Income</span><span class="b-card-amt mono ' + budgetAmtCls(incShown, incOver ? "rust" : "moss") + '" id="income-remaining">' + money(incShown) + "</span></button>" +
+      '<span class="b-card-name">Income</span><span class="b-card-amt mono ' + budgetAmtCls(incShown, incOver ? "rust" : "ink") + '" id="income-remaining">' + money(incShown) + "</span></button>" +
       '<div class="b-card-body" id="b-body-income"' + (incOpen ? "" : ' aria-hidden="true" inert') + '><div class="b-card-inner">';
-    if (!((month.incomes || []).some(function (item) { return (Number(item.amount) || 0) > 0; }))) {
-      var firstPay = (month.incomes || [])[0];
-      if (firstPay) html += '<button type="button" class="add-line take-home-line" data-act="income-item" data-id="' + esc(firstPay.id) + '">Add your take-home</button>';
-    }
-    html += '<button type="button" class="b-trend-btn" data-act="open-budget-trend" data-kind="income">View 3-month trend</button>' +
+    html += budgetTrendBtn("income") +
       (incOver ? '<button type="button" class="b-trend-btn" data-act="income-mismatch">What came in</button>' : "") +
       '<p class="b-card-note">Take-home paychecks ' + helpQ("What lands in your account after tax. Gross pay lives on your Income statement. Remaining is planned minus the income you’ve logged.") + "</p>";
     (month.incomes || []).forEach(function (item) {
       var lineShown = incomeShown(item.amount, receivedFor(month, item.id));
       var lineOver = envelopeMode() === "remaining" && lineShown < -0.004;
-      html += '<div class="b-line"><button class="line-name" type="button" data-act="income-item" data-id="' + esc(item.id) + '" aria-label="' + esc("Open " + (item.name || "Paycheck 1") + ", " + money(lineShown)) + '">' + esc(item.name || "Paycheck 1") + "</button>" +
+      html += '<div class="b-line"><button class="line-name plan-edit" type="button" data-act="income-item" data-id="' + esc(item.id) + '" aria-label="' + esc("Edit " + (item.name || "Paycheck 1") + ", " + money(lineShown)) + '"><span class="plan-pencil" aria-hidden="true">✎</span><span class="line-name-ink">' + esc(item.name || "Paycheck 1") + "</span></button>" +
         docCueHtml("income") +
-        '<button class="line-assigned-btn mono ' + budgetAmtCls(lineShown, lineOver ? "rust" : "moss") + '" type="button" data-act="income-item" data-id="' + esc(item.id) +
-        '" aria-label="' + esc("Open " + (item.name || "Paycheck 1") + ", " + money(lineShown)) + '">' + money(lineShown) + "</button></div>";
+        '<button class="line-assigned-btn mono plan-edit' + (lineOver ? " rust" : "") + '" type="button" data-act="income-item" data-id="' + esc(item.id) +
+        '" aria-label="' + esc("Edit amount for " + (item.name || "Paycheck 1")) + '">' + money(lineShown) + "</button></div>";
     });
-    html += '<button class="add-line income-add" type="button" data-act="add-income">+ Add paycheck</button>' +
+    html += '<button class="add-line add-line-quiet" type="button" data-act="add-income" aria-label="Add an income item">+ Add item</button>' +
       '<button type="button" class="income-pay-link" data-act="it-true-manual">Enter pay manually</button></div></div></section>';
     var ordered = sortedCategories(month);
     ordered.forEach(function (cat) {
@@ -4991,31 +5025,45 @@
         '<span class="b-card-name">' + esc(cat.name) + '</span><span class="mono ' + budgetAmtCls(shown, amountClass) + '">' + money(shown) + "</span></button>" +
         '<div class="b-prog" aria-hidden="true"><span style="width:' + frac + '%"></span></div>' +
         '<div class="b-card-body" id="b-body-' + esc(cat.id) + '"' + (open ? "" : ' aria-hidden="true" inert') + '><div class="b-card-inner">' +
-        '<button type="button" class="b-trend-btn" data-act="open-budget-trend" data-kind="env" data-id="' + esc(cat.id) + '">View 3-month trend</button>';
+        budgetTrendBtn("env", cat.id);
       if (savGroup) {
         html += '<p class="sav-count-h"><button type="button" class="sav-count-toggle" data-act="sav-count-toggle" aria-expanded="' + (savOpen ? "true" : "false") + '" aria-controls="sav-count-col" aria-label="' + esc(savCountLabel(savOpen)) + '"><span class="sav-count-chev" aria-hidden="true">›</span></button>Count towards retirement savings ' +
           helpQ("Want to track how much you’re saving for retirement? Include money set aside for retirement, and leave out funds intended for future spending, like a car or vacation. You choose which items count.") + "</p>";
       }
+      var hinted = false;
       lines.forEach(function (line) {
         var lineSpent = spentOnLine(month, line.id);
         var lineAssigned = Number(line.assigned) || 0;
         var lineShown = envelopeAmount(lineAssigned, lineSpent);
-        var lineClass = envelopeMode() === "remaining" ? tone(roundCents(lineShown)) : "ink";
         var lineFrac = Math.round(budgetRemainFrac(lineAssigned, lineSpent) * 100);
         var cueKind = /^debt$/i.test(cat.name) ? "loan"
           : /^insurance$/i.test(cat.name) ? "insurance"
           : /401/.test(String(line.name || "").toLowerCase()) ? "k401"
           : "";
-        html += '<div class="b-line">';
+        var hint = lineIsStarterHint(month, cat, line);
+        if (hint && !hinted) {
+          html += '<p class="line-edit-note">Tap a name or amount to edit it.</p>';
+          hinted = true;
+        }
+        html += '<div class="b-line' + (hint ? " is-starter" : "") + '">';
         if (savShowMarker(cat, line)) html += savMarkHtml(cat, line);
         else if (savGroup) html += '<span class="sav-mark-slot" aria-hidden="true"></span>';
-        html += lineNameButton(line.name, "", 'data-act="edit-line-item" data-id="' + esc(line.id) + '"');
+        if (hint) {
+          html += '<label class="line-edit line-edit-name"><span class="plan-pencil" aria-hidden="true">✎</span>' +
+            '<input class="line-inline plan-edit" data-act="line-inline" data-field="name" data-id="' + esc(line.id) + '" value="' + esc(line.name) + '" aria-label="' + esc("Edit " + line.name) + '"></label>';
+        } else {
+          html += '<button class="line-name plan-edit" type="button" data-act="edit-line-item" data-id="' + esc(line.id) + '" aria-label="' + esc("Edit " + line.name) + '"><span class="plan-pencil" aria-hidden="true">✎</span><span class="line-name-ink">' + esc(line.name) + "</span></button>";
+        }
         if (cueKind) html += docCueHtml(cueKind, line.id, line.name);
-        html += '<button class="line-assigned-btn mono ' + budgetAmtCls(lineShown, lineClass) + '" type="button" data-act="edit-line-item" data-focus="assigned" data-id="' +
-          esc(line.id) + '" aria-label="' + esc(envelopeMode() + " " + money(lineShown) + " for " + line.name) + '">' + money(lineShown) + "</button>";
+        if (hint) {
+          html += '<label class="line-edit line-edit-amt"><input class="line-inline mono plan-edit" data-act="line-inline" data-field="assigned" data-id="' + esc(line.id) + '" inputmode="decimal" value="' + esc(money(lineAssigned)) + '" aria-label="' + esc("Edit amount for " + line.name) + '"></label>';
+        } else {
+          html += '<button class="line-assigned-btn mono plan-edit' + (roundCents(lineShown) < 0 ? " rust" : "") + '" type="button" data-act="edit-line-item" data-focus="assigned" data-id="' +
+            esc(line.id) + '" aria-label="' + esc("Edit amount for " + line.name) + '">' + money(lineShown) + "</button>";
+        }
         html += '<div class="b-prog thin" aria-hidden="true"><span style="width:' + lineFrac + '%"></span></div></div>';
       });
-      html += '<button class="add-line" type="button" data-act="add-line" data-id="' + esc(cat.id) +
+      html += '<button class="add-line add-line-quiet" type="button" data-act="add-line" data-id="' + esc(cat.id) +
         '" aria-label="Add ' + (isFlat(cat) ? "a subcategory" : "subsection") + " to " + esc(cat.name) + '">+ Add item</button>';
       if (savGroup) html += savPayLinkHtml();
       html += "</div></div></section>";
@@ -5501,6 +5549,12 @@
     return ""; /* The "Mapped from your history" line is gone from Budget. */
   }
 
+  /* The 3-month trend stays on Spent and Remaining. Plan is the place to edit lines, not to chart them. */
+  function budgetTrendBtn(kind, id) {
+    if (envelopeMode() === "planned") return "";
+    return '<button type="button" class="b-trend-btn" data-act="open-budget-trend" data-kind="' + kind + '"' +
+      (id ? ' data-id="' + esc(id) + '"' : "") + ">View 3-month trend</button>";
+  }
   function modeToggleHtml() {
     var mode = envelopeMode();
     return '<div class="mode-toggle" role="tablist" aria-label="Envelope amount">' +
@@ -5552,6 +5606,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     if (isSplitTx(tx)) chips += ' <span class="split-stamp">Split</span>';
     if (!income && txNeedsCategory(month, tx)) chips += ' <span class="uncat-chip">' + (isSplitTx(tx) ? "Part needs a category" : "Needs a category") + "</span>";
     if (refund) chips += ' <span class="refund-chip">' + esc(refund) + "</span>";
+    if (tx.autoAdded) chips += ' <span class="auto-chip">Auto-added</span>';
     return '<div class="tx-swipe" data-swipe-id="' + esc(tx.id) + '"' + atAttr + '>' +
       '<button class="tx-swipe-delete" type="button" data-act="swipe-delete" data-id="' + esc(tx.id) + '"' + atAttr +
       ' tabindex="-1" aria-label="Delete ' + esc(tx.payee || "transaction") + '" title="Delete">' + TRASH_SVG +
@@ -5583,10 +5638,407 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       return (pos.get(b) || 0) - (pos.get(a) || 0);
     });
   }
+  /* Recurring rules live on the book (state.recurring) so cloud backup carries them.
+   * An occurrence is one pair of recurring id + due date. Catch-up, confirm, and a second device
+   * all refuse to create that pair twice. */
+  function recurNormalize() {
+    if (!state) return;
+    if (!Array.isArray(state.recurring)) state.recurring = [];
+    if (!Array.isArray(state.recurringPending)) state.recurringPending = [];
+  }
+  function recurParts(iso) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || ""));
+    if (!m) return null;
+    return { year: Number(m[1]), month: Number(m[2]), day: Number(m[3]) };
+  }
+  function recurDim(year, month) { return new Date(year, month, 0).getDate(); }
+  function recurAge(due, today) {
+    var a = recurParts(due), b = recurParts(today);
+    if (!a || !b) return 0;
+    return Math.round((Date.UTC(b.year, b.month - 1, b.day) - Date.UTC(a.year, a.month - 1, a.day)) / 86400000);
+  }
+  function recurAdvance(rule, fromIso) {
+    var p = recurParts(fromIso);
+    if (!p) return fromIso;
+    var freq = rule.frequency === "weekly" || rule.frequency === "yearly" ? rule.frequency : "monthly";
+    if (freq === "weekly") {
+      var dt = new Date(p.year, p.month - 1, p.day + 7);
+      return isoDate(dt.getFullYear(), dt.getMonth() + 1, dt.getDate());
+    }
+    if (freq === "yearly") {
+      var y = p.year + 1, month = rule.anchorMonth || p.month, day = rule.anchorDay || p.day;
+      return isoDate(y, month, Math.min(day, recurDim(y, month)));
+    }
+    var nxt = offsetMonth(p.year, p.month, 1);
+    return isoDate(nxt.year, nxt.month, Math.min(rule.anchorDay || p.day, recurDim(nxt.year, nxt.month)));
+  }
+  function recurFindTx(recurId, due) {
+    var hit = null;
+    Object.keys(state.months || {}).some(function (k) {
+      var list = (state.months[k] && state.months[k].transactions) || [];
+      for (var i = 0; i < list.length; i++) {
+        if (list[i] && String(list[i].recurId) === String(recurId) && list[i].recurDue === due) { hit = list[i]; return true; }
+      }
+      return false;
+    });
+    return hit;
+  }
+  function recurFindPending(recurId, due) {
+    return (state.recurringPending || []).filter(function (p) {
+      return p && String(p.recurId) === String(recurId) && p.due === due;
+    })[0] || null;
+  }
+  function recurDropPending(recurId, due) {
+    state.recurringPending = (state.recurringPending || []).filter(function (p) {
+      return !(p && String(p.recurId) === String(recurId) && (!due || p.due === due));
+    });
+  }
+  function recurDedupe() {
+    var seen = {}, changed = false;
+    Object.keys(state.months || {}).forEach(function (k) {
+      var m = state.months[k];
+      if (!m || !Array.isArray(m.transactions)) return;
+      var next = [];
+      m.transactions.forEach(function (tx) {
+        if (tx && tx.recurId && tx.recurDue) {
+          var key = tx.recurId + "|" + tx.recurDue;
+          if (seen[key]) { changed = true; return; }
+          seen[key] = 1;
+        }
+        next.push(tx);
+      });
+      if (next.length !== m.transactions.length) m.transactions = next;
+    });
+    var pendSeen = {};
+    var pend = [];
+    (state.recurringPending || []).forEach(function (p) {
+      if (!p || !p.recurId || !p.due) { changed = true; return; }
+      var key = p.recurId + "|" + p.due;
+      if (pendSeen[key] || seen[key]) { changed = true; return; }
+      pendSeen[key] = 1;
+      pend.push(p);
+    });
+    if (pend.length !== (state.recurringPending || []).length) state.recurringPending = pend;
+    return changed;
+  }
+  function recurAbsorb(rule) {
+    if (!rule.posted || typeof rule.posted !== "object") rule.posted = {};
+    Object.keys(state.months || {}).forEach(function (k) {
+      ((state.months[k] && state.months[k].transactions) || []).forEach(function (tx) {
+        if (!tx || String(tx.recurId) !== String(rule.id) || !tx.recurDue) return;
+        if (!rule.posted[tx.recurDue]) rule.posted[tx.recurDue] = tx.autoAdded ? "auto" : "confirmed";
+      });
+    });
+  }
+  function recurResolveIncome(dest, rule, pending) {
+    var wantId = pending && pending.incomeId ? pending.incomeId : rule.incomeId;
+    var wantName = pending && pending.incomeName ? pending.incomeName : rule.incomeName;
+    var items = dest.incomes || [];
+    var byId = items.filter(function (i) { return String(i.id) === String(wantId); })[0];
+    if (byId) return byId.id;
+    var byName = items.filter(function (i) { return wantName && String(i.name || "").toLowerCase() === String(wantName).toLowerCase(); })[0];
+    return byName ? byName.id : (wantId || "");
+  }
+  function recurResolveLine(dest, rule, pending) {
+    var catName = (pending && pending.categoryName) || rule.categoryName;
+    var lineName = (pending && pending.lineName) || rule.lineName;
+    var by = catName && lineName ? findLineByNames(dest, catName, lineName) : null;
+    if (by) return by;
+    var catId = (pending && pending.categoryId) || rule.categoryId;
+    var lineId = (pending && pending.lineId) || rule.lineId;
+    return ensureEnvelopeInMonth(dest, null, catId, lineId);
+  }
+  function recurPendingFrom(rule, due) {
+    return {
+      id: nextId(),
+      recurId: rule.id,
+      due: due,
+      payee: rule.payee,
+      amount: Number(rule.amount) || 0,
+      date: due,
+      type: rule.type === "income" ? "income" : "expense",
+      categoryId: rule.categoryId || "",
+      lineId: rule.lineId || "",
+      categoryName: rule.categoryName || "",
+      lineName: rule.lineName || "",
+      incomeId: rule.incomeId || "",
+      incomeName: rule.incomeName || ""
+    };
+  }
+  function recurWriteTx(rule, due, mode, pending) {
+    if (recurFindTx(rule.id, due)) {
+      rule.posted[due] = rule.posted[due] || (mode === "auto" ? "auto" : "confirmed");
+      return;
+    }
+    var amount = pending && pending.amount != null ? Number(pending.amount) || 0 : Number(rule.amount) || 0;
+    var payee = (pending && pending.payee) || rule.payee || "Recurring";
+    var date = (pending && pending.date) || due;
+    var ym = parseTxYearMonth(date) || parseTxYearMonth(due) || currentYearMonth();
+    var dest = ensureMonth(ym.year, ym.month);
+    var tx = {
+      id: nextId(),
+      payee: String(payee || "Recurring").replace(/^\s+|\s+$/g, "") || "Recurring",
+      amount: amount,
+      date: date,
+      enteredAt: Date.now(),
+      recurId: rule.id,
+      recurDue: due
+    };
+    if (mode === "auto") tx.autoAdded = true;
+    if ((pending && pending.type === "income") || rule.type === "income") {
+      tx.type = "income";
+      tx.incomeId = recurResolveIncome(dest, rule, pending);
+    } else {
+      var placed = recurResolveLine(dest, rule, pending);
+      tx.categoryId = placed.categoryId || "";
+      tx.lineId = placed.lineId || "";
+    }
+    dest.transactions = dest.transactions || [];
+    dest.transactions.push(tx);
+    rule.posted[due] = mode === "auto" ? "auto" : "confirmed";
+  }
+  function recurCatchUp() {
+    if (!state || !state.months) return;
+    recurNormalize();
+    var today = defaultTxDate();
+    var changed = recurDedupe();
+    state.recurring.forEach(function (rule) {
+      if (!rule || rule.active === false || !rule.id) return;
+      recurAbsorb(rule);
+      var guard = 0;
+      while (rule.nextDate && rule.nextDate <= today && guard++ < 60) {
+        var due = rule.nextDate;
+        if (rule.posted[due] || recurFindTx(rule.id, due)) {
+          rule.posted[due] = rule.posted[due] || "confirmed";
+          var skip = recurAdvance(rule, due);
+          if (!skip || skip === due) return;
+          rule.nextDate = skip;
+          changed = true;
+          continue;
+        }
+        if (recurAge(due, today) > 3) {
+          var waited = recurFindPending(rule.id, due);
+          recurWriteTx(rule, due, "auto", waited);
+          recurDropPending(rule.id, due);
+          var nxt = recurAdvance(rule, due);
+          if (!nxt || nxt === due) return;
+          rule.nextDate = nxt;
+          changed = true;
+          continue;
+        }
+        if (!recurFindPending(rule.id, due)) {
+          state.recurringPending.push(recurPendingFrom(rule, due));
+          changed = true;
+        }
+        return;
+      }
+    });
+    if (changed) saveState();
+  }
+  function recurBindNewTx(payload, month) {
+    if (!spendDraft || spendDraft.id || !spendDraft.recur) return;
+    var legs = (spendDraft.legs || []).filter(function (l) { return l.lineId; });
+    if (payload.type !== "income" && legs.length > 1) return;
+    recurNormalize();
+    var freq = spendDraft.recurFreq === "weekly" || spendDraft.recurFreq === "yearly" ? spendDraft.recurFreq : "monthly";
+    var next = spendDraft.recurNext || payload.date || defaultTxDate();
+    var parts = recurParts(next) || { day: 1, month: 1 };
+    var rule = {
+      id: nextId(),
+      active: true,
+      payee: payload.payee,
+      amount: Number(payload.amount) || 0,
+      type: payload.type === "income" ? "income" : "expense",
+      frequency: freq,
+      nextDate: next,
+      anchorDay: parts.day,
+      anchorMonth: parts.month,
+      categoryId: payload.categoryId || "",
+      lineId: payload.lineId || "",
+      categoryName: "",
+      lineName: "",
+      incomeId: payload.incomeId || "",
+      incomeName: "",
+      posted: {}
+    };
+    if (rule.type === "income") {
+      var inc = (month.incomes || []).filter(function (i) { return String(i.id) === String(rule.incomeId); })[0];
+      rule.incomeName = inc ? (inc.name || "") : "";
+    } else {
+      var found = findLine(month, rule.lineId);
+      if (found) {
+        rule.categoryName = found.cat.name;
+        rule.lineName = found.line.name;
+        rule.categoryId = found.cat.id;
+      }
+    }
+    if (payload.date === next) {
+      payload.recurId = rule.id;
+      payload.recurDue = next;
+      rule.posted[next] = "confirmed";
+      rule.nextDate = recurAdvance(rule, next);
+    }
+    state.recurring.push(rule);
+  }
+  var recurDeck = null;
+  var recurDeckWantsOpen = true;
+  var recurDeckBusy = false;
+  function recurReadyHtml() {
+    recurNormalize();
+    var n = (state.recurringPending || []).length;
+    if (!n) return "";
+    return '<button type="button" class="recur-open-row" data-act="recur-deck-open"><span class="recur-open-n">' + n + "</span> " +
+      (n === 1 ? "1 to confirm" : n + " to confirm") + "</button>";
+  }
+  function recurSyncDeck() {
+    var n = (state.recurringPending || []).length;
+    if (!n) { recurDeck = null; return; }
+    if (recurDeckWantsOpen) {
+      if (!recurDeck) recurDeck = { i: 0 };
+      recurDeckWantsOpen = false;
+    }
+    if (recurDeck && (recurDeck.i || 0) >= n) recurDeck.i = n - 1;
+    if (recurDeck && recurDeck.i < 0) recurDeck.i = 0;
+  }
+  function paintRecurDeck() {
+    var phone = document.getElementById("phone");
+    var old = document.getElementById("recur-deck");
+    var items = (state && state.recurringPending) || [];
+    if (!phone || !recurDeck || !items.length) {
+      if (old) old.remove();
+      document.body.classList.remove("recur-deck-open");
+      return;
+    }
+    var i = Math.max(0, Math.min(recurDeck.i || 0, items.length - 1));
+    recurDeck.i = i;
+    var p = items[i];
+    var rule = (state.recurring || []).filter(function (r) { return String(r.id) === String(p.recurId); })[0];
+    var where = p.type === "income" ? (p.incomeName || "Income") : (p.lineName || "Budget item");
+    var freq = recurFreqLabel(rule && rule.frequency);
+    var count = items.length > 1 ? '<p class="recur-deck-count">' + (i + 1) + " of " + items.length + "</p>" : "";
+    var peek = items.length > 1 ? '<div class="recur-deck-peek" aria-hidden="true"></div>' : "";
+    var html = '<div id="recur-deck" class="recur-deck" role="dialog" aria-modal="true" aria-label="Recurring">' +
+      '<div class="recur-deck-stage">' + peek +
+      '<article class="recur-deck-card">' +
+      '<button type="button" class="recur-deck-x" data-act="recur-deck-later" aria-label="Later">✕</button>' +
+      '<p class="recur-deck-k">Recurring</p>' + count +
+      '<h2 class="recur-deck-who">' + esc(p.payee || "Recurring") + "</h2>" +
+      '<p class="recur-deck-amt mono">' + money(p.amount) + "</p>" +
+      '<p class="recur-deck-meta">' + esc(usDate(p.date || p.due)) + "</p>" +
+      '<p class="recur-deck-meta">' + esc(where) + " · " + esc(freq) + "</p>" +
+      '<div class="recur-deck-acts">' +
+      '<button type="button" class="recur-deck-round" data-act="recur-deck-edit" aria-label="Edit"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M4 20l4.2-.8L18.4 9a1.8 1.8 0 0 0 0-2.6l-.8-.8a1.8 1.8 0 0 0-2.6 0L4.8 15.8 4 20z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M13.2 6.6l4.2 4.2" fill="none" stroke="currentColor" stroke-width="1.7"/></svg></button>' +
+      '<button type="button" class="recur-deck-round is-yes" data-act="recur-confirm" data-id="' + esc(p.id) + '" aria-label="Confirm"><svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>' +
+      "</div></article></div></div>";
+    if (old) old.outerHTML = html;
+    else phone.insertAdjacentHTML("beforeend", html);
+    document.body.classList.add("recur-deck-open");
+  }
+  function recurDeckAccept(id) {
+    if (recurDeckBusy) return;
+    var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    var card = document.querySelector(".recur-deck-card");
+    function go() {
+      recurDeckBusy = false;
+      recurConfirmPending(id);
+      try { closeModal(); } catch (err) {}
+      saveState();
+      if (!(state.recurringPending || []).length) recurDeck = null;
+      render();
+    }
+    if (!card || reduce || !recurDeck) { go(); return; }
+    recurDeckBusy = true;
+    card.classList.add("is-out");
+    setTimeout(go, 260);
+  }
+  function recurFreqLabel(freq) {
+    return freq === "weekly" ? "Weekly" : freq === "yearly" ? "Yearly" : "Monthly";
+  }
+  function openRecurringList() {
+    recurNormalize();
+    var rules = state.recurring.filter(function (r) { return r && r.payee; });
+    var body = rules.length ? rules.map(function (r) {
+      var stopped = r.active === false;
+      return '<div class="recur-row' + (stopped ? " is-stopped" : "") + '">' +
+        '<button type="button" class="recur-main" data-act="recur-edit-rule" data-id="' + esc(r.id) + '"' + (stopped ? " disabled" : "") + ">" +
+        '<span class="recur-merchant">' + esc(r.payee) + '</span><span class="mono recur-amt">' + money(r.amount) + "</span>" +
+        '<span class="caption">' + recurFreqLabel(r.frequency) + (stopped ? " · Stopped" : " · Next " + esc(usDate(r.nextDate))) + "</span></button>" +
+        (stopped ? "" : '<button type="button" class="recur-stop" data-act="recur-stop" data-id="' + esc(r.id) + '">Stop</button>') +
+        "</div>";
+    }).join("") : '<p class="empty">Nothing repeats yet. When you add a transaction, tick Make this recurring.</p>';
+    var modal = document.getElementById("modal");
+    modal.hidden = false;
+    modal.innerHTML = '<div class="sheet recur-sheet"><div class="sheet-top"><h3>Recurring</h3><button type="button" class="sheet-x" data-act="close-modal" aria-label="Close">✕</button></div><div class="sheet-scroll">' + body + "</div></div>";
+    document.body.classList.add("sheet-nav-hide");
+    armSheetA11y(modal);
+  }
+  function openRecurPendingEdit(pending) {
+    var month = ensureMonth(state.year, state.month);
+    var fields = field("Amount", "amount", String(pending.amount), "number") +
+      field("Merchant", "payee", pending.payee || "");
+    if (pending.type === "income") {
+      fields += '<label class="field">Budget item<select name="incomeId">' + (month.incomes || []).map(function (item) {
+        return '<option value="' + esc(item.id) + '"' + (String(item.id) === String(pending.incomeId) ? " selected" : "") + ">" + esc(item.name || "Paycheck") + "</option>";
+      }).join("") + "</select></label>";
+    } else {
+      var sel = pending.lineId;
+      var by = findLineByNames(month, pending.categoryName, pending.lineName);
+      if (by) sel = by.lineId;
+      fields += lineOptionsNamed("lineKey", month, sel);
+    }
+    fields += field("Date", "date", pending.date || pending.due, "date") +
+      '<input type="hidden" name="id" value="' + esc(pending.id) + '">';
+    openSheet("Edit before confirming", fields, "save-recur-pending");
+    if (recurDeck && recurDeck.editing === pending.id) {
+      var confirmBtn = document.querySelector('#modal form.sheet button[type="submit"]');
+      if (confirmBtn) confirmBtn.textContent = "Confirm";
+    }
+  }
+  function openRecurRuleEdit(rule) {
+    var month = ensureMonth(state.year, state.month);
+    var freq = rule.frequency === "weekly" || rule.frequency === "yearly" ? rule.frequency : "monthly";
+    var fields = field("Merchant", "payee", rule.payee || "") +
+      field("Amount", "amount", String(rule.amount), "number") +
+      '<label class="field">Frequency<select name="frequency">' +
+      [["monthly", "Monthly"], ["weekly", "Weekly"], ["yearly", "Yearly"]].map(function (item) {
+        return '<option value="' + item[0] + '"' + (freq === item[0] ? " selected" : "") + ">" + item[1] + "</option>";
+      }).join("") + "</select></label>" +
+      field("Next date", "nextDate", rule.nextDate || defaultTxDate(), "date");
+    if (rule.type === "income") {
+      fields += '<label class="field">Budget item<select name="incomeId">' + (month.incomes || []).map(function (item) {
+        var on = String(item.id) === String(rule.incomeId) || (rule.incomeName && String(item.name || "").toLowerCase() === String(rule.incomeName).toLowerCase());
+        return '<option value="' + esc(item.id) + '"' + (on ? " selected" : "") + ">" + esc(item.name || "Paycheck") + "</option>";
+      }).join("") + "</select></label>";
+    } else {
+      var sel = rule.lineId;
+      var by = findLineByNames(month, rule.categoryName, rule.lineName);
+      if (by) sel = by.lineId;
+      fields += lineOptionsNamed("lineKey", month, sel);
+    }
+    fields += '<input type="hidden" name="id" value="' + esc(rule.id) + '">';
+    openSheet(rule.payee || "Recurring", fields, "save-recur-rule");
+  }
+  function recurConfirmPending(pendingId) {
+    recurNormalize();
+    var pending = (state.recurringPending || []).filter(function (p) { return String(p.id) === String(pendingId); })[0];
+    if (!pending) return;
+    var rule = (state.recurring || []).filter(function (r) { return String(r.id) === String(pending.recurId); })[0];
+    if (!rule || rule.posted[pending.due] || recurFindTx(rule.id, pending.due)) {
+      recurDropPending(pending.recurId, pending.due);
+      return;
+    }
+    recurWriteTx(rule, pending.due, "confirmed", pending);
+    recurDropPending(rule.id, pending.due);
+    if (rule.nextDate === pending.due) {
+      var nxt = recurAdvance(rule, pending.due);
+      if (nxt && nxt !== pending.due) rule.nextDate = nxt;
+    }
+  }
   function renderSpend(month, totals) {
     /* One add control on this tab: the floating +. The old header "Add" was the same action. */
     var html =
       '<div class="nav-row tx-list-head"><h2>Transactions</h2></div>' +
+      recurReadyHtml() +
       '<div class="row"><span>Spent this month</span><span class="mono">' + money(totals.spent) + "</span></div>" +
       (totals.refunds > 0 ? '<div class="row dense"><span class="caption">Refunds netted out</span><span class="mono caption">' + money(totals.refunds) + "</span></div>" : "") +
       '<input class="search-field tx-search" data-act="spend-search" type="search" placeholder="Search this month" value="' +
@@ -15405,6 +15857,20 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       '<div class="ed-picker-list">' + edPickerRowsHtml(month) + "</div>" +
       '<div class="ed-picker-foot"><button type="button" class="ed-picker-close' + (nSel > 0 ? " is-ready" : " is-muted") + '" data-ed="picker-done">' + (nSel > 1 ? "Done · " + nSel + " items" : "Done") + "</button></div></div>";
   }
+  function edRecurHtml() {
+    var on = !!(spendDraft && spendDraft.recur);
+    var freq = spendDraft && (spendDraft.recurFreq === "weekly" || spendDraft.recurFreq === "yearly") ? spendDraft.recurFreq : "monthly";
+    var next = (spendDraft && spendDraft.recurNext) || (spendDraft && spendDraft.date) || defaultTxDate();
+    var h = '<div class="ed-card ed-recur"><label class="ed-row ed-recur-check"><span class="lbl">Make this recurring</span><input type="checkbox" data-ed-in="recur"' + (on ? " checked" : "") + "></label>";
+    if (on) {
+      h += '<label class="ed-row"><span class="lbl">Frequency</span><select data-ed-in="recurFreq" aria-label="Frequency">' +
+        [["monthly", "Monthly"], ["weekly", "Weekly"], ["yearly", "Yearly"]].map(function (item) {
+          return '<option value="' + item[0] + '"' + (freq === item[0] ? " selected" : "") + ">" + item[1] + "</option>";
+        }).join("") + "</select></label>" +
+        '<label class="ed-row"><span class="lbl">Next date</span><input type="date" data-ed-in="recurNext" aria-label="Next date" value="' + esc(next) + '"></label>';
+    }
+    return h + "</div>";
+  }
   function renderEdAdd(month) {
     month = month || ensureMonth(state.year, state.month);
     var d = spendDraft, inc = d.type === "income";
@@ -15429,6 +15895,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       '<label class="ed-row"><span class="lbl">' + (inc ? "From" : "Merchant") + '</span><input type="text" data-ed-in="payee" autocomplete="off" enterkeyhint="next" aria-label="' + (inc ? "From" : "Merchant") + '" value="' + esc(d.payee || "") + '"></label>' +
       '<label class="ed-row"><span class="lbl">Date</span><input type="date" data-ed-in="date" enterkeyhint="next" aria-label="Date" class="' + (dateVal ? "" : "ed-date-empty") + '" value="' + esc(dateVal) + '"></label></div>';
     h += edItemsHtml(month);
+    if (!d.id && (inc || (d.legs || []).filter(function (l) { return l.lineId; }).length < 2)) h += edRecurHtml();
     h += '<div class="ed-note' + (noteOpen ? " is-open" : "") + '"><button type="button" class="ed-add-note" data-ed="note-open" aria-expanded="' + (edUi.noteOpen ? "true" : "false") + '" aria-controls="ed-note-box"' + (edUi.noteOpen ? ' tabindex="-1" aria-hidden="true"' : "") + '>Add note</button>' +
       '<div class="ed-note-box" id="ed-note-box"' + (edUi.noteOpen ? "" : ' aria-hidden="true"') + '><label class="ed-row"><span class="lbl">Note</span><input type="text" name="note" data-ed-in="note" maxlength="200" autocomplete="off" enterkeyhint="done" aria-label="Note" tabindex="' + (edUi.noteOpen ? "0" : "-1") + '" value="' + esc(d.note || "") + '"></label></div></div>';
     if (edUi.err) h += '<p class="sheet-field-error ed-err" role="alert">' + esc(edUi.err) + "</p>";
@@ -15779,6 +16246,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     if (!edUi || !edUi.pad || !spendDraft) return;
     var t = e.target && e.target.closest && e.target.closest("#modal .sheet.ed-add input, #modal .sheet.ed-add select, #modal .sheet.ed-add textarea");
     if (!t || t.closest(".ed-pad")) return;
+    if (t.type === "checkbox" || t.tagName === "SELECT") return;
     var key = t.getAttribute("data-ed-in");
     if (!key && t.getAttribute("data-ed-leg") == null) return;
     e.preventDefault();
@@ -15971,7 +16439,19 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       edRepaintMerch();
       edApplyAuto(ensureMonth(state.year, state.month));
     }
-    else if (k === "date") { el.classList.toggle("ed-date-empty", !el.value); if (el.value) spendDraft.date = el.value; }
+    else if (k === "date") {
+      el.classList.toggle("ed-date-empty", !el.value);
+      if (el.value) {
+        spendDraft.date = el.value;
+        if (spendDraft.recur && !spendDraft.recurNextTouched) {
+          spendDraft.recurNext = el.value;
+          var nxtIn = document.querySelector('#modal [data-ed-in="recurNext"]');
+          if (nxtIn && nxtIn !== el) nxtIn.value = el.value;
+        }
+      }
+    } else if (k === "recurNext") {
+      if (el.value) { spendDraft.recurNext = el.value; spendDraft.recurNextTouched = true; }
+    }
     else if (k === "note") { var noteLive = txNoteStrip(el.value); spendDraft.note = noteLive; if (el.value !== noteLive) el.value = noteLive; }
     else if (k === "incomeId") spendDraft.incomeId = el.value;
     else if (k === "q") { edUi.q = el.value; if (!edPaintPicker(ensureMonth(state.year, state.month))) renderEdAdd(); }
@@ -16003,7 +16483,32 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     var el = e.target;
     if (!edUi || !spendDraft || !el.closest || !el.closest(".ed-add")) return;
     if (el.getAttribute("data-ed-in") === "incomeId") spendDraft.incomeId = el.value;
-    if (el.getAttribute("data-ed-in") === "date") { el.classList.toggle("ed-date-empty", !el.value); if (el.value) spendDraft.date = el.value; }
+    if (el.getAttribute("data-ed-in") === "date") {
+      el.classList.toggle("ed-date-empty", !el.value);
+      if (el.value) {
+        spendDraft.date = el.value;
+        if (spendDraft.recur && !spendDraft.recurNextTouched) {
+          spendDraft.recurNext = el.value;
+          var nxtIn = document.querySelector('#modal [data-ed-in="recurNext"]');
+          if (nxtIn && nxtIn !== el) nxtIn.value = el.value;
+        }
+      }
+    }
+    if (el.getAttribute("data-ed-in") === "recur") {
+      spendDraft.recur = !!el.checked;
+      if (spendDraft.recur) {
+        if (!spendDraft.recurFreq) spendDraft.recurFreq = "monthly";
+        if (!spendDraft.recurNext) spendDraft.recurNext = spendDraft.date || defaultTxDate();
+        if (edUi) edUi.pad = false;
+      }
+      renderEdAdd(ensureMonth(state.year, state.month));
+      return;
+    }
+    if (el.getAttribute("data-ed-in") === "recurFreq") { spendDraft.recurFreq = el.value || "monthly"; return; }
+    if (el.getAttribute("data-ed-in") === "recurNext") {
+      if (el.value) { spendDraft.recurNext = el.value; spendDraft.recurNextTouched = true; }
+      return;
+    }
     e.stopPropagation();
   }, true);
   /* Check before the shared save runs, so a mistake shows here instead of falling back to the long sheet. */
@@ -17943,7 +18448,8 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   }
   function profAccountSummary() {
     var s = cloudSession(), em = cloudSignedIn() && s && s.user && s.user.email;
-    return (em || (cloudCfg() ? "Not signed in" : "This device")) + " · " + (isPremium() ? "Premium" : "Free");
+    /* The Free/Premium word is hidden while every feature is open, so the account line is not a plan badge. */
+    return em || (cloudCfg() ? "Not signed in" : "This device");
   }
   function profPersonalSummary(profile) {
     var bits = [], b = birthdayISO();
@@ -17970,16 +18476,10 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     var n = (profile.documents || []).length;
     return n ? n + (n === 1 ? " file" : " files") : "None yet";
   }
-  /* Plan is one toggle for now; it can become its own section (billing, history) later. */
+  /* The Free/Premium test switch is hidden while every feature is open. setPlan() still
+   * stores a plan, and this markup is what to put back when isPremium() reads it again. */
   function profilePlanHtml() {
-    return '<div class="profile-plan" id="profile-plan"><p class="sheet-label">Plan</p>' +
-      '<p class="plan-test-label" id="plan-test-label">Test mode: Premium is free during testing.</p>' +
-      '<div class="plan-toggle" role="tablist" aria-labelledby="plan-test-label">' +
-      '<button type="button" data-act="set-plan" data-plan="free"' +
-      (!isPremium() ? ' class="on" aria-pressed="true"' : ' aria-pressed="false"') + ">Free</button>" +
-      '<button type="button" data-act="set-plan" data-plan="premium"' +
-      (isPremium() ? ' class="on" aria-pressed="true"' : ' aria-pressed="false"') + ">Premium</button></div>" +
-      '<p class="caption">Free shows a glimpse of your grade and two Wrapped slides. Premium unlocks the full grade, how you compare, the tax triangle and the full Wrapped.</p></div>';
+    return "";
   }
   function profileDangerHtml() {
     return '<div class="profile-danger" id="profile-danger">' +
@@ -20475,7 +20975,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   }
 
   /* V37.5.14 Profile › Data: Excel, PDF report, full backup / restore (all local) ---- */
-  var APP_VERSION = "37.5.171";
+  var APP_VERSION = "37.5.175";
   /* Feedback is a plain mailto: the user's own email app sends it; nothing is tracked or sent by the app. */
   function feedbackMailto() {
     var body = "What were you doing?\n\n\nWhat happened?\n\n\nWhat did you expect?\n\n";
@@ -21987,6 +22487,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   }
 
   function render() {
+    try { recurCatchUp(); } catch (e) {}
     if (weekSig === null) { try { weekSig = booksSignature(); } catch (e) {} }
     addedAutoCache = {};
     /* Insights merged into the Dashboard; an old "insights" tab lands there. */
@@ -22099,6 +22600,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     }
   
     applyPendingFocusRestore();
+    try { recurSyncDeck(); paintRecurDeck(); } catch (e) {}
 }
 
   function showSheetFieldError(form, name, msg) {
@@ -23178,6 +23680,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     if (state.tab !== "stats" || state.statsDoor !== "worth") state.worthDetails = false;
     if (state.tab !== "stats" || state.statsDoor !== "statement") state.statementDetails = false;
     if (state.statsDoor !== "vault") vaultPickMode = false;
+    if (state.tab === "spend") recurDeckWantsOpen = true;
     saveState();
     render();
   }
@@ -23396,6 +23899,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       return;
     }
     var act = actEl.getAttribute("data-act");
+    if (act === "line-inline") return;
     if (act.indexOf("acct-") === 0) { handleCloudAct(act, actEl); return; }
     if (act.indexOf("ob-") === 0 || act.indexOf("recover-") === 0 || act === "snap-restore" || act === "snap-download") { handleOnboardAct(act, actEl); return; }
     if (act === "open-about") { openAbout(); return; }
@@ -24023,6 +24527,42 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     } else if (act === "stamp-sheet") openStampSheet();
     else if (act === "stamp-collection") openStampCollection();
     else if (act === "open-settings" || act === "open-profile") openProfile();
+    else if (act === "open-recurring") {
+      var recMenu = document.getElementById("budget-menu");
+      if (recMenu) recMenu.hidden = true;
+      openRecurringList();
+    } else if (act === "recur-edit-rule") {
+      var editRule = (state.recurring || []).filter(function (r) { return String(r.id) === String(actEl.getAttribute("data-id")) && r.active !== false; })[0];
+      if (editRule) openRecurRuleEdit(editRule);
+    } else if (act === "recur-stop") {
+      var stopRule = (state.recurring || []).filter(function (r) { return String(r.id) === String(actEl.getAttribute("data-id")); })[0];
+      if (stopRule && window.confirm("Stop " + (stopRule.payee || "this") + "? It won’t be added again. Transactions already saved stay.")) {
+        stopRule.active = false;
+        recurDropPending(stopRule.id);
+        saveState();
+        openRecurringList();
+      }
+    } else if (act === "recur-edit-pending" || act === "recur-deck-edit") {
+      var editPend = null;
+      if (act === "recur-deck-edit") {
+        var deckItems = state.recurringPending || [];
+        editPend = recurDeck ? deckItems[recurDeck.i || 0] : null;
+        if (editPend && recurDeck) recurDeck.editing = editPend.id;
+      } else {
+        editPend = (state.recurringPending || []).filter(function (p) { return String(p.id) === String(actEl.getAttribute("data-id")); })[0];
+      }
+      if (editPend) openRecurPendingEdit(editPend);
+    } else if (act === "recur-deck-later") {
+      recurDeck = null;
+      recurDeckWantsOpen = false;
+      paintRecurDeck();
+    } else if (act === "recur-deck-open") {
+      recurDeckWantsOpen = false;
+      recurDeck = { i: 0 };
+      paintRecurDeck();
+    } else if (act === "recur-confirm") {
+      recurDeckAccept(actEl.getAttribute("data-id"));
+    }
     else if (act === "copy-month") copyBudgetOntoNext();
     else if (act === "copy-last-month") copyLastMonthOntoCurrent();
     else if (act === "start-fresh") openStartFresh();
@@ -24648,6 +25188,11 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     }
   }
 
+  document.addEventListener("focusout", function (e) {
+    var el = e.target;
+    if (!el || !el.getAttribute || el.getAttribute("data-act") !== "line-inline") return;
+    commitLineInline(el);
+  });
   function handleSubmit(event) {
     var form = event.target.closest("form[data-act]");
     if (!form) return;
@@ -24711,6 +25256,69 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     }
     if (Object.prototype.hasOwnProperty.call(data, "loanApr")) {
       data.loanApr = Number(String(data.loanApr || "").replace(/[^0-9.]/g, "")) || 0;
+    }
+    if (act === "save-recur-pending") {
+      var pend = (state.recurringPending || []).filter(function (p) { return String(p.id) === String(data.id); })[0];
+      if (pend) {
+        pend.amount = Number(data.amount) || 0;
+        pend.payee = String(data.payee || "").replace(/^\s+|\s+$/g, "") || pend.payee;
+        if (data.date) pend.date = data.date;
+        if (pend.type === "income") {
+          pend.incomeId = data.incomeId || pend.incomeId;
+          var incItem = (month.incomes || []).filter(function (i) { return String(i.id) === String(pend.incomeId); })[0];
+          if (incItem) pend.incomeName = incItem.name || "";
+        } else if (data.lineKey) {
+          var bits = String(data.lineKey).split(":");
+          var picked = findLine(month, bits[1] || "");
+          if (picked) {
+            pend.categoryId = picked.cat.id;
+            pend.lineId = picked.line.id;
+            pend.categoryName = picked.cat.name;
+            pend.lineName = picked.line.name;
+          }
+        }
+        if (recurDeck && recurDeck.editing === pend.id) {
+          recurConfirmPending(pend.id);
+          recurDeck.editing = "";
+          if (!(state.recurringPending || []).length) recurDeck = null;
+        }
+      }
+      closeModal();
+      saveState();
+      render();
+      return;
+    }
+    if (act === "save-recur-rule") {
+      var ruleEdit = (state.recurring || []).filter(function (r) { return String(r.id) === String(data.id) && r.active !== false; })[0];
+      if (ruleEdit) {
+        ruleEdit.payee = String(data.payee || "").replace(/^\s+|\s+$/g, "") || ruleEdit.payee;
+        ruleEdit.amount = Number(data.amount) || 0;
+        ruleEdit.frequency = data.frequency === "weekly" || data.frequency === "yearly" ? data.frequency : "monthly";
+        if (data.nextDate) {
+          ruleEdit.nextDate = data.nextDate;
+          var anchor = recurParts(data.nextDate);
+          if (anchor) { ruleEdit.anchorDay = anchor.day; ruleEdit.anchorMonth = anchor.month; }
+        }
+        if (ruleEdit.type === "income") {
+          ruleEdit.incomeId = data.incomeId || ruleEdit.incomeId;
+          var ruleInc = (month.incomes || []).filter(function (i) { return String(i.id) === String(ruleEdit.incomeId); })[0];
+          if (ruleInc) ruleEdit.incomeName = ruleInc.name || "";
+        } else if (data.lineKey) {
+          var ruleBits = String(data.lineKey).split(":");
+          var ruleLine = findLine(month, ruleBits[1] || "");
+          if (ruleLine) {
+            ruleEdit.categoryId = ruleLine.cat.id;
+            ruleEdit.lineId = ruleLine.line.id;
+            ruleEdit.categoryName = ruleLine.cat.name;
+            ruleEdit.lineName = ruleLine.line.name;
+          }
+        }
+      }
+      closeModal();
+      saveState();
+      render();
+      openRecurringList();
+      return;
     }
     if (act === "save-prior-income-year") {
       var piy = Number(data.priorYear);
@@ -24946,6 +25554,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
         if (kind !== "standalone") rememberMerchant(month, payee, legs);
         if (spendDraft.mappedFromHistory && !spendDraft.categoryTouched) markMerchantHint(payee);
       }
+      if (!spendDraft.id && spendDraft.recur) recurBindNewTx(payload, month);
       // Move row; create matching envelope in dest if missing.
       var destYM = parseTxYearMonth(payload.date) || { year: state.year, month: state.month };
       var destMonth = ensureMonth(destYM.year, destYM.month);

@@ -2631,6 +2631,7 @@ body.mouse-hover .tx-swipe:not(:hover):not(.dragging):not(.open) .tx-row { trans
   white-space: nowrap;
 }
 .income-chip { color: var(--moss); border: 1.4px solid var(--moss); }
+.auto-chip { display: inline-block; margin-left: 6px; color: var(--muted); border: 1.4px solid var(--rule); border-radius: 3px; padding: 1px 5px; font-family: var(--serif); font-size: calc(10px * var(--fs-scale)); font-weight: 700; letter-spacing: 0.4px; text-transform: uppercase; vertical-align: middle; white-space: nowrap; }
 .refund-chip { color: var(--plum); border: 1.4px solid var(--plum); }
 body.night .refund-chip,
 body.night .refund-amt { color: #CDB4FF; border-color: #CDB4FF; }
@@ -4943,6 +4944,36 @@ body.night .sg-grid td.sg-goalcol.empty { color: color-mix(in srgb, var(--gold) 
 .tab { position: relative; }
 .tab-badge { position: absolute; top: 4px; left: calc(50% + 6px); min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px;
   background: #b3261e; color: #fff; font-size: calc(11px * var(--fs-scale)); font-weight: 700; line-height: 18px; text-align: center; }
+.tab-badge.is-pending { background: var(--moss); }
+.recur-open-row { display: flex; align-items: center; gap: 8px; width: calc(100% - 32px); margin: 8px 16px 12px; min-height: 44px; padding: 8px 12px; border: 1px solid var(--rule); border-radius: 12px; background: var(--card); color: var(--ink); font: 600 calc(15px * var(--fs-scale)) var(--ui); text-align: left; }
+.recur-open-n { display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; background: var(--moss); color: #fff; font-size: calc(12px * var(--fs-scale)); font-weight: 700; }
+.recur-deck { position: absolute; inset: 0; z-index: 45; display: flex; align-items: center; justify-content: center; padding: 28px 22px 80px; background: rgba(36, 31, 26, 0.46); }
+.recur-deck-stage { position: relative; width: min(340px, 100%); }
+.recur-deck-peek { position: absolute; left: 14px; right: 14px; top: -10px; height: 100%; border-radius: 28px; background: color-mix(in srgb, var(--card) 72%, var(--ink)); opacity: 0.55; }
+.recur-deck-card { position: relative; width: 100%; box-sizing: border-box; padding: 18px 22px 22px; border-radius: 28px; background: var(--card); text-align: center; box-shadow: 0 18px 48px rgba(36, 31, 26, 0.2); }
+.recur-deck-card.is-out { animation: recur-deck-out 260ms ease forwards; }
+@keyframes recur-deck-out { to { transform: translateX(-110%); opacity: 0; } }
+.recur-deck-x { position: absolute; top: 10px; right: 10px; width: 36px; height: 36px; border: 0; border-radius: 18px; background: transparent; color: var(--muted); font-size: calc(18px * var(--fs-scale)); cursor: pointer; }
+.recur-deck-k { margin: 8px 0 0; font: 700 calc(11px * var(--fs-scale)) var(--ui); letter-spacing: 0.14em; text-transform: uppercase; color: var(--moss); }
+.recur-deck-count { margin: 4px 0 0; color: var(--muted); font-size: calc(13px * var(--fs-scale)); }
+.recur-deck-who { margin: 14px 0 0; font-family: var(--serif); font-size: calc(34px * var(--fs-scale)); font-weight: 650; letter-spacing: -0.03em; line-height: 1.1; }
+.recur-deck-amt { margin: 6px 0 0; font-family: var(--serif); font-size: calc(40px * var(--fs-scale)); font-weight: 650; letter-spacing: -0.03em; }
+.recur-deck-meta { margin: 6px 0 0; color: var(--muted); font-size: calc(16px * var(--fs-scale)); }
+.recur-deck-acts { display: flex; justify-content: center; gap: 28px; margin-top: 26px; }
+.recur-deck-round { width: 68px; height: 68px; border-radius: 34px; border: 1.5px solid var(--rule); background: var(--paper); color: var(--ink); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.recur-deck-round.is-yes { background: var(--moss); border-color: var(--moss); color: #fff; }
+@media (prefers-reduced-motion: reduce) {
+  .recur-deck-card.is-out { animation: none; }
+}
+.recur-row { display: flex; align-items: center; gap: 8px; padding: 10px 2px; border-bottom: 1px solid var(--rule); }
+.recur-main { flex: 1; min-width: 0; display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; border: 0; background: transparent; color: inherit; text-align: left; padding: 0; font: inherit; }
+.recur-merchant { font-size: calc(16px * var(--fs-scale)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.recur-amt { font-size: calc(16px * var(--fs-scale)); }
+.recur-main .caption { grid-column: 1 / -1; }
+.recur-stop { flex: none; min-height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--rule); background: transparent; color: var(--muted); font: 600 calc(14px * var(--fs-scale)) var(--ui); }
+.recur-row.is-stopped { opacity: 0.55; }
+.ed-recur-check input { flex: 0 0 auto; width: 22px; height: 22px; accent-color: var(--moss); }
+.ed-recur select { border: 0; background: transparent; text-align: right; font: 16px var(--ui); color: var(--ink); }
 .uncat-chip { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 10px; background: #fdecea; color: #8c1d18;
   font-size: calc(11px * var(--fs-scale)); font-weight: 600; vertical-align: middle; }
 .uncat-queue { margin: 8px 0 14px; padding: 8px 10px 4px; border: 1.5px solid #e8b4b0; border-radius: 12px; background: #fff8f7; }
@@ -5013,7 +5044,7 @@ body.night .launch-splash .ls-trail circle { fill: #A585F0; }
 .line-left.left-to-budget { margin: 2px 0 4px; padding: 0; }
 /* Sits directly under the sticky Planned / Spent / Remaining bar. position: relative keeps this line in normal
  * flow with the balance (a static box after a sticky bar can stay stuck with that bar on iPhone). */
-.left-to-budget.zero { position: relative; top: auto; z-index: 1; color: var(--moss); }
+.left-to-budget.zero { position: relative; top: auto; z-index: 1; color: var(--ink); }
 button.left-to-budget { display: block; width: calc(100% - 32px); border: 0; background: transparent; color: inherit; cursor: pointer; font: inherit; }
 .budget-ltb-row { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0 12px 10px; min-height: 56px; position: relative; }
 .budget-ltb-row .left-to-budget { margin: 0; flex: 1; }
@@ -5050,6 +5081,46 @@ button.left-to-budget { display: block; width: calc(100% - 32px); border: 0; bac
 .b-line .line-assigned-btn { margin-left: auto; border: 0; background: transparent; padding: 6px 2px; min-height: 36px; font-variant-numeric: tabular-nums; cursor: pointer; }
 .b-line .b-prog { flex: 1 0 100%; height: 3px; margin: 0; }
 .b-card .add-line, .b-card .income-add { display: flex; width: 100%; height: auto; min-height: 44px; margin: 4px 0 2px; justify-content: flex-start; padding: 0 2px; font-size: calc(15px * var(--fs-scale)); font-weight: 650; color: var(--moss); }
+.b-card .add-line.add-line-quiet { color: var(--muted); font-weight: 500; font-size: calc(14px * var(--fs-scale)); min-height: 36px; margin-top: 6px; }
+.line-edit-note { margin: 6px 2px 0; color: var(--muted); font-size: calc(13px * var(--fs-scale)); }
+.b-line.is-starter { align-items: center; }
+.line-edit { display: flex; align-items: center; gap: 6px; min-width: 0; border: 1px dashed color-mix(in srgb, var(--ink) 28%, var(--rule)); border-radius: 8px; background: color-mix(in srgb, var(--moss) 6%, var(--card)); }
+.line-edit-name { flex: 1 1 auto; padding: 4px 8px; }
+.line-edit-amt { flex: 0 0 auto; margin-left: auto; padding: 4px 8px; }
+.line-edit-aff { color: var(--moss); font-size: calc(14px * var(--fs-scale)); line-height: 1; }
+/* Plan screen: green is only for something you can edit. Group names, totals, and summaries stay black or grey.
+   --moss already clears 4.5:1 on white, on the night card, and on the December cream card. */
+.b-card-head,
+.b-card-head .b-card-name,
+.b-card-head .mono { color: var(--ink); }
+.b-card-head .mono.zero-amt { color: var(--muted) !important; }
+.b-card-head .mono.rust,
+.b-card .b-line .plan-edit.rust,
+.b-card .b-line .line-assigned-btn.plan-edit.rust { color: var(--danger) !important; }
+.b-card .b-line .plan-edit,
+.b-card .b-line .plan-edit .line-name-ink,
+.b-card .b-line .line-inline.plan-edit,
+.b-card .plan-pencil,
+.b-card .line-edit-aff { color: var(--moss); }
+.b-card .b-line .line-name.plan-edit { display: inline-flex; align-items: center; gap: 6px; }
+.plan-pencil { flex: 0 0 auto; font-size: calc(13px * var(--fs-scale)); line-height: 1; }
+body.night .b-card .b-line button.line-name.plan-edit,
+body.night .b-card .b-line .plan-edit,
+body.night .b-card .b-line .plan-edit .line-name-ink,
+body.night .b-card .b-line .line-inline.plan-edit,
+body.night .b-card .b-line .line-assigned-btn.plan-edit,
+body.night .b-card .plan-pencil,
+body.night .b-card .line-edit-aff { color: var(--moss) !important; }
+body.night .b-card-head,
+body.night .b-card-head .b-card-name,
+body.night .b-card-head .mono { color: var(--ink) !important; }
+body.night .b-card-head .mono.zero-amt { color: var(--muted) !important; }
+body.night .b-card-head .mono.rust,
+body.night .b-card .b-line .plan-edit.rust { color: var(--danger) !important; }
+.line-inline { width: 100%; min-width: 0; border: 0; background: transparent; color: var(--ink); font: 400 calc(16px * var(--fs-scale)) var(--ui); padding: 4px 0; }
+.line-edit-amt .line-inline { width: 5.5em; text-align: right; font-variant-numeric: tabular-nums; font-size: calc(15px * var(--fs-scale)); }
+.line-inline:focus { outline: none; }
+.line-edit:focus-within { border-style: solid; border-color: var(--moss); }
 .budget-foot { display: flex; align-items: center; gap: 8px; margin: 0 16px 8px; }
 .budget-foot .rearrange-btn { flex: 1; width: auto; margin: 0; }
 .budget-season { margin: 0 12px 8px; border-radius: 10px; }
