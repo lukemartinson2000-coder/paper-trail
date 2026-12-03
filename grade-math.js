@@ -1677,6 +1677,7 @@
     assert(ranked.bestSave.loan.name.length > 0 && ranked.fastest.loan.name.length > 0, "payoff rank names", errors);
     runLedgerTests(errors);
     runShareCardTests(errors);
+    runPersonalityTests(errors);
     return errors;
   }
 
@@ -5315,6 +5316,51 @@
    * Never NaN/Infinity: missing or zero money-in hides the percent notes; a missing savings rate falls back
    * to days logged, then to "Day one". */
   var SHARE_MASK = "•••••";
+  /* First matching rule wins. Inputs are the user's own year figures; nothing is fetched. */
+  function wrapPersonality(s) {
+    s = s || {};
+    var takeHome = Number(s.takeHome) || 0;
+    var invest = Number(s.investContrib) || 0;
+    var rate = s.savingsRate == null || !isFinite(Number(s.savingsRate)) ? null : Number(s.savingsRate);
+    var months = Math.max(0, Math.round(Number(s.monthsWithinBudget) || 0));
+    var h1 = s.h1Rate == null || !isFinite(Number(s.h1Rate)) ? null : Number(s.h1Rate);
+    var h2 = s.h2Rate == null || !isFinite(Number(s.h2Rate)) ? null : Number(s.h2Rate);
+    var foodShare = Number(s.foodShare) || 0;
+    var weekendShare = Number(s.weekendShare) || 0;
+    var weeks = Math.max(0, Math.round(Number(s.weeksLogged) || 0));
+    function pct(x) { return Math.round((Number(x) || 0) * 100) + "%"; }
+    if (takeHome > 0 && invest / takeHome > 0.20) {
+      return { id: "investor", label: "The Investor", rule: "Investment contributions are more than 20% of take-home.", number: pct(invest / takeHome) + " of take-home went to investments." };
+    }
+    if (rate != null && rate >= 0.20 && months >= 9) {
+      return { id: "steady", label: "The Steady Saver", rule: "Savings rate is at least 20% and at least 9 months stayed within budget.", number: pct(rate) + " saved · " + months + " months within budget." };
+    }
+    if (h1 != null && h2 != null && (h2 - h1) >= 0.05) {
+      return { id: "comeback", label: "The Comeback Kid", rule: "The second half’s savings rate beats the first half by at least 5 points.", number: "First half " + pct(h1) + " · second half " + pct(h2) + "." };
+    }
+    if (s.foodIsTop && foodShare > 0.20) {
+      return { id: "foodie", label: "The Foodie", rule: "Food is the top spending group and more than 20% of spending.", number: pct(foodShare) + " of spending was Food." };
+    }
+    if (weekendShare > 0.45) {
+      return { id: "weekend", label: "The Weekend Spender", rule: "More than 45% of spending landed Friday through Sunday.", number: pct(weekendShare) + " of spending was Fri–Sun." };
+    }
+    if (weeks >= 40) {
+      return { id: "planner", label: "The Planner", rule: "Transactions were logged in at least 40 of 52 weeks.", number: weeks + " of 52 weeks logged." };
+    }
+    return { id: "balanced", label: "The Balanced One", rule: "None of the other personality rules matched.", number: "No single pattern cleared its bar." };
+  }
+  function runPersonalityTests(errors) {
+    var base = { takeHome: 10000, investContrib: 0, savingsRate: 0.1, monthsWithinBudget: 12, h1Rate: 0.1, h2Rate: 0.12, foodShare: 0.1, foodIsTop: false, weekendShare: 0.2, weeksLogged: 10 };
+    assert(wrapPersonality(base).id === "balanced", "fallback personality", errors);
+    assert(wrapPersonality(Object.assign({}, base, { weeksLogged: 40 })).id === "planner", "planner", errors);
+    assert(wrapPersonality(Object.assign({}, base, { weeksLogged: 50, weekendShare: 0.5 })).id === "weekend", "weekend beats planner", errors);
+    assert(wrapPersonality(Object.assign({}, base, { foodIsTop: true, foodShare: 0.3, weekendShare: 0.9 })).id === "foodie", "foodie beats weekend", errors);
+    assert(wrapPersonality(Object.assign({}, base, { h2Rate: 0.16, foodIsTop: true, foodShare: 0.5 })).id === "comeback", "comeback beats foodie", errors);
+    assert(wrapPersonality(Object.assign({}, base, { savingsRate: 0.2, monthsWithinBudget: 9, h2Rate: 0.4 })).id === "steady", "steady beats comeback", errors);
+    assert(wrapPersonality(Object.assign({}, base, { savingsRate: 0.2, monthsWithinBudget: 8 })).id === "balanced", "8 months is not steady", errors);
+    assert(wrapPersonality(Object.assign({}, base, { investContrib: 2001, savingsRate: 0.5 })).id === "investor", "investor is first", errors);
+    assert(wrapPersonality({ takeHome: 0, investContrib: 100 }).id === "balanced", "no take-home skips investor", errors);
+  }
   function shareCardModel(facts, opts) {
     facts = facts || {};
     opts = opts || {};
@@ -7619,6 +7665,7 @@
     takeHomeBasisLine: takeHomeBasisLine,
     monthBasisPhrase: monthBasisPhrase,
     shareCardModel: shareCardModel,
+    wrapPersonality: wrapPersonality,
     monthMoneyIn: monthMoneyIn,
     US_PERSONAL_SAVING_RATE: US_PERSONAL_SAVING_RATE,
     US_PERSONAL_SAVING_YEAR: US_PERSONAL_SAVING_YEAR,

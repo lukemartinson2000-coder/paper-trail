@@ -2323,6 +2323,15 @@ body.night .streak-chip {
   line-height: 1.05;
   font-weight: 650;
 }
+.wrap-count { font-variant-numeric: tabular-nums; display: inline-block; }
+.wrap-example { margin: 8px 0 0; color: var(--muted); font-size: calc(15px * var(--fs-scale)); }
+.wrap-share { margin: 8px 0 12px; padding: 16px 16px 8px; border-radius: 18px; background: var(--ink); color: var(--paper); text-align: left; }
+.wrap-share .kicker { color: var(--moss); }
+.wrap-share h3 { margin: 6px 0 10px; font-family: var(--serif); font-size: calc(28px * var(--fs-scale)); }
+.wrap-share ul { list-style: none; margin: 0; padding: 0; }
+.wrap-share li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid color-mix(in srgb, var(--paper) 18%, transparent); font-size: calc(16px * var(--fs-scale)); }
+.wrap-share li span { color: color-mix(in srgb, var(--paper) 70%, transparent); }
+.wrap-share .share-toggle, .wrap-stage .share-toggle { color: var(--ink); }
 
 .wrap-slide p.line {
   margin: 0 0 8px;

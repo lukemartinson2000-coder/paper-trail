@@ -2951,22 +2951,12 @@
   function renderAnnualReview() {
     var stubs = confirmedPayStubs().length, c = state.compensation || {};
     var payData = stubs > 0 || !!c.trueManual;
-    var wrapY = annualWrapYear();
+    var wrapY = wrapPreviewYear();
     var row = function (attrs, title, cap, quiet) {
       return '<li><button type="button" class="ar-row' + (quiet ? " ar-quiet" : "") + '" ' + attrs + '><span class="ar-txt"><strong>' + title + '</strong><span class="caption">' + cap + '</span></span><span class="chev" aria-hidden="true">›</span></button></li>';
     };
-    /* The year recap stays here. A closed quarter lives under Vault on the Dashboard. */
-    var wrapRow = wrapY != null ? row('data-act="open-wrapped"', "Wrapped", "Your " + wrapY + " recap, story style", false)
-      : (function () {
-        /* Not open yet: a quiet progress bar from Jan 1 to Dec 25 of this year (not tappable). */
-        var t = dashToday(), y = t.getFullYear();
-        var a0 = new Date(y, 0, 1).getTime(), a1 = new Date(y, 11, 25).getTime(), now = new Date(y, t.getMonth(), t.getDate()).getTime();
-        var pct = Math.max(0, Math.min(100, Math.round((now - a0) / (a1 - a0) * 100)));
-        var left = Math.max(0, Math.round((a1 - now) / 864e5));
-        return '<li><div class="ar-row ar-quiet ar-off ar-wrap-load" aria-disabled="true"><span class="ar-txt"><strong>Wrapped</strong>' +
-          '<span class="ar-load" role="progressbar" aria-label="Wrapped ' + y + ' loading" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '"><span class="ar-load-fill" style="--ar-p:' + pct + '%"></span></span>' +
-          '<span class="caption">Loading… opens Dec 25 · ' + left + (left === 1 ? " day" : " days") + " left</span></span></div></li>";
-      })();
+    /* Preview can open this year's recap before Dec 25. The dashboard tile still waits for that week. */
+    var wrapRow = row('data-act="open-wrapped"', "Wrapped", "Your " + wrapY + " recap", false);
     return statsSegmentHtml("review") +
       '<section class="ar-list-wrap"><h2 class="ar-h">' + esc(ANNUAL_REVIEW_NAME) + '</h2>' +
       '<p class="caption ar-sub">Your year in one place.</p><ul class="ar-list">' +
@@ -9439,6 +9429,11 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   }
   /* v37.5.73 (owner): annual Wrapped opens in the last week of December (Dec 25) and stays through January
    * (then it is last year's). null = hidden. */
+  function wrapPreviewYear() {
+    var open = annualWrapYear();
+    if (open != null) return open;
+    return dashToday().getFullYear();
+  }
   function annualWrapYear() {
     var t = dashToday(), m = t.getMonth() + 1;
     if (m === 12 && t.getDate() >= 25) return t.getFullYear();
@@ -10109,7 +10104,6 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     return out;
   }
   function priorQuarter(year, q) { return q > 1 ? { year: year, q: q - 1 } : { year: year - 1, q: 4 }; }
-  function basicOf(bag) { return bag.takeHomePlanned > 0 ? bag.savingsPlanned / bag.takeHomePlanned : null; } /* = sharedSavingsRate over the same months */
   function spendTxsBetween(start, end) {
     var out = [];
     Object.keys(state.months || {}).forEach(function (k) {
@@ -10277,28 +10271,6 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   }
 
   /* ---- annual new slides ---- */
-  function annualBestWorst(year) {
-    var rows = [];
-    for (var mo = 1; mo <= 12; mo++) {
-      if (!state.months[ymKey(year, mo)]) continue;
-      var bag = activityInPeriod(periodBounds(year, mo, "month"));
-      var rr = basicOf(bag);
-      if (rr != null && bag.takeHomePlanned > 0) rows.push({ mo: mo, rate: rr, saved: bag.savingsPlanned, th: bag.takeHomePlanned });
-    }
-    if (rows.length < 2) return null;
-    // Ranked by net $ saved; savings rate is secondary and capped at 100% (savings funded from cash on hand can exceed a month's take-home).
-    var best = rows.slice().sort(function (a, c) { return c.saved - a.saved; })[0], worst = rows.slice().sort(function (a, c) { return a.saved - c.saved; })[0];
-    if (best === worst) return null;
-    var mn = function (x) { return MONTH_NAMES[x.mo - 1]; };
-    var cap = function (r) { return wrapRatePct(Math.min(1, r)); };
-    return { id: "a-bestworst", tidy: true, kicker: "Head to head",
-      title: mn(best).slice(0, 3) + " " + moneyWhole(Math.round(best.saved)) + " vs " + mn(worst).slice(0, 3) + " " + moneyWhole(Math.round(worst.saved)),
-      sub: "Best vs worst month, by net saved · savings rate " + cap(best.rate) + " vs " + cap(worst.rate),
-      graph: { type: "pair", bars: [{ label: mn(best), value: Math.max(0, best.saved), text: moneyWhole(Math.round(best.saved)), ink: "var(--moss)" }, { label: mn(worst), value: Math.max(0, worst.saved), text: moneyWhole(Math.round(worst.saved)), ink: "var(--berry)" }] },
-      help: wrapHelp(["Ranked by net dollars saved (retirement budget lines funded that month). Savings rate (saved ÷ take-home) is shown second and capped at 100%; a month can save more than it took home when savings come from cash already on hand.",
-        mn(best) + ": " + moneyWhole(best.saved) + " saved of " + moneyWhole(best.th) + " take-home. " + mn(worst) + ": " + moneyWhole(worst.saved) + " of " + moneyWhole(worst.th) + ".",
-        rows.length + " months with paychecks on file this year."]) };
-  }
   function annualPastYou(year) {
     var yrs = ((state.worth && state.worth.years) || []).filter(function (y) { return y <= year && (state.worth.lines || []).some(function (l) { return !nwLeftOut(l) && lineAmount(l, y) !== 0; }); }).sort(function (a, c) { return a - c; });
     var rateNow = periodSavingsRate(periodBounds(year, 1, "year"));
@@ -10330,13 +10302,223 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   }
   var ANNUAL_KICKERS = { hook: "Your year, on paper", "spent-saved": "Follow the money", merchants: "Your regulars", "g-added": "Building it",
     "g-contrib": "Money making money", "savings-rate": "Savings rate", close: "Share" };
-  function annualOrder(slides, facts, month) {
-    var by = {}, cats = [];
-    slides.forEach(function (sl) { if (!sl) return; if (String(sl.id).indexOf("category-") === 0) cats.push(sl); else by[sl.id] = sl; });
-    var out = [by.hook, by["spent-saved"], by["g-networth"] || by["g-networth-empty"],
-      annualBestWorst(month.year), annualPastYou(month.year)]
-      .concat(cats).concat([by.merchants, by["savings-rate"], by["g-added"], by["g-contrib"], by.close]);
-    return out.filter(Boolean);
+  var wrapHideDollars = false;
+  function wrapCountText(n, kind) {
+    var v = Number(n) || 0;
+    if (kind === "money") return moneyWhole(Math.round(v));
+    if (kind === "signed") return wrapSigned(v);
+    if (kind === "pct") return Math.round(v) + "%";
+    return String(Math.round(v));
+  }
+  function wrapHeadlineHtml(slide) {
+    if (slide && slide.count && isFinite(Number(slide.count.value))) {
+      var v = Number(slide.count.value);
+      var kind = slide.count.kind || "int";
+      var finalText = wrapCountText(v, kind);
+      return '<h2 class="wrap-headline"><span class="wrap-count" data-count="' + v + '" data-kind="' + kind + '" style="min-width:' + (finalText.length + 0.4) + 'ch">' + esc(wrapCountText(0, kind)) + "</span></h2>";
+    }
+    return "<h2>" + esc(slide && slide.title || "") + "</h2>";
+  }
+  function wrapCountUp(root) {
+    if (!root) return;
+    var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    Array.prototype.forEach.call(root.querySelectorAll(".wrap-count"), function (el) {
+      var end = Number(el.getAttribute("data-count"));
+      var kind = el.getAttribute("data-kind") || "int";
+      if (!isFinite(end)) return;
+      if (reduce) { el.textContent = wrapCountText(end, kind); return; }
+      var t0 = null;
+      function frame(now) {
+        if (!el.isConnected) return;
+        if (t0 == null) t0 = now;
+        var p = Math.min(1, (now - t0) / 1200);
+        var e = 1 - Math.pow(1 - p, 3);
+        el.textContent = wrapCountText(end * e, kind);
+        if (p < 1) requestAnimationFrame(frame);
+        else el.textContent = wrapCountText(end, kind);
+      }
+      el.textContent = wrapCountText(0, kind);
+      requestAnimationFrame(frame);
+    });
+  }
+  function annualHalfRate(year, a, b) {
+    var sav = 0, th = 0, any = false;
+    for (var m = a; m <= b; m++) {
+      if (!state.months || !state.months[ymKey(year, m)]) continue;
+      var bag = activityInPeriod(periodBounds(year, m, "month"));
+      if (!(Number(bag.income) > 0)) continue;
+      any = true;
+      sav += Number(bag.savedPlanned) || 0;
+      th += Number(bag.income) || 0;
+    }
+    return any && th > 0 ? sav / th : null;
+  }
+  function annualPersonaStats(year, facts) {
+    var takeHome = Math.max(0, Number(facts.moneyIn) || 0);
+    var invest = 0;
+    wrapInvestLines().forEach(function (line) { invest += lineAddition(line, year); });
+    var within = 0;
+    for (var mo = 1; mo <= 12; mo++) {
+      if (!state.months[ymKey(year, mo)]) continue;
+      var bag = activityInPeriod(periodBounds(year, mo, "month"));
+      var spent = (bag.txs || []).reduce(function (n, row) { return n + (row.amount > 0 ? row.amount : 0); }, 0);
+      if (Number(bag.income) > 0 && spent <= Number(bag.income) + 0.5) within++;
+    }
+    var bounds = periodBounds(year, 1, "year");
+    var txs = spendTxsBetween(bounds.start, bounds.end).filter(function (row) { return !notSpendingCat(row.category); });
+    var spend = 0, weekend = 0, byCat = {};
+    txs.forEach(function (row) {
+      spend += row.amount;
+      byCat[row.category] = (byCat[row.category] || 0) + row.amount;
+      var day = new Date(String(row.date).slice(0, 10) + "T12:00:00").getDay();
+      if (day === 0 || day === 5 || day === 6) weekend += row.amount;
+    });
+    var topName = "", topAmt = 0, foodAmt = 0;
+    Object.keys(byCat).forEach(function (name) {
+      if (byCat[name] > topAmt) { topAmt = byCat[name]; topName = name; }
+      if (/^food$/i.test(name)) foodAmt += byCat[name];
+    });
+    var weeks = 0, set = loggedWeeks(), w = weekStartIso(bounds.start);
+    for (var g = 0; g < 60 && w <= bounds.end; g++) { if (set[w]) weeks++; w = isoMinusDays(w, -7); }
+    return {
+      takeHome: takeHome,
+      investContrib: invest,
+      savingsRate: facts.savingsRate,
+      monthsWithinBudget: within,
+      h1Rate: annualHalfRate(year, 1, 6),
+      h2Rate: annualHalfRate(year, 7, 12),
+      foodIsTop: /^food$/i.test(topName),
+      foodShare: spend > 0 ? foodAmt / spend : 0,
+      weekendShare: spend > 0 ? weekend / spend : 0,
+      weeksLogged: weeks
+    };
+  }
+  function annualTopMerchant(year) {
+    var bounds = periodBounds(year, 1, "year");
+    var map = {};
+    spendTxsBetween(bounds.start, bounds.end).filter(function (row) { return !notSpendingCat(row.category); }).forEach(function (row) {
+      var key = String(row.payee || "").replace(/^\s+|\s+$/g, "").toLowerCase();
+      if (!key || !(row.amount > 0)) return;
+      if (!map[key]) map[key] = { name: String(row.payee).replace(/^\s+|\s+$/g, ""), n: 0, amt: 0 };
+      map[key].n++;
+      map[key].amt += row.amount;
+    });
+    var best = null;
+    Object.keys(map).forEach(function (key) {
+      var item = map[key];
+      if (!best || item.n > best.n || (item.n === best.n && item.amt > best.amt)) best = item;
+    });
+    return best;
+  }
+  function annualMonthExtremes(year) {
+    var spend = [], save = [];
+    for (var mo = 1; mo <= 12; mo++) {
+      if (!state.months[ymKey(year, mo)]) continue;
+      var bag = activityInPeriod(periodBounds(year, mo, "month"));
+      var spent = (bag.txs || []).reduce(function (n, row) { return n + (row.amount > 0 && !notSpendingCat(row.category) ? row.amount : 0); }, 0);
+      spend.push({ mo: mo, v: spent });
+      save.push({ mo: mo, v: Number(bag.savedPlanned) || 0 });
+    }
+    if (!spend.length) return null;
+    var big = spend.slice().sort(function (a, b) { return b.v - a.v; })[0];
+    var best = save.slice().sort(function (a, b) { return b.v - a.v; })[0];
+    return { big: big, best: best };
+  }
+  function annualTxCount(year) {
+    var n = 0;
+    Object.keys(state.months || {}).forEach(function (key) {
+      var rec = state.months[key];
+      if (!rec || Number(rec.year) !== Number(year)) return;
+      (rec.transactions || []).forEach(function (tx) {
+        if (!tx || !tx.date || String(tx.date).slice(0, 4) !== String(year)) return;
+        if (!(Math.abs(Number(tx.amount) || 0) > 0)) return;
+        n++;
+      });
+    });
+    return n;
+  }
+  function annualShareHtml(model) {
+    var hide = !!wrapHideDollars;
+    function moneyBit(n) {
+      if (hide) return "••••";
+      return '<span class="wrap-count" data-count="' + Math.round(Number(n) || 0) + '" data-kind="money" style="min-width:6ch">' + esc(wrapCountText(0, "money")) + "</span>";
+    }
+    return '<article class="wrap-share" aria-label="Share card"><p class="kicker">Paper Trail</p><h3>' + esc(model.persona) + "</h3><ul>" +
+      "<li><span>#1</span><b>" + esc(model.topCat || "—") + "</b></li>" +
+      "<li><span>Savings rate</span><b>" + (model.rate == null ? "—" : '<span class="wrap-count" data-count="' + Math.round(model.rate * 100) + '" data-kind="pct">0%</span>') + "</b></li>" +
+      "<li><span>Saved</span><b>" + moneyBit(model.saved) + "</b></li>" +
+      "<li><span>Logged</span><b>" + '<span class="wrap-count" data-count="' + model.txs + '" data-kind="int">0</span>' + "</b></li></ul></article>" +
+      '<label class="settings-toggle share-toggle">Hide dollar amounts<input type="checkbox" data-act="wrap-hide-amounts"' + (hide ? " checked" : "") + "></label>";
+  }
+  /* Spotify-style year recap. One number and one line per slide. Building-it is not its own slide;
+   * contributions vs growth stays as "Money making money". */
+  function annualSpotifySlides(facts, month) {
+    var year = month.year;
+    var saved = Math.max(0, Math.round(Number(facts.savedPlanned) || 0));
+    var slides = [];
+    slides.push({ id: "hook", tidy: true, keepKicker: true, kicker: "Your " + year + ", on paper",
+      count: { value: saved, kind: "money" }, sub: "net dollars saved",
+      help: "Net dollars saved are the savings and retirement lines funded on your Budget this year. Same dollars as the savings rate. Not income minus spending." });
+    var persona = (gm().wrapPersonality || function () { return { label: "The Balanced One", rule: "", number: "" }; })(annualPersonaStats(year, facts));
+    slides.push({ id: "persona", tidy: true, keepKicker: true, kicker: "Money personality", title: persona.label, sub: "From your " + year + " numbers",
+      help: persona.rule + "\n\nYour number: " + persona.number });
+    var ranked = (facts.categories || []).filter(function (c) { return c && c.amount > 0 && !notSpendingCat(c.name); })
+      .sort(function (a, b) { return b.amount - a.amount; });
+    var spend = ranked.reduce(function (n, c) { return n + c.amount; }, 0);
+    var cats = ranked.slice(0, 5);
+    cats.slice().reverse().forEach(function (cat, i) {
+      var rank = cats.length - i;
+      var pct = spend > 0 ? Math.round(cat.amount / spend * 100) : 0;
+      slides.push({ id: "cat-" + rank, tidy: true, keepKicker: true, kicker: rank === 1 ? "Your number one" : "Number " + rank,
+        count: { value: Math.round(cat.amount), kind: "money" }, sub: cat.name + " · " + pct + "% of spending",
+        help: cat.name + " is #" + rank + " this year: " + moneyWhole(cat.amount) + ", " + pct + "% of " + moneyWhole(spend) + " spent. Savings, investing, and debt payments are left out." });
+    });
+    var merch = annualTopMerchant(year);
+    if (merch) slides.push({ id: "merchant", tidy: true, keepKicker: true, kicker: "Your regular",
+      count: { value: merch.n, kind: "int" }, sub: "visits · " + merch.name + " · " + moneyWhole(Math.round(merch.amt)),
+      help: "A visit is one logged transaction at that name. " + merch.name + ": " + merch.n + (merch.n === 1 ? " visit, " : " visits, ") + moneyWhole(Math.round(merch.amt)) + "." });
+    var ends = annualMonthExtremes(year);
+    if (ends) slides.push({ id: "months", tidy: true, keepKicker: true, kicker: "Biggest month",
+      count: { value: Math.round(ends.big.v), kind: "money" },
+      sub: MONTH_NAMES[ends.big.mo - 1] + " spent the most. Best savings month: " + MONTH_NAMES[ends.best.mo - 1] + ", " + moneyWhole(Math.round(ends.best.v)) + " saved.",
+      help: "Biggest spending month is the month with the most logged spending, savings and debt payments left out. Best savings month is the month that funded the most savings and retirement lines." });
+    var past = annualPastYou(year);
+    if (past) { past.keepKicker = true; slides.push(past); }
+    var txN = annualTxCount(year);
+    slides.push({ id: "tx-count", tidy: true, keepKicker: true, kicker: "Showing up",
+      count: { value: txN, kind: "int" }, sub: "transactions logged",
+      example: "Example · more than 72% of Paper Trail users",
+      help: "Count of transactions with an amount in " + year + ". TODO: the 72% line is a placeholder. There is no cross-user data, and none is fetched." });
+    var rate = wrapRateSlide(facts, month);
+    if (rate) { rate.keepKicker = true; rate.kicker = "Savings rate"; rate.count = { value: Math.round((Number(facts.savingsRate) || 0) * 100), kind: "pct" }; rate.title = ""; rate.sub = rate.sub || "of take-home"; slides.push(rate); }
+    wrapGraphSlides(month).forEach(function (sl) {
+      if (sl.id !== "g-networth" && sl.id !== "g-networth-empty" && sl.id !== "g-contrib") return;
+      sl.tidy = true; sl.keepKicker = true;
+      if (sl.id === "g-networth" && sl.graph) {
+        var d = sl.graph.end - sl.graph.start;
+        sl.count = { value: d, kind: "signed" };
+        sl.title = "";
+        sl.sub = "net worth change";
+        sl.kicker = "Net worth";
+      }
+      if (sl.id === "g-contrib") {
+        sl.kicker = "Money making money";
+        var adds = 0;
+        (sl.graph && sl.graph.segs || []).forEach(function (seg) { if (seg.label === "Contributions") adds = seg.amount; });
+        if (!(adds > 0) && sl.graph && sl.graph.segs && sl.graph.segs[0]) adds = sl.graph.segs[0].amount;
+        sl.count = { value: Math.round(adds), kind: "money" };
+        sl.title = "";
+        sl.sub = sl.lines && sl.lines[0] ? sl.lines[0] : "contributions";
+      }
+      slides.push(sl);
+    });
+    var cmp = compareWrapSlides(month).filter(function (sl) { return sl.id === "cmp-nw"; })[0];
+    if (cmp) { cmp.keepKicker = true; slides.push(cmp); }
+    var topCat = cats[0] ? cats[0].name : (facts.categoryName || "—");
+    slides.push({ id: "close", tidy: true, keepKicker: true, kicker: "Your card", title: year + " on paper", sub: "",
+      shareCard: { persona: persona.label, topCat: topCat, rate: facts.savingsRate, saved: saved, txs: txN },
+      help: wrapHideDollars ? "Dollar amounts on this card are hidden." : "Dollar amounts on this card are shown." });
+    return slides.filter(Boolean);
   }
   function wrapProgressHtml(list) {
     return '<div class="wrap-progress-list">' + list.map(function (b) {
@@ -10404,32 +10586,15 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     var isQ = wrapMode === "quarter" && wrapQuarter;
     if (isQ) deck = { premium: isPremium(), slides: wrapQuarter.empty ? [{ id: "q-empty", tidy: true, kicker: "Quarterly check-in", title: "Nothing to check in on yet",
       sub: "Add a paycheck and a few spends on Budget. Your 90-day savings rate and pace show up here.", cta: { label: "Start on Budget", act: "wrap-go-budget" } }] : quarterDeckSlides(wrapQuarter.year, wrapQuarter.q) };
-    if (deck.premium && !isQ) {
-      var gSlides = wrapGraphSlides(month);
-      var at = -1;
-      deck.slides.forEach(function (sl, i) { if (sl.id === "deltas") at = i; });
-      if (at < 0) at = Math.max(0, deck.slides.length - 1);
-      deck.slides.splice.apply(deck.slides, [at + 1, 0].concat(gSlides));
-      deck.slides = deck.slides.filter(function (sl) { return sl.id !== "deltas"; });
-      /* One savings-rate slide. The merged slide takes the graph slide's place; the old
-       * end-of-deck compare slide goes away. */
-      var rateAt = -1, cmpAt = -1;
-      deck.slides.forEach(function (sl, i) { if (sl.id === "g-rate") rateAt = i; if (sl.id === "savings-rate-compare") cmpAt = i; });
-      var merged = wrapRateSlide(facts, month);
-      if (cmpAt >= 0) deck.slides.splice(cmpAt, 1);
-      if (rateAt >= 0) deck.slides.splice(rateAt, 1, merged);
-      else if (merged) deck.slides.splice(cmpAt >= 0 ? cmpAt : Math.max(0, deck.slides.length - 1), 0, merged);
-    }
-    if (deck.premium && !isQ) deck.slides = annualOrder(deck.slides, facts, month); // V37.5.59.52
+    if (!isQ) deck.slides = annualSpotifySlides(facts, month);
     /* v37.5.72 (owner): no Report card or Level check (FOO steps) slides in Wrapped. */
     deck.slides = deck.slides.filter(function (sl) { var id = String(sl && sl.id || ""); return id && id !== "grade" && id !== "foo" && id.indexOf("foo-") !== 0; });
     deck.slides = deck.slides.map(function (sl) {
       var t = wrapTidy(sl, facts);
-      if (!isQ && ANNUAL_KICKERS[t.id]) t.kicker = ANNUAL_KICKERS[t.id];
-      if (!isQ && (t.id === "g-networth" || t.id === "g-networth-empty")) t.kicker = "The big number · " + month.year;
+      if (!t.keepKicker && !isQ && ANNUAL_KICKERS[t.id]) t.kicker = ANNUAL_KICKERS[t.id];
+      if (!t.keepKicker && !isQ && (t.id === "g-networth" || t.id === "g-networth-empty")) t.kicker = "The big number · " + month.year;
       return t;
     });
-    if (!isQ) { var cmp = compareWrapSlides(month); if (cmp.length) deck.slides.splice.apply(deck.slides, [Math.max(0, deck.slides.length - 1), 0].concat(cmp)); }
     if (wrapSlideIndex >= deck.slides.length) wrapSlideIndex = deck.slides.length - 1;
     if (wrapSlideIndex < 0) wrapSlideIndex = 0;
     var slide = deck.slides[wrapSlideIndex];
@@ -10444,8 +10609,9 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     /* Headline, one short line, the chart. Everything else is behind one "?". */
     html += '<div class="wrap-slide" data-slide="' + esc(slide.id || "") + '">' + (slide.preview ? '<p class="wrap-preview-tag">Premium preview</p>' : "") + '<p class="kicker wrap-kicker"><span>' + esc(slide.kicker) + "</span>" +
       (slide.help ? helpQ(slide.help) : "") + "</p>" +
-      "<h2>" + esc(slide.title) + "</h2>";
+      wrapHeadlineHtml(slide);
     if (slide.sub) html += '<p class="line wrap-sub">' + esc(slide.sub) + "</p>";
+    if (slide.example) html += '<p class="wrap-example">' + esc(slide.example) + "</p>";
     if (slide.chart && slide.chart.type === "bars" && slide.chart.rows && slide.chart.rows.length) {
       html += '<div class="wrap-chart">' + barChart(slide.chart.rows.map(function (row) {
         return { title: row.title, amount: row.amount, id: row.id || row.title };
@@ -10467,6 +10633,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       html += '<button class="matters-btn" type="button" data-act="set-plan" data-plan="premium">Unlock the full wrap</button>';
     }
     if (slide.fridge) html += fridgeCardHtml(slide.fridge);
+    if (slide.shareCard) html += annualShareHtml(slide.shareCard);
     if (slide.share) {
       /* v37.5.73: the old "Retirement budget lines ••••" row never showed a figure here (it was always masked, and the
        * show-amounts switch lives only on the PNG sheet). The card now shows the shared savings rate; dollars stay on
@@ -10496,6 +10663,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     modal.hidden = false;
     modal.innerHTML = html;
     armSheetA11y(modal);
+    wrapCountUp(modal);
   }
 
   function openGradeSheet(sectionId) {
@@ -20975,7 +21143,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   }
 
   /* V37.5.14 Profile › Data: Excel, PDF report, full backup / restore (all local) ---- */
-  var APP_VERSION = "37.5.175";
+  var APP_VERSION = "37.5.176";
   /* Feedback is a plain mailto: the user's own email app sends it; nothing is tracked or sent by the app. */
   function feedbackMailto() {
     var body = "What were you doing?\n\n\nWhat happened?\n\n\nWhat did you expect?\n\n";
@@ -24192,8 +24360,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       saveState();
       paintPayoffCard();
     } else if (act === "open-wrapped") {
-      var wy = annualWrapYear();
-      if (wy != null) openWrapped(ensureMonth(wy, 12));
+      openWrapped(ensureMonth(wrapPreviewYear(), 12));
     } else if (act === "set-plan") {
       setPlan(actEl.getAttribute("data-plan"));
       /* Repaint the screen behind the Profile sheet too, so one click visibly flips
@@ -26022,6 +26189,9 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     } else if (el.getAttribute("data-act") === "share-amounts") {
       shareShowAmounts = !!el.checked;
       renderShareCard();
+    } else if (el.getAttribute("data-act") === "wrap-hide-amounts") {
+      wrapHideDollars = !!el.checked;
+      renderWrapped(monthRecord());
     } else if (el.getAttribute("data-act") === "toggle-night") {
       state.theme = el.checked ? "dark" : "light";
       applyNight(); saveState();

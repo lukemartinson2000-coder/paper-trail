@@ -1,0 +1,186 @@
+#!/usr/bin/env node
+/* Annual Wrapped slide walk. Synthetic 2026 only. Screenshots are the end of the count-up.
+ * Usage: node tools/wrapped-regression.js [--base URL] [--shots dir]
+ */
+"use strict";
+const http = require("http");
+const fs = require("fs");
+const path = require("path");
+const { spawn, execFileSync } = require("child_process");
+function arg(name, fallback) {
+  const i = process.argv.indexOf(name);
+  return i >= 0 && process.argv[i + 1] ? process.argv[i + 1] : fallback;
+}
+const BASE = arg("--base", "http://127.0.0.1:8765/index.html?nosplash=1");
+const SHOTS = arg("--shots", "/opt/cursor/artifacts");
+const PORT = 10940 + Math.floor(Math.random() * 40);
+const CHROME = process.env.CHROME || "/usr/local/bin/google-chrome";
+function get(url) {
+  return new Promise((resolve, reject) => {
+    http.get(url, (res) => { let d = ""; res.on("data", (c) => (d += c)); res.on("end", () => resolve(d)); }).on("error", reject);
+  });
+}
+function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
+function iso(y, m, d) { return y + "-" + String(m).padStart(2, "0") + "-" + String(d).padStart(2, "0"); }
+function wednesday(y, m) {
+  for (let d = 1; d <= 28; d++) if (new Date(y, m - 1, d).getDay() === 3) return iso(y, m, d);
+  return iso(y, m, 7);
+}
+const months = {};
+const cats = [
+  ["food", "Food", "groc", "Groceries"],
+  ["home", "Housing", "rent", "Rent"],
+  ["fun", "Fun", "out", "Going out"],
+  ["car", "Transport", "gas", "Gas"],
+  ["health", "Health", "rx", "Pharmacy"]
+];
+for (let m = 1; m <= 12; m++) {
+  const date = wednesday(2026, m);
+  const txs = [
+    { id: "f" + m, payee: "Market", amount: 400, date: date, categoryId: "food", lineId: "groc", type: "expense" },
+    { id: "h" + m, payee: "Landlord", amount: 150, date: date, categoryId: "home", lineId: "rent", type: "expense" },
+    { id: "u" + m, payee: "Cinema", amount: m === 12 ? 900 : 70, date: date, categoryId: "fun", lineId: "out", type: "expense" },
+    { id: "c" + m, payee: "Station", amount: 40, date: date, categoryId: "car", lineId: "gas", type: "expense" },
+    { id: "p" + m, payee: "Pharmacy", amount: 30, date: date, categoryId: "health", lineId: "rx", type: "expense" }
+  ];
+  months["2026-" + m] = {
+    year: 2026, month: m,
+    incomes: [{ id: "pay", name: "Paycheck 1", amount: 3000, date: iso(2026, m, 1) }],
+    categories: cats.map(function (c, i) {
+      return { id: c[0], name: c[1], sortOrder: i, lines: [{ id: c[2], name: c[3], assigned: c[0] === "sav" ? 0 : 0, sortOrder: 0 }] };
+    }).concat([{ id: "sav", name: "Savings", sortOrder: 9, system: "savings", lines: [{ id: "chk", name: "Checking", assigned: 150, sortOrder: 0 }] }]),
+    transactions: txs
+  };
+}
+const state = {
+  tab: "stats", year: 2026, month: 12, worthYear: 2026, incomeYear: 2026, statsDoor: "review",
+  plan: "free", theme: "light", envelopeMode: "planned",
+  policyConsent: { version: "1.2", acceptedAt: "2026-01-01T00:00:00.000Z", via: "app" },
+  onboarding: { status: "done" },
+  profile: { name: "Preview", payFrequency: "biweekly", documents: [] },
+  compensation: { baseSalary: 0, paychecksPerYear: 26, preTax: [], postTax: [] },
+  foo: {}, matters: {},
+  months: months,
+  worth: {
+    years: [2025, 2026], notes: {}, income: {},
+    lines: [{ id: "brok", name: "Brokerage", kind: "asset", group: "taxable", amounts: { 2025: 20000, 2026: 25000 }, additions: { 2026: 3000 } }]
+  }
+};
+const SEED = `(() => {
+  window.PT_TEST_TODAY = "2026-12-03";
+  localStorage.setItem("PaperTrail.preview.v6", ${JSON.stringify(JSON.stringify(state))});
+  localStorage.setItem("PaperTrail.tourSeen.stats", "1");
+  localStorage.setItem("PaperTrail.tourSeen.spend", "1");
+  localStorage.setItem("PaperTrail.cloud.session", JSON.stringify({
+    access_token: "t", refresh_token: "t", expires_at: Math.floor(Date.now()/1000)+86400,
+    user: { id: "u", email: "p@example.com" }
+  }));
+  const orig = window.fetch;
+  window.fetch = function (url, opts) {
+    const u = String(url);
+    if (u.indexOf("supabase.co") < 0) return orig.apply(this, arguments);
+    const method = (opts && opts.method) || "GET";
+    let body = "[]";
+    if (u.indexOf("/auth/v1/user") >= 0) body = JSON.stringify({ id: "u", email: "p@example.com" });
+    else if (method === "POST" && u.indexOf("book_versions") >= 0) body = JSON.stringify([{ id: 1 }]);
+    return Promise.resolve(new Response(body, { status: 200, headers: { "content-type": "application/json" } }));
+  };
+})();`;
+
+(async () => {
+  fs.mkdirSync(SHOTS, { recursive: true });
+  const fail = [];
+  const chrome = spawn(CHROME, ["--headless=new", "--disable-gpu", "--no-sandbox", "--disable-dev-shm-usage", "--hide-scrollbars", "--remote-debugging-port=" + PORT, "--user-data-dir=/tmp/pt-wrap-" + Date.now(), "about:blank"], { stdio: "ignore" });
+  try {
+    let ver;
+    for (let i = 0; i < 40 && !ver; i++) { try { ver = JSON.parse(await get("http://127.0.0.1:" + PORT + "/json/version")); } catch (e) { await sleep(120); } }
+    if (!ver) throw new Error("chrome did not start");
+    const list = JSON.parse(await get("http://127.0.0.1:" + PORT + "/json/list"));
+    const ws = new WebSocket(list.find((t) => t.type === "page").webSocketDebuggerUrl);
+    await new Promise((r) => ws.addEventListener("open", r));
+    let id = 0; const pending = new Map();
+    ws.addEventListener("message", (ev) => {
+      const msg = JSON.parse(ev.data);
+      if (msg.id && pending.has(msg.id)) { pending.get(msg.id)(msg); pending.delete(msg.id); }
+    });
+    function send(method, params) {
+      const i = ++id;
+      return new Promise((res, rej) => { pending.set(i, (m) => m.error ? rej(new Error(JSON.stringify(m.error))) : res(m.result)); ws.send(JSON.stringify({ id: i, method, params: params || {} })); });
+    }
+    async function ev(expr) {
+      const r = await send("Runtime.evaluate", { expression: expr, returnByValue: true, awaitPromise: true });
+      if (r.exceptionDetails) throw new Error((r.exceptionDetails.exception && r.exceptionDetails.exception.description) || r.exceptionDetails.text || "eval");
+      return r.result.value;
+    }
+    async function shotFile(file) {
+      const r = await send("Page.captureScreenshot", { format: "png" });
+      fs.writeFileSync(file, Buffer.from(r.data, "base64"));
+    }
+    await send("Page.enable");
+    await send("Runtime.enable");
+    await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+    await send("Page.addScriptToEvaluateOnNewDocument", { source: SEED });
+    await send("Page.navigate", { url: BASE });
+    for (let i = 0; i < 40; i++) { if (await ev("!!document.querySelector('.tab')")) break; await sleep(150); }
+    await ev(`document.querySelector('.tab[data-tab=stats]').click()`);
+    await sleep(300);
+    await ev(`document.querySelector('[data-act=stats-door][data-door=review]').click()`);
+    await sleep(300);
+    if (!(await ev(`!!document.querySelector('[data-act=open-wrapped]')`))) {
+      const txt = await ev(`(document.getElementById('screen') || {}).innerText || ''`);
+      throw new Error("wrapped door missing\n" + String(txt).slice(0, 400));
+    }
+    await ev(`document.querySelector('[data-act=open-wrapped]').click()`);
+    const frameDir = "/tmp/pt-wrap-frames-" + Date.now();
+    fs.mkdirSync(frameDir, { recursive: true });
+    for (let f = 0; f < 13; f++) {
+      await shotFile(path.join(frameDir, "f" + String(f).padStart(2, "0") + ".png"));
+      await sleep(100);
+    }
+    try {
+      execFileSync("ffmpeg", ["-y", "-framerate", "10", "-i", path.join(frameDir, "f%02d.png"), "-loop", "0", path.join(SHOTS, "wrap-hook-count.gif")], { stdio: "ignore" });
+    } catch (e) {
+      fail.push("gif " + e.message);
+    }
+    const seen = [];
+    for (let n = 0; n < 24; n++) {
+      await sleep(1300);
+      const info = await ev(`(() => {
+        const s = document.querySelector(".wrap-slide");
+        if (!s) return null;
+        const h = s.querySelector("h2");
+        return { id: s.getAttribute("data-slide"), kicker: (s.querySelector(".wrap-kicker") || {}).innerText || "", title: h ? h.innerText : "", example: (s.querySelector(".wrap-example") || {}).innerText || "", help: (s.querySelector(".help-q") || {}).getAttribute ? (s.querySelector(".help-q").getAttribute("data-help") || "") : "" };
+      })()`);
+      if (!info) { fail.push("missing slide " + n); break; }
+      seen.push(info.id + ":" + info.title.replace(/\s+/g, " "));
+      if (info.id === "persona" && !/Food is the top spending group/.test(info.help)) fail.push("persona help " + info.help);
+      if (info.id === "tx-count" && (!/Example/.test(info.example) || !/TODO/.test(info.help))) fail.push("tx example " + info.example);
+      const name = "wrap-" + String(n + 1).padStart(2, "0") + "-" + String(info.id || "slide").replace(/[^a-z0-9-]+/gi, "");
+      await shotFile(path.join(SHOTS, name + ".png"));
+      const more = await ev(`!!document.querySelector('[data-act=wrap-next]')`);
+      if (!more) break;
+      await ev(`document.querySelector('[data-act=wrap-next]').click()`);
+      await sleep(150);
+    }
+    console.log(seen.join("\n"));
+    if (!seen.some((s) => s.indexOf("hook:") === 0)) fail.push("no hook");
+    if (!seen.some((s) => /Foodie|Investor|Saver|Comeback|Weekend|Planner|Balanced/.test(s))) fail.push("no personality " + seen.join(" | "));
+    if (!seen.some((s) => s.indexOf("cat-1:") === 0)) fail.push("no number one category");
+    if (!seen.some((s) => s.indexOf("tx-count:") === 0)) fail.push("no transaction count");
+    if (!seen.some((s) => s.indexOf("close:") === 0)) fail.push("no share card");
+    if (seen.some((s) => /fridge/i.test(s))) fail.push("fridge wording");
+    await ev(`document.querySelector('[data-act=wrap-hide-amounts]').click()`);
+    await sleep(200);
+    const masked = await ev(`(document.querySelector(".wrap-share") || {}).innerText || ""`);
+    if (!/••••/.test(masked) || /\$1,800/.test(masked)) fail.push("hide dollars " + masked.replace(/\s+/g, " "));
+  } catch (e) {
+    fail.push(String(e && e.stack || e));
+  } finally {
+    try { chrome.kill("SIGKILL"); } catch (e) {}
+  }
+  if (fail.length) {
+    console.error("WRAPPED FAIL\n" + fail.join("\n"));
+    process.exit(1);
+  }
+  console.log("wrapped-regression: ok");
+})();
