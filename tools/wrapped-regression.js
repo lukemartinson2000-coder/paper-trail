@@ -81,14 +81,6 @@ const state = {
   }
 };
 const SEED = `(() => {
-  window.PT_TEST_TODAY = "2026-12-03";
-  localStorage.setItem("PaperTrail.preview.v6", ${JSON.stringify(JSON.stringify(state))});
-  localStorage.setItem("PaperTrail.tourSeen.stats", "1");
-  localStorage.setItem("PaperTrail.tourSeen.spend", "1");
-  localStorage.setItem("PaperTrail.cloud.session", JSON.stringify({
-    access_token: "t", refresh_token: "t", expires_at: Math.floor(Date.now()/1000)+86400,
-    user: { id: "u", email: "p@example.com" }
-  }));
   const orig = window.fetch;
   window.fetch = function (url, opts) {
     const u = String(url);
@@ -99,6 +91,18 @@ const SEED = `(() => {
     else if (method === "POST" && u.indexOf("book_versions") >= 0) body = JSON.stringify([{ id: 1 }]);
     return Promise.resolve(new Response(body, { status: 200, headers: { "content-type": "application/json" } }));
   };
+  if (sessionStorage.getItem("pt-wrap-keep") === "1") {
+    window.PT_TEST_TODAY = sessionStorage.getItem("pt-wrap-today") || "2026-12-24";
+    return;
+  }
+  window.PT_TEST_TODAY = "2026-12-24";
+  localStorage.setItem("PaperTrail.preview.v6", ${JSON.stringify(JSON.stringify(state))});
+  localStorage.setItem("PaperTrail.tourSeen.stats", "1");
+  localStorage.setItem("PaperTrail.tourSeen.spend", "1");
+  localStorage.setItem("PaperTrail.cloud.session", JSON.stringify({
+    access_token: "t", refresh_token: "t", expires_at: Math.floor(Date.now()/1000)+86400,
+    user: { id: "u", email: "p@example.com" }
+  }));
 })();`;
 
 (async () => {
@@ -141,7 +145,9 @@ const SEED = `(() => {
       const txt = await ev(`(document.body.innerText || '').slice(0, 300)`);
       throw new Error("ready card missing\n" + txt);
     }
-    await shotFile(path.join(SHOTS, "wrap-v179-ready.png"));
+    const readyTxt = await ev(`(document.querySelector(".wrap-ready") || {}).innerText || ""`);
+    if (!/Your 2026 is ready/.test(readyTxt) || !/December 24/.test(readyTxt)) fail.push("ready card " + readyTxt.replace(/\s+/g, " "));
+    await shotFile(path.join(SHOTS, "wrap-v180-ready.png"));
     await ev(`document.querySelector('[data-act=wrap-ready-later]').click()`);
     await sleep(250);
     if (!(await ev(`!!document.querySelector('.wrap-ready-banner')`))) fail.push("banner missing after Later");
@@ -170,6 +176,7 @@ const SEED = `(() => {
       fail.push("gif " + e.message);
     }
     const seen = [];
+    let giftsBefore = "";
     for (let n = 0; n < 24; n++) {
       await sleep(1300);
       const info = await ev(`(() => {
@@ -182,23 +189,28 @@ const SEED = `(() => {
       seen.push(info.id + ":" + info.title.replace(/\s+/g, " "));
       if (info.id === "persona" && !/Food is the top spending group/.test(info.help)) fail.push("persona help " + info.help);
       if (info.id === "tx-count" && (info.example || /Example|TODO|Paper Trail users/.test(info.help))) fail.push("tx percentile still present " + info.example + " " + info.help);
-      if (info.id === "gifts") await shotFile(path.join(SHOTS, "wrap-v179-gifts.png"));
+      if (info.id === "gifts") {
+        giftsBefore = info.title.replace(/\s+/g, " ").trim() + " || " + (await ev(`(document.querySelector(".wrap-gifts") || {}).innerText || ""`));
+        await shotFile(path.join(SHOTS, "wrap-v180-gifts.png"));
+      }
       const bits = await ev(`(() => {
         const s = document.querySelector(".wrap-slide");
         return { bars: s.querySelectorAll(".wrap-mini-col").length, gauge: !!s.querySelector(".wrap-gauge-track"), mark: !!s.querySelector(".wrap-gauge-mark"), stamps: s.querySelectorAll(".wrap-stamp.on").length, miss: s.querySelectorAll(".wrap-stamp-miss").length, card: (s.querySelector(".wrap-share") || {}).innerText || "", rows: [...s.querySelectorAll(".wrap-merch li")].map((li) => li.innerText.replace(/\\s+/g, " ").trim()), gifts: [...s.querySelectorAll(".wrap-gifts li")].map((li) => li.innerText.replace(/\\s+/g, " ").trim()) };
       })()`);
       if (info.id === "merchants") {
         const order = ["Market", "Landlord", "Cinema", "Station", "Pharmacy"];
-        if (info.title.replace(/\s/g, "") !== "$4,350") fail.push("merchant headline " + info.title);
+        if (info.title.replace(/\s/g, "") !== "$4,800") fail.push("merchant headline " + info.title);
         if (bits.rows.length !== 5 || order.some((name, i) => bits.rows[i].indexOf(name) < 0)) fail.push("merchant rows " + bits.rows.join(" | "));
       }
-      if (info.id === "hook" && bits.bars !== 11) fail.push("hook bars " + bits.bars);
+      if (info.id === "hook" && bits.bars !== 12) fail.push("hook bars " + bits.bars);
       if (info.id === "gifts") {
-        if (info.title.replace(/\s/g, "") !== "$225") fail.push("gift headline " + info.title);
+        const head = info.title.replace(/\s+/g, " ").trim();
+        if (head !== "5 gifts · $225") fail.push("gift headline " + head);
         if (!bits.gifts.some((row) => /Mom's birthday/.test(row)) || !bits.gifts.some((row) => /Other gifts/.test(row))) fail.push("gift rows " + bits.gifts.join(" | "));
+        if (/Dec 30 cocoa/.test(bits.gifts.join(" "))) fail.push("Dec 30 gift showed on Dec 24");
       }
       if (info.id === "persona" && !bits.mark) fail.push("persona gauge");
-      if (info.id === "cat-1" && bits.bars !== 11) fail.push("cat bars " + bits.bars);
+      if (info.id === "cat-1" && bits.bars !== 12) fail.push("cat bars " + bits.bars);
       if (info.id === "stamps" && (info.title.replace(/\s/g, "") !== "9" || bits.stamps !== 9 || bits.miss !== 3)) fail.push("stamps " + info.title + " " + bits.stamps + "/" + bits.miss);
       if (info.id === "close" && (!/Transactions/.test(bits.card) || /Logged/.test(bits.card))) fail.push("share wording " + bits.card.replace(/\s+/g, " "));
       const more = await ev(`!!document.querySelector('[data-act=wrap-next]')`);
@@ -221,6 +233,40 @@ const SEED = `(() => {
     await sleep(200);
     const masked = await ev(`(document.querySelector(".wrap-share") || {}).innerText || ""`);
     if (!/••••/.test(masked) || /\$/.test(masked)) fail.push("hide dollars " + masked.replace(/\s+/g, " "));
+    await ev(`(() => {
+      sessionStorage.setItem("pt-wrap-keep", "1");
+      sessionStorage.setItem("pt-wrap-today", "2026-12-30");
+      const key = "PaperTrail.preview.v6";
+      const book = JSON.parse(localStorage.getItem(key));
+      const dec = book.months["2026-12"];
+      dec.transactions.push({ id: "g-dec30", payee: "Corner shop", amount: 48, note: "Dec 30 cocoa", date: "2026-12-30", categoryId: "fun", lineId: "gifts", type: "expense" });
+      localStorage.setItem(key, JSON.stringify(book));
+      localStorage.removeItem("PaperTrail.cloud.session");
+      return true;
+    })()`);
+    await send("Page.navigate", { url: BASE });
+    for (let i = 0; i < 40; i++) { if (await ev("!!document.querySelector('.tab')")) break; await sleep(150); }
+    await ev(`document.querySelector('.tab[data-tab=stats]').click()`);
+    await sleep(300);
+    await ev(`document.querySelector('[data-act=stats-door][data-door=review]').click()`);
+    await sleep(300);
+    await ev(`document.querySelector('[data-act=open-wrapped]').click()`);
+    let giftsAfter = "";
+    for (let n = 0; n < 24; n++) {
+      await sleep(1400);
+      const info = await ev(`(() => {
+        const s = document.querySelector(".wrap-slide");
+        if (!s) return null;
+        const h = s.querySelector("h2");
+        return { id: s.getAttribute("data-slide"), title: h ? h.innerText : "", list: (s.querySelector(".wrap-gifts") || {}).innerText || "" };
+      })()`);
+      if (info && info.id === "gifts") { giftsAfter = info.title.replace(/\s+/g, " ").trim() + " || " + info.list.replace(/\s+/g, " ").trim(); break; }
+      if (!(await ev(`!!document.querySelector('[data-act=wrap-next]')`))) break;
+      await ev(`document.querySelector('[data-act=wrap-next]').click()`);
+    }
+    const proofOk = /5 gifts · \$225/.test(giftsBefore) && !/Dec 30 cocoa/.test(giftsBefore) && /6 gifts · \$273/.test(giftsAfter) && /Dec 30 cocoa/.test(giftsAfter);
+    console.log("dec30-proof: " + (proofOk ? "ok" : "FAIL") + " before=[" + giftsBefore.replace(/\s+/g, " ") + "] after=[" + giftsAfter.replace(/\s+/g, " ") + "]");
+    if (!proofOk) fail.push("Dec 30 reopen " + giftsBefore + " -> " + giftsAfter);
   } catch (e) {
     fail.push(String(e && e.stack || e));
   } finally {

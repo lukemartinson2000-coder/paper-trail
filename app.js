@@ -9430,23 +9430,33 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     if (!(n > 0)) return "";
     return '<p class="dash-streak caption" id="dash-streak"><span class="dash-streak-dot" aria-hidden="true"></span>Logged ' + n + (n === 1 ? " week" : " weeks in a row") + "</p>";
   }
-  /* Wrapped for year Y is ready on Dec 1 of Y and stays available after that.
-   * In January–November the ready year is last year. Tests set PT_TEST_TODAY ("2026-12-03"). */
+  /* Wrapped for year Y is ready on Dec 24 of Y and stays available after that.
+   * Before that date the ready year is last year. Tests set PT_TEST_TODAY ("2026-12-24"). */
   function wrapReadyYear() {
     var t = dashToday(), y = t.getFullYear();
-    if (t.getMonth() === 11) return y;
+    if (t.getMonth() === 11 && t.getDate() >= 24) return y;
     return y - 1;
   }
   function wrapPreviewYear() { return wrapReadyYear(); }
   function annualWrapYear() { return wrapReadyYear(); }
-  /* January through the last complete month. December itself is included once the year has ended. */
+  /* January 1 through today while year Y is still in progress, including December month-to-date.
+   * After the year ends, the window is the full year. Recomputed from state on every open. */
   function wrapYearBounds(year) {
-    var now = dashToday(), endM = 12;
-    if (now.getFullYear() < Number(year)) endM = 0;
-    else if (now.getFullYear() === Number(year)) endM = now.getMonth();
-    if (endM < 1) endM = 1;
-    var endDay = new Date(Number(year), endM, 0).getDate();
-    return { start: isoDate(year, 1, 1), end: isoDate(year, endM, endDay), through: endM, name: String(year), spanLabel: endM >= 12 ? "12 months" : "January–" + MONTH_NAMES[endM - 1] };
+    var now = dashToday(), y = Number(year), endM = 12, endDay = 31;
+    if (now.getFullYear() < y) { endM = 1; endDay = 1; }
+    else if (now.getFullYear() === y) { endM = now.getMonth() + 1; endDay = now.getDate(); }
+    return { start: isoDate(y, 1, 1), end: isoDate(y, endM, endDay), through: endM, name: String(y), spanLabel: "through " + endDay };
+  }
+  function wrapMonthBounds(year, mo) {
+    var yb = wrapYearBounds(year);
+    var b = periodBounds(year, mo, "month");
+    if (b.end > yb.end) b.end = yb.end;
+    return b;
+  }
+  function wrapReadySpan(year) {
+    var b = wrapYearBounds(year), now = dashToday();
+    if (now.getFullYear() === Number(year)) return "January through " + MONTH_NAMES[b.through - 1] + " " + now.getDate();
+    return "January through December";
   }
   var wrapBannerHideYear = 0;
   function wrapYearFlags(year) {
@@ -9478,8 +9488,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       '<button type="button" class="x" data-act="wrap-banner-dismiss" aria-label="Dismiss">✕</button></div>';
   }
   function openWrapReadyCard(year) {
-    var b = wrapYearBounds(year);
-    var span = b.through >= 12 ? "January through December" : "January through " + MONTH_NAMES[b.through - 1];
+    var span = wrapReadySpan(year);
     var modal = document.getElementById("modal");
     modal.hidden = false;
     modal.classList.add("wrap-ready-open");
@@ -10371,13 +10380,15 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     if (kind === "pct") return Math.round(v) + "%";
     return String(Math.round(v));
   }
+  function wrapCountSpan(spec) {
+    var v = Number(spec.value);
+    var kind = spec.kind || "int";
+    var finalText = wrapCountText(v, kind);
+    return '<span class="wrap-count" data-count="' + v + '" data-kind="' + kind + '" style="min-width:' + (finalText.length + 0.4) + 'ch">' + esc(wrapCountText(0, kind)) + "</span>" + (spec.suffix ? esc(spec.suffix) : "");
+  }
   function wrapHeadlineHtml(slide) {
-    if (slide && slide.count && isFinite(Number(slide.count.value))) {
-      var v = Number(slide.count.value);
-      var kind = slide.count.kind || "int";
-      var finalText = wrapCountText(v, kind);
-      return '<h2 class="wrap-headline"><span class="wrap-count" data-count="' + v + '" data-kind="' + kind + '" style="min-width:' + (finalText.length + 0.4) + 'ch">' + esc(wrapCountText(0, kind)) + "</span></h2>";
-    }
+    var parts = slide && slide.counts && slide.counts.length ? slide.counts : (slide && slide.count && isFinite(Number(slide.count.value)) ? [slide.count] : null);
+    if (parts) return '<h2 class="wrap-headline">' + parts.map(function (c, i) { return (i ? " · " : "") + wrapCountSpan(c); }).join("") + "</h2>";
     return "<h2>" + esc(slide && slide.title || "") + "</h2>";
   }
   function wrapCountUp(root) {
@@ -10408,7 +10419,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     for (var m = a; m <= b; m++) {
       if (m > thruH) continue;
       if (!state.months || !state.months[ymKey(year, m)]) continue;
-      var bag = activityInPeriod(periodBounds(year, m, "month"));
+      var bag = activityInPeriod(wrapMonthBounds(year, m));
       if (!(Number(bag.income) > 0)) continue;
       any = true;
       sav += Number(bag.savedPlanned) || 0;
@@ -10424,7 +10435,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     var thruP = wrapYearBounds(year).through;
     for (var mo = 1; mo <= thruP; mo++) {
       if (!state.months[ymKey(year, mo)]) continue;
-      var bag = activityInPeriod(periodBounds(year, mo, "month"));
+      var bag = activityInPeriod(wrapMonthBounds(year, mo));
       var spent = (bag.txs || []).reduce(function (n, row) { return n + (row.amount > 0 ? row.amount : 0); }, 0);
       if (Number(bag.income) > 0 && spent <= Number(bag.income) + 0.5) within++;
     }
@@ -10487,7 +10498,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     var thruE = wrapYearBounds(year).through;
     for (var mo = 1; mo <= thruE; mo++) {
       if (!state.months[ymKey(year, mo)]) continue;
-      var bag = activityInPeriod(periodBounds(year, mo, "month"));
+      var bag = activityInPeriod(wrapMonthBounds(year, mo));
       var spent = (bag.txs || []).reduce(function (n, row) { return n + (row.amount > 0 && !notSpendingCat(row.category) ? row.amount : 0); }, 0);
       spend.push({ mo: mo, v: spent });
       save.push({ mo: mo, v: Number(bag.savedPlanned) || 0 });
@@ -10531,7 +10542,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
         txLegs(tx).forEach(function (leg) {
           var amt = (Number(leg.amount) || 0) - (Number(leg.refund) || 0);
           if (!(amt > 0)) return;
-          txs.push({ lineId: leg.lineId, amount: amt, note: leg.note || tx.note || "", payee: tx.payee || "" });
+          txs.push({ lineId: leg.lineId, amount: amt, note: leg.note || tx.note || "", payee: tx.payee || "" }); /* label is the note */
         });
       });
     }
@@ -10592,7 +10603,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     var rows = [], peak = 0, thruS = wrapYearBounds(year).through;
     for (var mo = 1; mo <= thruS; mo++) {
       var v = 0;
-      if (state.months && state.months[ymKey(year, mo)]) v = Number(activityInPeriod(periodBounds(year, mo, "month")).savedPlanned) || 0;
+      if (state.months && state.months[ymKey(year, mo)]) v = Number(activityInPeriod(wrapMonthBounds(year, mo)).savedPlanned) || 0;
       if (v > peak) peak = v;
       rows.push({ label: annualMonthLabel(mo), value: v });
     }
@@ -10605,7 +10616,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     for (var mo = 1; mo <= thruC; mo++) {
       var v = 0;
       if (state.months && state.months[ymKey(year, mo)]) {
-        (activityInPeriod(periodBounds(year, mo, "month")).txs || []).forEach(function (row) {
+        (activityInPeriod(wrapMonthBounds(year, mo)).txs || []).forEach(function (row) {
           if (row.amount > 0 && !notSpendingCat(row.category) && row.category === name) v += row.amount;
         });
       }
@@ -10665,10 +10676,12 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     var gifts = annualGifts(year);
     if (gifts && gifts.count > 0) {
       slides.push({ id: "gifts", tidy: true, keepKicker: true, kicker: "Gifts",
-        count: { value: Math.round(gifts.total), kind: "money" },
-        sub: gifts.count + (gifts.count === 1 ? " gift" : " gifts"),
+        counts: [
+          { value: gifts.count, kind: "int", suffix: gifts.count === 1 ? " gift" : " gifts" },
+          { value: Math.round(gifts.total), kind: "money" }
+        ],
         giftRows: gifts.rows,
-        help: "A gift is a transaction on a budget item whose name contains “gift”, in any group. A note is the label. One gift with no note uses the merchant. Several with no note are grouped as Other gifts." });
+        help: "A gift is a transaction on a budget item whose name contains “gift”, in any group. The list label is that transaction’s note. One gift with no note uses the merchant. Several with no note are grouped as Other gifts. Totals are read from the book each time Wrapped opens." });
     }
     var ends = annualMonthExtremes(year);
     if (ends) slides.push({ id: "months", tidy: true, keepKicker: true, kicker: "Biggest month",
@@ -10790,6 +10803,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
           { year: yUse, month: yearBounds.through, incomes: [], categories: [], transactions: [] };
       }
     }
+    /* Built from the live book on this open. Nothing here is stored or reused next time. */
     var facts = wrappedFacts(month, cadence, yearBounds);
     facts.merchTops = wrapMerchTops(yearBounds || periodBounds(month.year, month.month, cadence)); // V37.5.59.49
     var deck = window.GradeMath.buildWrappedDeck(facts);
@@ -21358,7 +21372,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   }
 
   /* V37.5.14 Profile › Data: Excel, PDF report, full backup / restore (all local) ---- */
-  var APP_VERSION = "37.5.179";
+  var APP_VERSION = "37.5.180";
   /* Feedback is a plain mailto: the user's own email app sends it; nothing is tracked or sent by the app. */
   function feedbackMailto() {
     var body = "What were you doing?\n\n\nWhat happened?\n\n\nWhat did you expect?\n\n";
