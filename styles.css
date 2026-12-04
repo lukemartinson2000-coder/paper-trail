@@ -2325,6 +2325,29 @@ body.night .streak-chip {
 }
 .wrap-count { font-variant-numeric: tabular-nums; display: inline-block; }
 .wrap-example { margin: 8px 0 0; color: var(--muted); font-size: calc(15px * var(--fs-scale)); }
+.wrap-mini { display: flex; align-items: flex-end; gap: 3px; height: 108px; margin: 16px 0 0; }
+.wrap-mini-col { flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 5px; }
+.wrap-mini-col i { display: block; width: 100%; max-width: 16px; border-radius: 3px 3px 1px 1px; min-height: 0; }
+.wrap-mini-col i.ink-moss { background: var(--moss); }
+.wrap-mini-col i.ink-gold { background: var(--gold); }
+.wrap-mini-col i.ink-plum { background: var(--plum); }
+.wrap-mini-col i.ink-berry { background: var(--berry); }
+.wrap-mini-col span { font: 600 10px/1 var(--ui); letter-spacing: 0.01em; color: var(--ink); }
+.wrap-gauges { margin-top: 18px; }
+.wrap-gauge-row { margin-top: 14px; }
+.wrap-gauge-top { display: flex; justify-content: space-between; gap: 8px; font: 600 calc(14px * var(--fs-scale))/1.2 var(--ui); color: var(--ink); }
+.wrap-gauge-top b { font-variant-numeric: tabular-nums; }
+.wrap-gauge-track { position: relative; height: 14px; margin-top: 16px; border-radius: 7px; background: var(--rule); }
+.wrap-gauge-fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 7px; background: var(--moss); }
+.wrap-gauge-mark { position: absolute; top: -5px; bottom: -5px; width: 2px; margin-left: -1px; background: var(--gold); }
+.wrap-gauge-mark-lbl { position: absolute; top: -16px; transform: translateX(-50%); font: 700 12px/1 var(--ui); color: var(--ink); }
+.wrap-stamps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px 8px; margin-top: 8px; }
+.wrap-stamps figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.wrap-stamps .stamp { transform: none; font-size: calc(8px * var(--fs-scale)); padding: 4px 5px 3px; }
+.wrap-stamps .stamp-emblem { width: 26px; height: 26px; }
+.wrap-stamps figcaption { font: 650 11px/1 var(--ui); letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+.wrap-stamps figure.on figcaption { color: var(--ink); }
+.wrap-stamp-miss { width: 48px; height: 54px; border: 1.5px dashed color-mix(in srgb, var(--ink) 28%, var(--rule)); border-radius: 3px; }
 .wrap-share { margin: 8px 0 12px; padding: 16px 16px 8px; border-radius: 18px; background: var(--ink); color: var(--paper); text-align: left; }
 .wrap-share .kicker { color: var(--moss); }
 .wrap-share h3 { margin: 6px 0 10px; font-family: var(--serif); font-size: calc(28px * var(--fs-scale)); }

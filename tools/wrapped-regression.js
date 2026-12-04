@@ -27,28 +27,32 @@ function wednesday(y, m) {
   return iso(y, m, 7);
 }
 const months = {};
-const cats = [
-  ["food", "Food", "groc", "Groceries"],
-  ["home", "Housing", "rent", "Rent"],
-  ["fun", "Fun", "out", "Going out"],
-  ["car", "Transport", "gas", "Gas"],
-  ["health", "Health", "rx", "Pharmacy"]
-];
+const foodAmt = [280, 320, 360, 500, 420, 380, 450, 400, 480, 350, 410, 450];
+const saveAmt = [80, 100, 120, 140, 160, 200, 180, 140, 160, 120, 100, 200];
 for (let m = 1; m <= 12; m++) {
   const date = wednesday(2026, m);
+  const food = foodAmt[m - 1], fun = m === 12 ? 900 : 70, saved = saveAmt[m - 1];
   const txs = [
-    { id: "f" + m, payee: "Market", amount: 400, date: date, categoryId: "food", lineId: "groc", type: "expense" },
+    { id: "f" + m, payee: "Market", amount: food, date: date, categoryId: "food", lineId: "groc", type: "expense" },
     { id: "h" + m, payee: "Landlord", amount: 150, date: date, categoryId: "home", lineId: "rent", type: "expense" },
-    { id: "u" + m, payee: "Cinema", amount: m === 12 ? 900 : 70, date: date, categoryId: "fun", lineId: "out", type: "expense" },
+    { id: "u" + m, payee: "Cinema", amount: fun, date: date, categoryId: "fun", lineId: "out", type: "expense" },
     { id: "c" + m, payee: "Station", amount: 40, date: date, categoryId: "car", lineId: "gas", type: "expense" },
     { id: "p" + m, payee: "Pharmacy", amount: 30, date: date, categoryId: "health", lineId: "rx", type: "expense" }
   ];
+  /* Jan–Sep assign every dollar (Trail Set). Oct–Dec leave some unassigned. Savings stays the Checking line only. */
+  const everyday = m <= 9 ? 3000 - (food + 150 + fun + 40 + 30 + saved) : 0;
   months["2026-" + m] = {
     year: 2026, month: m,
     incomes: [{ id: "pay", name: "Paycheck 1", amount: 3000, date: iso(2026, m, 1) }],
-    categories: cats.map(function (c, i) {
-      return { id: c[0], name: c[1], sortOrder: i, lines: [{ id: c[2], name: c[3], assigned: c[0] === "sav" ? 0 : 0, sortOrder: 0 }] };
-    }).concat([{ id: "sav", name: "Savings", sortOrder: 9, system: "savings", lines: [{ id: "chk", name: "Checking", assigned: 150, sortOrder: 0 }] }]),
+    categories: [
+      { id: "food", name: "Food", sortOrder: 0, lines: [{ id: "groc", name: "Groceries", assigned: food, sortOrder: 0 }] },
+      { id: "home", name: "Housing", sortOrder: 1, lines: [{ id: "rent", name: "Rent", assigned: 150, sortOrder: 0 }] },
+      { id: "fun", name: "Fun", sortOrder: 2, lines: [{ id: "out", name: "Going out", assigned: fun, sortOrder: 0 }] },
+      { id: "car", name: "Transport", sortOrder: 3, lines: [{ id: "gas", name: "Gas", assigned: 40, sortOrder: 0 }] },
+      { id: "health", name: "Health", sortOrder: 4, lines: [{ id: "rx", name: "Pharmacy", assigned: 30, sortOrder: 0 }] },
+      { id: "day", name: "Everyday", sortOrder: 5, lines: [{ id: "misc", name: "Misc", assigned: everyday, sortOrder: 0 }] },
+      { id: "sav", name: "Savings", sortOrder: 9, system: "savings", lines: [{ id: "chk", name: "Checking", assigned: saved, sortOrder: 0 }] }
+    ],
     transactions: txs
   };
 }
@@ -154,9 +158,18 @@ const SEED = `(() => {
       if (!info) { fail.push("missing slide " + n); break; }
       seen.push(info.id + ":" + info.title.replace(/\s+/g, " "));
       if (info.id === "persona" && !/Food is the top spending group/.test(info.help)) fail.push("persona help " + info.help);
-      if (info.id === "tx-count" && (!/Example/.test(info.example) || !/TODO/.test(info.help))) fail.push("tx example " + info.example);
-      const name = "wrap-" + String(n + 1).padStart(2, "0") + "-" + String(info.id || "slide").replace(/[^a-z0-9-]+/gi, "");
-      await shotFile(path.join(SHOTS, name + ".png"));
+      if (info.id === "tx-count" && (info.example || /Example|TODO|Paper Trail users/.test(info.help))) fail.push("tx percentile still present " + info.example + " " + info.help);
+      const shotIds = { hook: 1, persona: 1, "cat-5": 1, "cat-4": 1, "cat-3": 1, "cat-2": 1, "cat-1": 1, "tx-count": 1, stamps: 1, close: 1 };
+      if (shotIds[info.id]) await shotFile(path.join(SHOTS, "wrap-v177-" + info.id + ".png"));
+      const bits = await ev(`(() => {
+        const s = document.querySelector(".wrap-slide");
+        return { bars: s.querySelectorAll(".wrap-mini-col").length, gauge: !!s.querySelector(".wrap-gauge-track"), mark: !!s.querySelector(".wrap-gauge-mark"), stamps: s.querySelectorAll(".wrap-stamp.on").length, miss: s.querySelectorAll(".wrap-stamp-miss").length, card: (s.querySelector(".wrap-share") || {}).innerText || "" };
+      })()`);
+      if (info.id === "hook" && bits.bars !== 12) fail.push("hook bars " + bits.bars);
+      if (info.id === "persona" && !bits.mark) fail.push("persona gauge");
+      if (info.id === "cat-1" && bits.bars !== 12) fail.push("cat bars " + bits.bars);
+      if (info.id === "stamps" && (info.title.replace(/\s/g, "") !== "9" || bits.stamps !== 9 || bits.miss !== 3)) fail.push("stamps " + info.title + " " + bits.stamps + "/" + bits.miss);
+      if (info.id === "close" && (!/Transactions/.test(bits.card) || /Logged/.test(bits.card))) fail.push("share wording " + bits.card.replace(/\s+/g, " "));
       const more = await ev(`!!document.querySelector('[data-act=wrap-next]')`);
       if (!more) break;
       await ev(`document.querySelector('[data-act=wrap-next]').click()`);
@@ -169,10 +182,12 @@ const SEED = `(() => {
     if (!seen.some((s) => s.indexOf("tx-count:") === 0)) fail.push("no transaction count");
     if (!seen.some((s) => s.indexOf("close:") === 0)) fail.push("no share card");
     if (seen.some((s) => /fridge/i.test(s))) fail.push("fridge wording");
+    const ids = seen.map((s) => s.split(":")[0]);
+    if (ids.indexOf("stamps") !== ids.indexOf("savings-rate") + 1) fail.push("stamp order " + ids.join(","));
     await ev(`document.querySelector('[data-act=wrap-hide-amounts]').click()`);
     await sleep(200);
     const masked = await ev(`(document.querySelector(".wrap-share") || {}).innerText || ""`);
-    if (!/••••/.test(masked) || /\$1,800/.test(masked)) fail.push("hide dollars " + masked.replace(/\s+/g, " "));
+    if (!/••••/.test(masked) || /\$/.test(masked)) fail.push("hide dollars " + masked.replace(/\s+/g, " "));
   } catch (e) {
     fail.push(String(e && e.stack || e));
   } finally {

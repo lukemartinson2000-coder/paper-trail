@@ -5329,32 +5329,52 @@
     var weekendShare = Number(s.weekendShare) || 0;
     var weeks = Math.max(0, Math.round(Number(s.weeksLogged) || 0));
     function pct(x) { return Math.round((Number(x) || 0) * 100) + "%"; }
+    function gauge(label, value, mark, max, valueText, markText) {
+      return { label: label, value: value, mark: mark, max: max, valueText: valueText, markText: markText };
+    }
+    function pack(id, label, rule, number, gauges) {
+      return { id: id, label: label, rule: rule, number: number, gauges: gauges };
+    }
     if (takeHome > 0 && invest / takeHome > 0.20) {
-      return { id: "investor", label: "The Investor", rule: "Investment contributions are more than 20% of take-home.", number: pct(invest / takeHome) + " of take-home went to investments." };
+      var inv = invest / takeHome;
+      return pack("investor", "The Investor", "Investment contributions are more than 20% of take-home.", pct(inv) + " of take-home went to investments.",
+        [gauge("Of take-home", inv, 0.20, 1, pct(inv), "20%")]);
     }
     if (rate != null && rate >= 0.20 && months >= 9) {
-      return { id: "steady", label: "The Steady Saver", rule: "Savings rate is at least 20% and at least 9 months stayed within budget.", number: pct(rate) + " saved · " + months + " months within budget." };
+      return pack("steady", "The Steady Saver", "Savings rate is at least 20% and at least 9 months stayed within budget.", pct(rate) + " saved · " + months + " months within budget.",
+        [gauge("Savings rate", rate, 0.20, 1, pct(rate), "20%"), gauge("Months within budget", months, 9, 12, String(months), "9")]);
     }
     if (h1 != null && h2 != null && (h2 - h1) >= 0.05) {
-      return { id: "comeback", label: "The Comeback Kid", rule: "The second half’s savings rate beats the first half by at least 5 points.", number: "First half " + pct(h1) + " · second half " + pct(h2) + "." };
+      var gap = h2 - h1;
+      return pack("comeback", "The Comeback Kid", "The second half’s savings rate beats the first half by at least 5 points.", "First half " + pct(h1) + " · second half " + pct(h2) + ".",
+        [gauge("Second half minus first", gap, 0.05, Math.max(0.20, gap), Math.round(gap * 100) + " pts", "5 pts")]);
     }
     if (s.foodIsTop && foodShare > 0.20) {
-      return { id: "foodie", label: "The Foodie", rule: "Food is the top spending group and more than 20% of spending.", number: pct(foodShare) + " of spending was Food." };
+      return pack("foodie", "The Foodie", "Food is the top spending group and more than 20% of spending.", pct(foodShare) + " of spending was Food.",
+        [gauge("Food share of spending", foodShare, 0.20, 1, pct(foodShare), "20%")]);
     }
     if (weekendShare > 0.45) {
-      return { id: "weekend", label: "The Weekend Spender", rule: "More than 45% of spending landed Friday through Sunday.", number: pct(weekendShare) + " of spending was Fri–Sun." };
+      return pack("weekend", "The Weekend Spender", "More than 45% of spending landed Friday through Sunday.", pct(weekendShare) + " of spending was Fri–Sun.",
+        [gauge("Fri–Sun spending", weekendShare, 0.45, 1, pct(weekendShare), "45%")]);
     }
     if (weeks >= 40) {
-      return { id: "planner", label: "The Planner", rule: "Transactions were logged in at least 40 of 52 weeks.", number: weeks + " of 52 weeks logged." };
+      return pack("planner", "The Planner", "Transactions were logged in at least 40 of 52 weeks.", weeks + " of 52 weeks logged.",
+        [gauge("Weeks logged", weeks, 40, 52, String(weeks), "40")]);
     }
-    return { id: "balanced", label: "The Balanced One", rule: "None of the other personality rules matched.", number: "No single pattern cleared its bar." };
+    return pack("balanced", "The Balanced One", "None of the other personality rules matched.", "No single pattern cleared its bar.",
+      [gauge("No rule cleared", 0, null, 1, "", "")]);
   }
   function runPersonalityTests(errors) {
     var base = { takeHome: 10000, investContrib: 0, savingsRate: 0.1, monthsWithinBudget: 12, h1Rate: 0.1, h2Rate: 0.12, foodShare: 0.1, foodIsTop: false, weekendShare: 0.2, weeksLogged: 10 };
     assert(wrapPersonality(base).id === "balanced", "fallback personality", errors);
     assert(wrapPersonality(Object.assign({}, base, { weeksLogged: 40 })).id === "planner", "planner", errors);
     assert(wrapPersonality(Object.assign({}, base, { weeksLogged: 50, weekendShare: 0.5 })).id === "weekend", "weekend beats planner", errors);
-    assert(wrapPersonality(Object.assign({}, base, { foodIsTop: true, foodShare: 0.3, weekendShare: 0.9 })).id === "foodie", "foodie beats weekend", errors);
+    var foodie = wrapPersonality(Object.assign({}, base, { foodIsTop: true, foodShare: 0.3, weekendShare: 0.9 }));
+    assert(foodie.id === "foodie", "foodie beats weekend", errors);
+    assert(foodie.gauges && foodie.gauges.length === 1 && foodie.gauges[0].mark === 0.2 && Math.abs(foodie.gauges[0].value - 0.3) < 1e-9, "foodie gauge", errors);
+    var steady = wrapPersonality(Object.assign({}, base, { savingsRate: 0.25, monthsWithinBudget: 10, h2Rate: 0.4 }));
+    assert(steady.id === "steady" && steady.gauges && steady.gauges.length === 2 && steady.gauges[1].mark === 9, "steady gauges", errors);
+    assert(wrapPersonality(base).gauges && wrapPersonality(base).gauges[0].mark == null, "balanced has no mark", errors);
     assert(wrapPersonality(Object.assign({}, base, { h2Rate: 0.16, foodIsTop: true, foodShare: 0.5 })).id === "comeback", "comeback beats foodie", errors);
     assert(wrapPersonality(Object.assign({}, base, { savingsRate: 0.2, monthsWithinBudget: 9, h2Rate: 0.4 })).id === "steady", "steady beats comeback", errors);
     assert(wrapPersonality(Object.assign({}, base, { savingsRate: 0.2, monthsWithinBudget: 8 })).id === "balanced", "8 months is not steady", errors);
