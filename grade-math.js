@@ -1677,6 +1677,8 @@
     assert(ranked.bestSave.loan.name.length > 0 && ranked.fastest.loan.name.length > 0, "payoff rank names", errors);
     runLedgerTests(errors);
     runShareCardTests(errors);
+    runPersonalityTests(errors);
+    runGiftTests(errors);
     return errors;
   }
 
@@ -5315,6 +5317,125 @@
    * Never NaN/Infinity: missing or zero money-in hides the percent notes; a missing savings rate falls back
    * to days logged, then to "Day one". */
   var SHARE_MASK = "•••••";
+  /* First matching rule wins. Inputs are the user's own year figures; nothing is fetched. */
+  function wrapPersonality(s) {
+    s = s || {};
+    var takeHome = Number(s.takeHome) || 0;
+    var invest = Number(s.investContrib) || 0;
+    var rate = s.savingsRate == null || !isFinite(Number(s.savingsRate)) ? null : Number(s.savingsRate);
+    var months = Math.max(0, Math.round(Number(s.monthsWithinBudget) || 0));
+    var h1 = s.h1Rate == null || !isFinite(Number(s.h1Rate)) ? null : Number(s.h1Rate);
+    var h2 = s.h2Rate == null || !isFinite(Number(s.h2Rate)) ? null : Number(s.h2Rate);
+    var foodShare = Number(s.foodShare) || 0;
+    var weekendShare = Number(s.weekendShare) || 0;
+    var weeks = Math.max(0, Math.round(Number(s.weeksLogged) || 0));
+    function pct(x) { return Math.round((Number(x) || 0) * 100) + "%"; }
+    function gauge(label, value, mark, max, valueText, markText) {
+      return { label: label, value: value, mark: mark, max: max, valueText: valueText, markText: markText };
+    }
+    function pack(id, label, rule, number, gauges) {
+      return { id: id, label: label, rule: rule, number: number, gauges: gauges };
+    }
+    if (takeHome > 0 && invest / takeHome > 0.20) {
+      var inv = invest / takeHome;
+      return pack("investor", "The Investor", "Investment contributions are more than 20% of take-home.", pct(inv) + " of take-home went to investments.",
+        [gauge("Of take-home", inv, 0.20, 1, pct(inv), "20%")]);
+    }
+    if (rate != null && rate >= 0.20 && months >= 9) {
+      return pack("steady", "The Steady Saver", "Savings rate is at least 20% and at least 9 months stayed within budget.", pct(rate) + " saved · " + months + " months within budget.",
+        [gauge("Savings rate", rate, 0.20, 1, pct(rate), "20%"), gauge("Months within budget", months, 9, 12, String(months), "9")]);
+    }
+    if (h1 != null && h2 != null && (h2 - h1) >= 0.05) {
+      var gap = h2 - h1;
+      return pack("comeback", "The Comeback Kid", "The second half’s savings rate beats the first half by at least 5 points.", "First half " + pct(h1) + " · second half " + pct(h2) + ".",
+        [gauge("Second half minus first", gap, 0.05, Math.max(0.20, gap), Math.round(gap * 100) + " pts", "5 pts")]);
+    }
+    if (s.foodIsTop && foodShare > 0.20) {
+      return pack("foodie", "The Foodie", "Food is the top spending group and more than 20% of spending.", pct(foodShare) + " of spending was Food.",
+        [gauge("Food share of spending", foodShare, 0.20, 1, pct(foodShare), "20%")]);
+    }
+    if (weekendShare > 0.45) {
+      return pack("weekend", "The Weekend Spender", "More than 45% of spending landed Friday through Sunday.", pct(weekendShare) + " of spending was Fri–Sun.",
+        [gauge("Fri–Sun spending", weekendShare, 0.45, 1, pct(weekendShare), "45%")]);
+    }
+    if (weeks >= 40) {
+      return pack("planner", "The Planner", "Transactions were logged in at least 40 of 52 weeks.", weeks + " of 52 weeks logged.",
+        [gauge("Weeks logged", weeks, 40, 52, String(weeks), "40")]);
+    }
+    return pack("balanced", "The Balanced One", "None of the other personality rules matched.", "No single pattern cleared its bar.",
+      [gauge("No rule cleared", 0, null, 1, "", "")]);
+  }
+  /* Gift rows for Wrapped. Items match when the item or its group name contains "gift".
+   * A note labels the row. One gift with no note uses the merchant. Several with no note
+   * become one "Other gifts" row. Top 5 by amount. */
+  function wrapGifts(spec) {
+    spec = spec || {};
+    var giftIds = {};
+    (spec.items || []).forEach(function (it) {
+      if (!it) return;
+      var name = String(it.name || ""), group = String(it.group || "");
+      if (/gift/i.test(name) || /gift/i.test(group)) giftIds[String(it.id)] = true;
+    });
+    var noted = [], other = [], total = 0, count = 0;
+    (spec.transactions || []).forEach(function (tx) {
+      if (!tx || !giftIds[String(tx.lineId)]) return;
+      var amt = Number(tx.amount);
+      if (!(amt > 0) || !isFinite(amt)) return;
+      total += amt;
+      count += 1;
+      var note = String(tx.note || "").replace(/^\s+|\s+$/g, "");
+      if (note) noted.push({ label: note, amount: amt });
+      else other.push({ amount: amt, payee: String(tx.payee || "").replace(/^\s+|\s+$/g, "") });
+    });
+    var rows = noted.slice();
+    if (other.length === 1) rows.push({ label: other[0].payee || "Other gifts", amount: other[0].amount });
+    else if (other.length > 1) {
+      var sum = 0;
+      other.forEach(function (o) { sum += o.amount; });
+      rows.push({ label: "Other gifts", amount: sum });
+    }
+    rows.sort(function (a, b) { return b.amount - a.amount || String(a.label).localeCompare(String(b.label)); });
+    return { total: Math.round(total * 100) / 100, count: count, rows: rows.slice(0, 5) };
+  }
+  function runGiftTests(errors) {
+    var items = [{ id: "g", name: "Gifts", group: "Fun" }, { id: "bg", name: "Birthday", group: "gift cards" }, { id: "food", name: "Groceries", group: "Food" }];
+    var empty = wrapGifts({ items: items, transactions: [{ lineId: "food", amount: 40, note: "snacks", payee: "Market" }] });
+    assert(empty.count === 0 && empty.rows.length === 0, "non-gift skipped", errors);
+    var mixed = wrapGifts({ items: items, transactions: [
+      { lineId: "g", amount: 85, note: "Mom's birthday", payee: "Etsy" },
+      { lineId: "g", amount: 40, note: "  ", payee: "Target" },
+      { lineId: "bg", amount: 25, note: "", payee: "Amazon" },
+      { lineId: "g", amount: 60, note: "Dad", payee: "Bookshop" },
+      { lineId: "food", amount: 400, note: "weekly", payee: "Market" }
+    ] });
+    assert(mixed.count === 4 && Math.abs(mixed.total - 210) < 0.001, "gift total " + mixed.total, errors);
+    assert(mixed.rows.length === 3 && mixed.rows[0].label === "Mom's birthday" && mixed.rows[0].amount === 85, "top note", errors);
+    assert(mixed.rows[1].label === "Other gifts" && Math.abs(mixed.rows[1].amount - 65) < 0.001, "grouped un-noted", errors);
+    assert(mixed.rows[2].label === "Dad", "second note", errors);
+    var one = wrapGifts({ items: items, transactions: [{ lineId: "g", amount: 12, note: "", payee: "Target" }] });
+    assert(one.rows.length === 1 && one.rows[0].label === "Target", "merchant fallback", errors);
+    var many = [];
+    for (var i = 0; i < 7; i++) many.push({ lineId: "g", amount: 10 + i, note: "N" + i, payee: "Shop" });
+    var top = wrapGifts({ items: [{ id: "g", name: "gift" }], transactions: many });
+    assert(top.rows.length === 5 && top.count === 7 && top.rows[0].label === "N6", "top 5 only", errors);
+  }
+  function runPersonalityTests(errors) {
+    var base = { takeHome: 10000, investContrib: 0, savingsRate: 0.1, monthsWithinBudget: 12, h1Rate: 0.1, h2Rate: 0.12, foodShare: 0.1, foodIsTop: false, weekendShare: 0.2, weeksLogged: 10 };
+    assert(wrapPersonality(base).id === "balanced", "fallback personality", errors);
+    assert(wrapPersonality(Object.assign({}, base, { weeksLogged: 40 })).id === "planner", "planner", errors);
+    assert(wrapPersonality(Object.assign({}, base, { weeksLogged: 50, weekendShare: 0.5 })).id === "weekend", "weekend beats planner", errors);
+    var foodie = wrapPersonality(Object.assign({}, base, { foodIsTop: true, foodShare: 0.3, weekendShare: 0.9 }));
+    assert(foodie.id === "foodie", "foodie beats weekend", errors);
+    assert(foodie.gauges && foodie.gauges.length === 1 && foodie.gauges[0].mark === 0.2 && Math.abs(foodie.gauges[0].value - 0.3) < 1e-9, "foodie gauge", errors);
+    var steady = wrapPersonality(Object.assign({}, base, { savingsRate: 0.25, monthsWithinBudget: 10, h2Rate: 0.4 }));
+    assert(steady.id === "steady" && steady.gauges && steady.gauges.length === 2 && steady.gauges[1].mark === 9, "steady gauges", errors);
+    assert(wrapPersonality(base).gauges && wrapPersonality(base).gauges[0].mark == null, "balanced has no mark", errors);
+    assert(wrapPersonality(Object.assign({}, base, { h2Rate: 0.16, foodIsTop: true, foodShare: 0.5 })).id === "comeback", "comeback beats foodie", errors);
+    assert(wrapPersonality(Object.assign({}, base, { savingsRate: 0.2, monthsWithinBudget: 9, h2Rate: 0.4 })).id === "steady", "steady beats comeback", errors);
+    assert(wrapPersonality(Object.assign({}, base, { savingsRate: 0.2, monthsWithinBudget: 8 })).id === "balanced", "8 months is not steady", errors);
+    assert(wrapPersonality(Object.assign({}, base, { investContrib: 2001, savingsRate: 0.5 })).id === "investor", "investor is first", errors);
+    assert(wrapPersonality({ takeHome: 0, investContrib: 100 }).id === "balanced", "no take-home skips investor", errors);
+  }
   function shareCardModel(facts, opts) {
     facts = facts || {};
     opts = opts || {};
@@ -7619,6 +7740,8 @@
     takeHomeBasisLine: takeHomeBasisLine,
     monthBasisPhrase: monthBasisPhrase,
     shareCardModel: shareCardModel,
+    wrapPersonality: wrapPersonality,
+    wrapGifts: wrapGifts,
     monthMoneyIn: monthMoneyIn,
     US_PERSONAL_SAVING_RATE: US_PERSONAL_SAVING_RATE,
     US_PERSONAL_SAVING_YEAR: US_PERSONAL_SAVING_YEAR,
