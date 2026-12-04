@@ -1678,6 +1678,7 @@
     runLedgerTests(errors);
     runShareCardTests(errors);
     runPersonalityTests(errors);
+    runGiftTests(errors);
     return errors;
   }
 
@@ -5364,6 +5365,60 @@
     return pack("balanced", "The Balanced One", "None of the other personality rules matched.", "No single pattern cleared its bar.",
       [gauge("No rule cleared", 0, null, 1, "", "")]);
   }
+  /* Gift rows for Wrapped. Items match when the item or its group name contains "gift".
+   * A note labels the row. One gift with no note uses the merchant. Several with no note
+   * become one "Other gifts" row. Top 5 by amount. */
+  function wrapGifts(spec) {
+    spec = spec || {};
+    var giftIds = {};
+    (spec.items || []).forEach(function (it) {
+      if (!it) return;
+      var name = String(it.name || ""), group = String(it.group || "");
+      if (/gift/i.test(name) || /gift/i.test(group)) giftIds[String(it.id)] = true;
+    });
+    var noted = [], other = [], total = 0, count = 0;
+    (spec.transactions || []).forEach(function (tx) {
+      if (!tx || !giftIds[String(tx.lineId)]) return;
+      var amt = Number(tx.amount);
+      if (!(amt > 0) || !isFinite(amt)) return;
+      total += amt;
+      count += 1;
+      var note = String(tx.note || "").replace(/^\s+|\s+$/g, "");
+      if (note) noted.push({ label: note, amount: amt });
+      else other.push({ amount: amt, payee: String(tx.payee || "").replace(/^\s+|\s+$/g, "") });
+    });
+    var rows = noted.slice();
+    if (other.length === 1) rows.push({ label: other[0].payee || "Other gifts", amount: other[0].amount });
+    else if (other.length > 1) {
+      var sum = 0;
+      other.forEach(function (o) { sum += o.amount; });
+      rows.push({ label: "Other gifts", amount: sum });
+    }
+    rows.sort(function (a, b) { return b.amount - a.amount || String(a.label).localeCompare(String(b.label)); });
+    return { total: Math.round(total * 100) / 100, count: count, rows: rows.slice(0, 5) };
+  }
+  function runGiftTests(errors) {
+    var items = [{ id: "g", name: "Gifts", group: "Fun" }, { id: "bg", name: "Birthday", group: "gift cards" }, { id: "food", name: "Groceries", group: "Food" }];
+    var empty = wrapGifts({ items: items, transactions: [{ lineId: "food", amount: 40, note: "snacks", payee: "Market" }] });
+    assert(empty.count === 0 && empty.rows.length === 0, "non-gift skipped", errors);
+    var mixed = wrapGifts({ items: items, transactions: [
+      { lineId: "g", amount: 85, note: "Mom's birthday", payee: "Etsy" },
+      { lineId: "g", amount: 40, note: "  ", payee: "Target" },
+      { lineId: "bg", amount: 25, note: "", payee: "Amazon" },
+      { lineId: "g", amount: 60, note: "Dad", payee: "Bookshop" },
+      { lineId: "food", amount: 400, note: "weekly", payee: "Market" }
+    ] });
+    assert(mixed.count === 4 && Math.abs(mixed.total - 210) < 0.001, "gift total " + mixed.total, errors);
+    assert(mixed.rows.length === 3 && mixed.rows[0].label === "Mom's birthday" && mixed.rows[0].amount === 85, "top note", errors);
+    assert(mixed.rows[1].label === "Other gifts" && Math.abs(mixed.rows[1].amount - 65) < 0.001, "grouped un-noted", errors);
+    assert(mixed.rows[2].label === "Dad", "second note", errors);
+    var one = wrapGifts({ items: items, transactions: [{ lineId: "g", amount: 12, note: "", payee: "Target" }] });
+    assert(one.rows.length === 1 && one.rows[0].label === "Target", "merchant fallback", errors);
+    var many = [];
+    for (var i = 0; i < 7; i++) many.push({ lineId: "g", amount: 10 + i, note: "N" + i, payee: "Shop" });
+    var top = wrapGifts({ items: [{ id: "g", name: "gift" }], transactions: many });
+    assert(top.rows.length === 5 && top.count === 7 && top.rows[0].label === "N6", "top 5 only", errors);
+  }
   function runPersonalityTests(errors) {
     var base = { takeHome: 10000, investContrib: 0, savingsRate: 0.1, monthsWithinBudget: 12, h1Rate: 0.1, h2Rate: 0.12, foodShare: 0.1, foodIsTop: false, weekendShare: 0.2, weeksLogged: 10 };
     assert(wrapPersonality(base).id === "balanced", "fallback personality", errors);
@@ -7686,6 +7741,7 @@
     monthBasisPhrase: monthBasisPhrase,
     shareCardModel: shareCardModel,
     wrapPersonality: wrapPersonality,
+    wrapGifts: wrapGifts,
     monthMoneyIn: monthMoneyIn,
     US_PERSONAL_SAVING_RATE: US_PERSONAL_SAVING_RATE,
     US_PERSONAL_SAVING_YEAR: US_PERSONAL_SAVING_YEAR,

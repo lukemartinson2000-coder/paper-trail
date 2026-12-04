@@ -2361,6 +2361,18 @@ body.night .streak-chip {
 .wrap-merch-bar i.ink-gold { background: var(--gold); }
 .wrap-merch-bar i.ink-berry { background: var(--berry); }
 .wrap-merch .vs { margin: 3px 0 0 22px; font: 500 calc(12px * var(--fs-scale))/1.2 var(--ui); color: var(--muted); }
+.wrap-gifts { list-style: none; margin: 16px 0 0; padding: 0; }
+.wrap-gifts li { margin: 0; padding: 10px 0; border-top: 1px solid var(--rule); font: 600 calc(16px * var(--fs-scale))/1.3 var(--ui); color: var(--ink); }
+.modal.wrap-ready-open { align-items: stretch; background: var(--paper); }
+.wrap-ready { flex: 1; display: flex; flex-direction: column; justify-content: center; padding: 32px 24px 48px; background: var(--paper); color: var(--ink); }
+.wrap-ready h2 { margin: 8px 0 10px; font-family: var(--serif); font-size: calc(40px * var(--fs-scale-lg)); line-height: 1.05; font-weight: 650; }
+.wrap-ready .line { margin: 0 0 22px; color: var(--muted); font-size: calc(18px * var(--fs-scale)); }
+.wrap-ready .primary { align-self: stretch; margin-top: 8px; border: 0; border-radius: 999px; padding: 14px 18px; background: var(--ink); color: var(--paper); font: 650 calc(16px * var(--fs-scale)) var(--ui); }
+.wrap-ready-later { align-self: center; margin-top: 8px; border: 0; background: none; color: var(--muted); font: 600 calc(16px * var(--fs-scale)) var(--ui); min-height: 44px; padding: 8px 16px; }
+.wrap-ready-banner { display: flex; align-items: center; gap: 8px; margin: 8px 0 4px; padding: 8px 10px; border: 1px solid var(--rule); border-radius: 12px; background: var(--card); color: var(--ink); font: 650 calc(14px * var(--fs-scale))/1.3 var(--ui); }
+.wrap-ready-banner span { flex: 1; min-width: 0; }
+.wrap-ready-banner .open { border: 0; border-radius: 99px; padding: 6px 12px; background: var(--ink); color: var(--paper); font: 650 calc(13px * var(--fs-scale)) var(--ui); }
+.wrap-ready-banner .x { border: 0; background: none; color: var(--muted); font-size: 18px; line-height: 1; min-width: 32px; min-height: 32px; }
 .wrap-share { margin: 8px 0 12px; padding: 16px 16px 8px; border-radius: 18px; background: var(--ink); color: var(--paper); text-align: left; }
 .wrap-share .kicker { color: var(--moss); }
 .wrap-share h3 { margin: 6px 0 10px; font-family: var(--serif); font-size: calc(28px * var(--fs-scale)); }

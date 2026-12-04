@@ -32,6 +32,7 @@ const saveAmt = [80, 100, 120, 140, 160, 200, 180, 140, 160, 120, 100, 200];
 for (let m = 1; m <= 12; m++) {
   const date = wednesday(2026, m);
   const food = foodAmt[m - 1], fun = m === 12 ? 900 : 70, saved = saveAmt[m - 1];
+  const giftAssigned = m === 6 ? 225 : 0;
   const txs = [
     { id: "f" + m, payee: "Market", amount: food, date: date, categoryId: "food", lineId: "groc", type: "expense" },
     { id: "h" + m, payee: "Landlord", amount: 150, date: date, categoryId: "home", lineId: "rent", type: "expense" },
@@ -39,15 +40,24 @@ for (let m = 1; m <= 12; m++) {
     { id: "c" + m, payee: "Station", amount: 40, date: date, categoryId: "car", lineId: "gas", type: "expense" },
     { id: "p" + m, payee: "Pharmacy", amount: 30, date: date, categoryId: "health", lineId: "rx", type: "expense" }
   ];
+  if (m === 6) {
+    txs.push(
+      { id: "g1", payee: "Etsy", amount: 85, note: "Mom's birthday", date: date, categoryId: "fun", lineId: "gifts", type: "expense" },
+      { id: "g2", payee: "Bookshop", amount: 60, note: "Dad", date: date, categoryId: "fun", lineId: "gifts", type: "expense" },
+      { id: "g3", payee: "Target", amount: 40, note: "", date: date, categoryId: "fun", lineId: "gifts", type: "expense" },
+      { id: "g4", payee: "Amazon", amount: 25, note: "", date: date, categoryId: "fun", lineId: "gifts", type: "expense" },
+      { id: "g5", payee: "Store", amount: 15, note: "Neighbors", date: date, categoryId: "fun", lineId: "gifts", type: "expense" }
+    );
+  }
   /* Jan–Sep assign every dollar (Trail Set). Oct–Dec leave some unassigned. Savings stays the Checking line only. */
-  const everyday = m <= 9 ? 3000 - (food + 150 + fun + 40 + 30 + saved) : 0;
+  const everyday = m <= 9 ? 3000 - (food + 150 + fun + 40 + 30 + saved + giftAssigned) : 0;
   months["2026-" + m] = {
     year: 2026, month: m,
     incomes: [{ id: "pay", name: "Paycheck 1", amount: 3000, date: iso(2026, m, 1) }],
     categories: [
       { id: "food", name: "Food", sortOrder: 0, lines: [{ id: "groc", name: "Groceries", assigned: food, sortOrder: 0 }] },
       { id: "home", name: "Housing", sortOrder: 1, lines: [{ id: "rent", name: "Rent", assigned: 150, sortOrder: 0 }] },
-      { id: "fun", name: "Fun", sortOrder: 2, lines: [{ id: "out", name: "Going out", assigned: fun, sortOrder: 0 }] },
+      { id: "fun", name: "Fun", sortOrder: 2, lines: [{ id: "out", name: "Going out", assigned: fun, sortOrder: 0 }, { id: "gifts", name: "Gifts", assigned: giftAssigned, sortOrder: 1 }] },
       { id: "car", name: "Transport", sortOrder: 3, lines: [{ id: "gas", name: "Gas", assigned: 40, sortOrder: 0 }] },
       { id: "health", name: "Health", sortOrder: 4, lines: [{ id: "rx", name: "Pharmacy", assigned: 30, sortOrder: 0 }] },
       { id: "day", name: "Everyday", sortOrder: 5, lines: [{ id: "misc", name: "Misc", assigned: everyday, sortOrder: 0 }] },
@@ -126,10 +136,23 @@ const SEED = `(() => {
     await send("Page.addScriptToEvaluateOnNewDocument", { source: SEED });
     await send("Page.navigate", { url: BASE });
     for (let i = 0; i < 40; i++) { if (await ev("!!document.querySelector('.tab')")) break; await sleep(150); }
+    for (let i = 0; i < 30 && !(await ev(`!!document.querySelector('.wrap-ready')`)); i++) await sleep(150);
+    if (!(await ev(`!!document.querySelector('.wrap-ready')`))) {
+      const txt = await ev(`(document.body.innerText || '').slice(0, 300)`);
+      throw new Error("ready card missing\n" + txt);
+    }
+    await shotFile(path.join(SHOTS, "wrap-v179-ready.png"));
+    await ev(`document.querySelector('[data-act=wrap-ready-later]').click()`);
+    await sleep(250);
+    if (!(await ev(`!!document.querySelector('.wrap-ready-banner')`))) fail.push("banner missing after Later");
+    await shotFile(path.join(SHOTS, "wrap-v179-banner.png"));
     await ev(`document.querySelector('.tab[data-tab=stats]').click()`);
     await sleep(300);
     await ev(`document.querySelector('[data-act=stats-door][data-door=review]').click()`);
     await sleep(300);
+    await shotFile(path.join(SHOTS, "wrap-v179-review.png"));
+    const review = await ev(`(document.querySelector('[data-act=open-wrapped]') || {}).innerText || ''`);
+    if (!/Your 2026 recap/.test(review)) fail.push("review row " + review);
     if (!(await ev(`!!document.querySelector('[data-act=open-wrapped]')`))) {
       const txt = await ev(`(document.getElementById('screen') || {}).innerText || ''`);
       throw new Error("wrapped door missing\n" + String(txt).slice(0, 400));
@@ -159,19 +182,23 @@ const SEED = `(() => {
       seen.push(info.id + ":" + info.title.replace(/\s+/g, " "));
       if (info.id === "persona" && !/Food is the top spending group/.test(info.help)) fail.push("persona help " + info.help);
       if (info.id === "tx-count" && (info.example || /Example|TODO|Paper Trail users/.test(info.help))) fail.push("tx percentile still present " + info.example + " " + info.help);
-      if (info.id === "merchants") await shotFile(path.join(SHOTS, "wrap-v178-merchants.png"));
+      if (info.id === "gifts") await shotFile(path.join(SHOTS, "wrap-v179-gifts.png"));
       const bits = await ev(`(() => {
         const s = document.querySelector(".wrap-slide");
-        return { bars: s.querySelectorAll(".wrap-mini-col").length, gauge: !!s.querySelector(".wrap-gauge-track"), mark: !!s.querySelector(".wrap-gauge-mark"), stamps: s.querySelectorAll(".wrap-stamp.on").length, miss: s.querySelectorAll(".wrap-stamp-miss").length, card: (s.querySelector(".wrap-share") || {}).innerText || "", rows: [...s.querySelectorAll(".wrap-merch li")].map((li) => li.innerText.replace(/\\s+/g, " ").trim()) };
+        return { bars: s.querySelectorAll(".wrap-mini-col").length, gauge: !!s.querySelector(".wrap-gauge-track"), mark: !!s.querySelector(".wrap-gauge-mark"), stamps: s.querySelectorAll(".wrap-stamp.on").length, miss: s.querySelectorAll(".wrap-stamp-miss").length, card: (s.querySelector(".wrap-share") || {}).innerText || "", rows: [...s.querySelectorAll(".wrap-merch li")].map((li) => li.innerText.replace(/\\s+/g, " ").trim()), gifts: [...s.querySelectorAll(".wrap-gifts li")].map((li) => li.innerText.replace(/\\s+/g, " ").trim()) };
       })()`);
       if (info.id === "merchants") {
         const order = ["Market", "Landlord", "Cinema", "Station", "Pharmacy"];
-        if (info.title.replace(/\s/g, "") !== "$4,800") fail.push("merchant headline " + info.title);
+        if (info.title.replace(/\s/g, "") !== "$4,350") fail.push("merchant headline " + info.title);
         if (bits.rows.length !== 5 || order.some((name, i) => bits.rows[i].indexOf(name) < 0)) fail.push("merchant rows " + bits.rows.join(" | "));
       }
-      if (info.id === "hook" && bits.bars !== 12) fail.push("hook bars " + bits.bars);
+      if (info.id === "hook" && bits.bars !== 11) fail.push("hook bars " + bits.bars);
+      if (info.id === "gifts") {
+        if (info.title.replace(/\s/g, "") !== "$225") fail.push("gift headline " + info.title);
+        if (!bits.gifts.some((row) => /Mom's birthday/.test(row)) || !bits.gifts.some((row) => /Other gifts/.test(row))) fail.push("gift rows " + bits.gifts.join(" | "));
+      }
       if (info.id === "persona" && !bits.mark) fail.push("persona gauge");
-      if (info.id === "cat-1" && bits.bars !== 12) fail.push("cat bars " + bits.bars);
+      if (info.id === "cat-1" && bits.bars !== 11) fail.push("cat bars " + bits.bars);
       if (info.id === "stamps" && (info.title.replace(/\s/g, "") !== "9" || bits.stamps !== 9 || bits.miss !== 3)) fail.push("stamps " + info.title + " " + bits.stamps + "/" + bits.miss);
       if (info.id === "close" && (!/Transactions/.test(bits.card) || /Logged/.test(bits.card))) fail.push("share wording " + bits.card.replace(/\s+/g, " "));
       const more = await ev(`!!document.querySelector('[data-act=wrap-next]')`);
@@ -189,6 +216,7 @@ const SEED = `(() => {
     const ids = seen.map((s) => s.split(":")[0]);
     if (ids.indexOf("stamps") !== ids.indexOf("savings-rate") + 1) fail.push("stamp order " + ids.join(","));
     if (ids.indexOf("merchants") < 0 || ids.indexOf("merchant") >= 0) fail.push("merchant slide " + ids.join(","));
+    if (ids.indexOf("gifts") !== ids.indexOf("merchants") + 1) fail.push("gift order " + ids.join(","));
     await ev(`document.querySelector('[data-act=wrap-hide-amounts]').click()`);
     await sleep(200);
     const masked = await ev(`(document.querySelector(".wrap-share") || {}).innerText || ""`);
