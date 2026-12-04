@@ -10393,7 +10393,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       weeksLogged: weeks
     };
   }
-  function annualTopMerchant(year) {
+  function annualTopMerchants(year) {
     var bounds = periodBounds(year, 1, "year");
     var map = {};
     spendTxsBetween(bounds.start, bounds.end).filter(function (row) { return !notSpendingCat(row.category); }).forEach(function (row) {
@@ -10403,12 +10403,20 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       map[key].n++;
       map[key].amt += row.amount;
     });
-    var best = null;
-    Object.keys(map).forEach(function (key) {
-      var item = map[key];
-      if (!best || item.n > best.n || (item.n === best.n && item.amt > best.amt)) best = item;
-    });
-    return best;
+    return Object.keys(map).map(function (key) { return map[key]; }).sort(function (a, b) {
+      return b.amt - a.amt || b.n - a.n || a.name.localeCompare(b.name);
+    }).slice(0, 5);
+  }
+  function wrapMerchRankHtml(rows) {
+    var max = rows.reduce(function (n, r) { return Math.max(n, r.amt); }, 1);
+    var inks = ["moss", "plum", "gold", "berry", "moss"];
+    return '<ol class="wrap-merch">' + rows.map(function (r, i) {
+      var w = Math.max(6, Math.round(r.amt / max * 100));
+      var visits = r.n + (r.n === 1 ? " visit" : " visits");
+      return '<li><div class="wrap-merch-top"><span class="rk">' + (i + 1) + '</span><span class="nm">' + esc(r.name) + "</span><b>" + esc(moneyWhole(Math.round(r.amt))) + "</b></div>" +
+        '<div class="wrap-merch-bar"><i class="ink-' + inks[i % inks.length] + '" style="width:' + w + '%"></i></div>' +
+        '<p class="vs">' + esc(visits) + "</p></li>";
+    }).join("") + "</ol>";
   }
   function annualMonthExtremes(year) {
     var spend = [], save = [];
@@ -10546,10 +10554,17 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
         miniBars: { aria: cat.name + " each month", rows: annualCategoryMonths(year, cat.name) },
         help: cat.name + " is #" + rank + " this year: " + moneyWhole(cat.amount) + ", " + pct + "% of " + moneyWhole(spend) + " spent. The bars are that category each month. Savings, investing, and debt payments are left out." });
     });
-    var merch = annualTopMerchant(year);
-    if (merch) slides.push({ id: "merchant", tidy: true, keepKicker: true, kicker: "Your regular",
-      count: { value: merch.n, kind: "int" }, sub: "visits · " + merch.name + " · " + moneyWhole(Math.round(merch.amt)),
-      help: "A visit is one logged transaction at that name. " + merch.name + ": " + merch.n + (merch.n === 1 ? " visit, " : " visits, ") + moneyWhole(Math.round(merch.amt)) + "." });
+    var merchs = annualTopMerchants(year);
+    if (merchs.length) {
+      var topM = merchs[0];
+      slides.push({ id: "merchants", tidy: true, keepKicker: true, kicker: merchs.length === 5 ? "Top 5 merchants" : "Top merchants",
+        count: { value: Math.round(topM.amt), kind: "money" },
+        sub: topM.name + " · " + topM.n + (topM.n === 1 ? " visit" : " visits"),
+        merchRank: merchs,
+        help: "Ranked by dollars. A visit is one logged transaction at that name. " + merchs.map(function (r, i) {
+          return (i + 1) + " " + r.name + " " + moneyWhole(Math.round(r.amt)) + " · " + r.n + (r.n === 1 ? " visit" : " visits");
+        }).join(". ") + ". Savings, investing, and debt payments are left out." });
+    }
     var ends = annualMonthExtremes(year);
     if (ends) slides.push({ id: "months", tidy: true, keepKicker: true, kicker: "Biggest month",
       count: { value: Math.round(ends.big.v), kind: "money" },
@@ -10692,6 +10707,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     if (slide.miniBars) html += wrapMiniBarsHtml(slide.miniBars);
     if (slide.gauges && slide.gauges.length) html += wrapGaugesHtml(slide.gauges);
     if (slide.stampGrid) html += wrapStampGridHtml(slide.stampGrid);
+    if (slide.merchRank && slide.merchRank.length) html += wrapMerchRankHtml(slide.merchRank);
     if (slide.chart && slide.chart.type === "bars" && slide.chart.rows && slide.chart.rows.length) {
       html += '<div class="wrap-chart">' + barChart(slide.chart.rows.map(function (row) {
         return { title: row.title, amount: row.amount, id: row.id || row.title };
@@ -21223,7 +21239,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   }
 
   /* V37.5.14 Profile › Data: Excel, PDF report, full backup / restore (all local) ---- */
-  var APP_VERSION = "37.5.177";
+  var APP_VERSION = "37.5.178";
   /* Feedback is a plain mailto: the user's own email app sends it; nothing is tracked or sent by the app. */
   function feedbackMailto() {
     var body = "What were you doing?\n\n\nWhat happened?\n\n\nWhat did you expect?\n\n";

@@ -2348,6 +2348,19 @@ body.night .streak-chip {
 .wrap-stamps figcaption { font: 650 11px/1 var(--ui); letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
 .wrap-stamps figure.on figcaption { color: var(--ink); }
 .wrap-stamp-miss { width: 48px; height: 54px; border: 1.5px dashed color-mix(in srgb, var(--ink) 28%, var(--rule)); border-radius: 3px; }
+.wrap-merch { list-style: none; margin: 12px 0 0; padding: 0; }
+.wrap-merch li { margin: 0 0 11px; }
+.wrap-merch-top { display: flex; align-items: baseline; gap: 8px; font: 600 calc(15px * var(--fs-scale))/1.2 var(--ui); color: var(--ink); }
+.wrap-merch-top .rk { flex: 0 0 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.wrap-merch-top .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wrap-merch-top b { font-variant-numeric: tabular-nums; font-weight: 700; }
+.wrap-merch-bar { height: 8px; margin: 5px 0 0 22px; border-radius: 4px; background: var(--rule); overflow: hidden; }
+.wrap-merch-bar i { display: block; height: 100%; border-radius: 4px; }
+.wrap-merch-bar i.ink-moss { background: var(--moss); }
+.wrap-merch-bar i.ink-plum { background: var(--plum); }
+.wrap-merch-bar i.ink-gold { background: var(--gold); }
+.wrap-merch-bar i.ink-berry { background: var(--berry); }
+.wrap-merch .vs { margin: 3px 0 0 22px; font: 500 calc(12px * var(--fs-scale))/1.2 var(--ui); color: var(--muted); }
 .wrap-share { margin: 8px 0 12px; padding: 16px 16px 8px; border-radius: 18px; background: var(--ink); color: var(--paper); text-align: left; }
 .wrap-share .kicker { color: var(--moss); }
 .wrap-share h3 { margin: 6px 0 10px; font-family: var(--serif); font-size: calc(28px * var(--fs-scale)); }

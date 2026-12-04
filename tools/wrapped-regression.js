@@ -159,12 +159,16 @@ const SEED = `(() => {
       seen.push(info.id + ":" + info.title.replace(/\s+/g, " "));
       if (info.id === "persona" && !/Food is the top spending group/.test(info.help)) fail.push("persona help " + info.help);
       if (info.id === "tx-count" && (info.example || /Example|TODO|Paper Trail users/.test(info.help))) fail.push("tx percentile still present " + info.example + " " + info.help);
-      const shotIds = { hook: 1, persona: 1, "cat-5": 1, "cat-4": 1, "cat-3": 1, "cat-2": 1, "cat-1": 1, "tx-count": 1, stamps: 1, close: 1 };
-      if (shotIds[info.id]) await shotFile(path.join(SHOTS, "wrap-v177-" + info.id + ".png"));
+      if (info.id === "merchants") await shotFile(path.join(SHOTS, "wrap-v178-merchants.png"));
       const bits = await ev(`(() => {
         const s = document.querySelector(".wrap-slide");
-        return { bars: s.querySelectorAll(".wrap-mini-col").length, gauge: !!s.querySelector(".wrap-gauge-track"), mark: !!s.querySelector(".wrap-gauge-mark"), stamps: s.querySelectorAll(".wrap-stamp.on").length, miss: s.querySelectorAll(".wrap-stamp-miss").length, card: (s.querySelector(".wrap-share") || {}).innerText || "" };
+        return { bars: s.querySelectorAll(".wrap-mini-col").length, gauge: !!s.querySelector(".wrap-gauge-track"), mark: !!s.querySelector(".wrap-gauge-mark"), stamps: s.querySelectorAll(".wrap-stamp.on").length, miss: s.querySelectorAll(".wrap-stamp-miss").length, card: (s.querySelector(".wrap-share") || {}).innerText || "", rows: [...s.querySelectorAll(".wrap-merch li")].map((li) => li.innerText.replace(/\\s+/g, " ").trim()) };
       })()`);
+      if (info.id === "merchants") {
+        const order = ["Market", "Landlord", "Cinema", "Station", "Pharmacy"];
+        if (info.title.replace(/\s/g, "") !== "$4,800") fail.push("merchant headline " + info.title);
+        if (bits.rows.length !== 5 || order.some((name, i) => bits.rows[i].indexOf(name) < 0)) fail.push("merchant rows " + bits.rows.join(" | "));
+      }
       if (info.id === "hook" && bits.bars !== 12) fail.push("hook bars " + bits.bars);
       if (info.id === "persona" && !bits.mark) fail.push("persona gauge");
       if (info.id === "cat-1" && bits.bars !== 12) fail.push("cat bars " + bits.bars);
@@ -184,6 +188,7 @@ const SEED = `(() => {
     if (seen.some((s) => /fridge/i.test(s))) fail.push("fridge wording");
     const ids = seen.map((s) => s.split(":")[0]);
     if (ids.indexOf("stamps") !== ids.indexOf("savings-rate") + 1) fail.push("stamp order " + ids.join(","));
+    if (ids.indexOf("merchants") < 0 || ids.indexOf("merchant") >= 0) fail.push("merchant slide " + ids.join(","));
     await ev(`document.querySelector('[data-act=wrap-hide-amounts]').click()`);
     await sleep(200);
     const masked = await ev(`(document.querySelector(".wrap-share") || {}).innerText || ""`);
