@@ -95,7 +95,7 @@ const SEED = `(() => {
     window.PT_TEST_TODAY = sessionStorage.getItem("pt-wrap-today") || "2026-12-24";
     return;
   }
-  window.PT_TEST_TODAY = "2026-12-24";
+  window.PT_TEST_TODAY = "2026-12-06";
   localStorage.setItem("PaperTrail.preview.v6", ${JSON.stringify(JSON.stringify(state))});
   localStorage.setItem("PaperTrail.tourSeen.stats", "1");
   localStorage.setItem("PaperTrail.tourSeen.spend", "1");
@@ -141,6 +141,36 @@ const SEED = `(() => {
     await send("Page.addScriptToEvaluateOnNewDocument", { source: SEED });
     await send("Page.navigate", { url: BASE });
     for (let i = 0; i < 40; i++) { if (await ev("!!document.querySelector('.tab')")) break; await sleep(150); }
+    await sleep(1600);
+    const dec6 = await ev(`(() => {
+      let flags = null;
+      try { flags = JSON.parse(localStorage.getItem("PaperTrail.preview.v6")).wrapReady || null; } catch (e) { flags = "err"; }
+      return {
+        today: window.PT_TEST_TODAY,
+        card: !!document.querySelector(".wrap-ready"),
+        banner: !!document.querySelector(".wrap-ready-banner"),
+        tab: (document.querySelector(".tab.active") || {}).getAttribute ? document.querySelector(".tab.active").getAttribute("data-tab") : "",
+        flags: flags
+      };
+    })()`);
+    if (!dec6 || dec6.today !== "2026-12-06") fail.push("dec6 today " + (dec6 && dec6.today));
+    if (dec6 && dec6.card) fail.push("ready card on Dec 6");
+    if (dec6 && dec6.banner) fail.push("banner on Dec 6");
+    if (dec6 && dec6.flags === "err") fail.push("wrapReady read failed on Dec 6");
+    if (dec6 && dec6.flags && typeof dec6.flags === "object" && Object.keys(dec6.flags).length) fail.push("wrapReady flags on Dec 6 " + JSON.stringify(dec6.flags));
+    if (dec6 && dec6.tab !== "budget") {
+      await ev(`document.querySelector('.tab[data-tab=budget]').click()`);
+      await sleep(300);
+    }
+    if (await ev(`!!document.querySelector('.wrap-ready') || !!document.querySelector('.wrap-ready-banner')`)) fail.push("popup or banner on Dec 6 budget");
+    await shotFile(path.join(SHOTS, "wrap-v182-budget-dec6.png"));
+    await ev(`(() => {
+      sessionStorage.setItem("pt-wrap-keep", "1");
+      sessionStorage.setItem("pt-wrap-today", "2026-12-24");
+      return true;
+    })()`);
+    await send("Page.navigate", { url: BASE });
+    for (let i = 0; i < 40; i++) { if (await ev("!!document.querySelector('.tab')")) break; await sleep(150); }
     for (let i = 0; i < 30 && !(await ev(`!!document.querySelector('.wrap-ready')`)); i++) await sleep(150);
     if (!(await ev(`!!document.querySelector('.wrap-ready')`))) {
       const txt = await ev(`(document.body.innerText || '').slice(0, 300)`);
@@ -148,7 +178,7 @@ const SEED = `(() => {
     }
     const readyTxt = await ev(`(document.querySelector(".wrap-ready") || {}).innerText || ""`);
     if (!/Your 2026 is ready/.test(readyTxt) || !/December 24/.test(readyTxt)) fail.push("ready card " + readyTxt.replace(/\s+/g, " "));
-    await shotFile(path.join(SHOTS, "wrap-v180-ready.png"));
+    await shotFile(path.join(SHOTS, "wrap-v182-ready.png"));
     await ev(`document.querySelector('[data-act=wrap-ready-later]').click()`);
     await sleep(250);
     if (!(await ev(`!!document.querySelector('.wrap-ready-banner')`))) fail.push("banner missing after Later");

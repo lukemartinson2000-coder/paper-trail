@@ -9853,7 +9853,8 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   function wrapReadyBannerHtml() {
     if (!state || state.tab !== "budget") return "";
     var y = wrapReadyYear();
-    if (y == null || wrapBannerHideYear === y) return "";
+    /* The first ready card is 2026. Earlier years stay on Annual review, with no popup or banner. */
+    if (y == null || y < 2026 || wrapBannerHideYear === y) return "";
     var f = state.wrapReady && state.wrapReady[String(y)];
     if (f && f.viewed) return "";
     return '<div class="wrap-ready-banner" role="status"><span>Your ' + y + ' Wrapped is ready</span>' +
@@ -9875,7 +9876,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   function maybeWrapReadyCard() {
     if (document.querySelector(".launch-splash,.welcome-splash")) return false;
     var y = wrapReadyYear();
-    if (y == null) return false;
+    if (y == null || y < 2026) return false;
     var f = state.wrapReady && state.wrapReady[String(y)];
     if (f && f.card) return false;
     var modal = document.getElementById("modal");
@@ -21745,7 +21746,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   }
 
   /* V37.5.14 Profile › Data: Excel, PDF report, full backup / restore (all local) ---- */
-  var APP_VERSION = "37.5.181";
+  var APP_VERSION = "37.5.182";
   /* Feedback is a plain mailto: the user's own email app sends it; nothing is tracked or sent by the app. */
   function feedbackMailto() {
     var body = "What were you doing?\n\n\nWhat happened?\n\n\nWhat did you expect?\n\n";
