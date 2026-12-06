@@ -1679,6 +1679,8 @@
     runShareCardTests(errors);
     runPersonalityTests(errors);
     runGiftTests(errors);
+    runRothTradTests(errors);
+    runFiBuyTests(errors);
     return errors;
   }
 
@@ -7592,6 +7594,260 @@
     return { rows: rows, bestSave: bestSave, fastest: fastest, sameLoan: sameLoan };
   }
 
+  /* Roth vs Traditional 401k math. Same contribution both ways. Traditional tax savings
+   * can be invested (default). Retirement tax is either a flat rate or today's MFJ
+   * brackets grown with inflation. Equal flat rates land together, within rounding. */
+  var ROTH_MFJ = [[24800, 0.10], [100800, 0.12], [211400, 0.22], [403550, 0.24], [512450, 0.32], [768700, 0.35], [1e12, 0.37]];
+  var ROTH_STD_MFJ = 32200;
+  var ROTH_RMD = { 75: 24.6, 76: 23.7, 77: 22.9, 78: 22.0, 79: 21.1, 80: 20.2, 81: 19.4, 82: 18.5, 83: 17.7, 84: 16.8, 85: 16.0, 86: 15.2, 87: 14.4, 88: 13.7, 89: 12.9, 90: 12.2, 91: 11.5, 92: 10.8, 93: 10.1, 94: 9.5, 95: 8.9 };
+  function rothProgressive(taxable, brackets) {
+    var income = Math.max(0, taxable), last = 0, tax = 0;
+    for (var i = 0; i < brackets.length; i++) {
+      if (income <= last) break;
+      var slice = Math.min(income, brackets[i][0]) - last;
+      if (slice > 0) tax += slice * brackets[i][1];
+      last = brackets[i][0];
+    }
+    return tax;
+  }
+  function rothFedMarginal(taxable, brackets) {
+    var income = Math.max(0, taxable);
+    for (var i = 0; i < brackets.length; i++) {
+      if (income <= brackets[i][0]) return brackets[i][1];
+    }
+    return brackets.length ? brackets[brackets.length - 1][1] : 0;
+  }
+  function rothVsTrad(input) {
+    input = input || {};
+    var age0 = Math.max(18, Math.min(80, Math.round(Number(input.ageNow) || 26)));
+    var retire = Math.max(age0 + 1, Math.min(95, Math.round(Number(input.retireAge) || 65)));
+    var contrib = Math.max(0, Number(input.contribution) || 0);
+    var fedNow = Math.max(0, Math.min(0.5, Number(input.fedRate) || 0));
+    var stateNow = Math.max(0, Math.min(0.2, Number(input.stateRate) || 0));
+    var tNow = fedNow + stateNow;
+    var spend0 = Math.max(0, Number(input.spend) || 0);
+    var ss0 = Math.max(0, Number(input.socialSecurity) || 0);
+    var g = Math.max(0, Math.min(0.2, Number(input.growth) != null ? Number(input.growth) : 0.07));
+    var infl = Math.max(0, Math.min(0.15, Number(input.inflation) != null ? Number(input.inflation) : 0.025));
+    var invest = input.investSavings !== false;
+    var flat = input.tax === "flat";
+    var flatRate = Math.max(0, Math.min(0.8, Number(input.flatRate) || 0));
+    var brackets = input.brackets || ROTH_MFJ;
+    var std0 = input.std != null ? Number(input.std) : ROTH_STD_MFJ;
+    function taxOn(ordinary, ss, years) {
+      var agi = Math.max(0, ordinary) + 0.85 * Math.max(0, ss);
+      if (flat) return agi * flatRate;
+      var f = Math.pow(1 + infl, years);
+      var scaled = brackets.map(function (b) { return [b[0] * f, b[1]]; });
+      var taxable = Math.max(0, agi - std0 * f);
+      return rothProgressive(taxable, scaled) + stateNow * taxable;
+    }
+    function ratesOf(ordinary, ss, years) {
+      var f = Math.pow(1 + infl, years);
+      var agi = Math.max(0, ordinary) + 0.85 * Math.max(0, ss);
+      var taxable = flat ? agi : Math.max(0, agi - std0 * f);
+      var tax = taxOn(ordinary, ss, years);
+      var base = Math.max(0, ordinary) + Math.max(0, ss);
+      var marg = flat ? flatRate : rothFedMarginal(taxable, brackets.map(function (b) { return [b[0] * f, b[1]]; })) + stateNow;
+      return { eff: base > 0 ? tax / base : 0, marg: marg, tax: tax };
+    }
+    function cover(bal, rmd, ssF, spendF, years, taxable) {
+      if (!taxable) {
+        var tax0 = taxOn(0, ssF, years);
+        var w0 = Math.min(bal, Math.max(0, spendF - (ssF - tax0)));
+        var cash0 = w0 + ssF - tax0;
+        return { w: w0, tax: tax0, surplus: cash0 - spendF };
+      }
+      var w = Math.min(bal, Math.max(0, rmd));
+      var tax = 0, cash = ssF;
+      for (var k = 0; k < 16; k++) {
+        tax = taxOn(w, ssF, years);
+        cash = w + ssF - tax;
+        if (cash >= spendF - 0.01 || w >= bal - 0.01) break;
+        w = Math.min(bal, w + (spendF - cash));
+      }
+      tax = taxOn(w, ssF, years);
+      cash = w + ssF - tax;
+      return { w: w, tax: tax, surplus: cash - spendF };
+    }
+    var roth = 0, trad = 0, side = 0;
+    var at65 = null, rows = [], finalAge = 95, wealthRate = flat ? flatRate : tNow;
+    for (var age = age0; age <= finalAge; age++) {
+      var years = age - age0;
+      if (age === retire) {
+        var defR = Math.pow(1 + infl, years);
+        at65 = {
+          roth: roth / defR,
+          trad: (trad * (1 - (flat ? flatRate : tNow)) + side) / defR,
+          tradPre: trad / defR,
+          side: side / defR
+        };
+      }
+      if (age < retire) {
+        roth += contrib;
+        trad += contrib;
+        if (invest) side += contrib * tNow;
+      }
+      var tradStart = trad;
+      roth *= (1 + g);
+      trad *= (1 + g);
+      side *= (1 + g);
+      if (age >= retire) {
+        var f = Math.pow(1 + infl, years);
+        var spendF = spend0 * f, ssF = ss0 * f;
+        var div = ROTH_RMD[age] || 0;
+        var rmd = div ? tradStart / div : 0;
+        var rw = cover(roth, 0, ssF, spendF, years, false);
+        roth = Math.max(0, roth - rw.w);
+        var tw = cover(trad, rmd, ssF, spendF, years, true);
+        trad = Math.max(0, trad - tw.w);
+        if (tw.surplus > 0) side += tw.surplus;
+        else side = Math.max(0, side + tw.surplus);
+        var rt = ratesOf(tw.w, ssF, years);
+        var ordinaryNeed = Math.max(0, spendF - ssF);
+        var hold = ratesOf(ordinaryNeed, ssF, years);
+        if (age === retire) wealthRate = flat ? flatRate : hold.eff;
+        rows.push({
+          age: age,
+          rmd: rmd / f,
+          spend: spend0,
+          eff: rt.eff,
+          marg: rt.marg
+        });
+      }
+    }
+    var defF = Math.pow(1 + infl, finalAge - age0);
+    var rateEnd = flat ? flatRate : wealthRate;
+    var tradEnd = trad * (1 - Math.min(0.8, Math.max(0, rateEnd))) + side;
+    var out = {
+      roth65: at65 ? at65.roth : 0,
+      trad65: at65 ? at65.trad : 0,
+      roth95: roth / defF,
+      trad95: tradEnd / defF,
+      rows: rows,
+      currentRate: tNow
+    };
+    out.diff95 = out.trad95 - out.roth95;
+    out.winner = Math.abs(out.diff95) < 1 ? "tie" : (out.diff95 > 0 ? "traditional" : "roth");
+    out.breakEven = null;
+    if (!input._noBreak) {
+      var lo = 0, hi = 0.6, mid = tNow;
+      for (var n = 0; n < 24; n++) {
+        mid = (lo + hi) / 2;
+        var trial = rothVsTrad(Object.assign({}, input, { tax: "flat", flatRate: mid, _noBreak: true }));
+        if (trial.trad95 > trial.roth95) lo = mid; else hi = mid;
+      }
+      out.breakEven = (lo + hi) / 2;
+    }
+    return out;
+  }
+  function runRothTradTests(errors) {
+    var base = { ageNow: 26, retireAge: 65, contribution: 20000, fedRate: 0.22, stateRate: 0.068, spend: 20000, socialSecurity: 0, growth: 0.07, inflation: 0.025, investSavings: true, tax: "flat", flatRate: 0.288 };
+    var eq = rothVsTrad(base);
+    var gap = Math.abs(eq.roth95 - eq.trad95);
+    var scale = Math.max(1, Math.abs(eq.roth95));
+    assert(gap / scale < 0.002, "equal rates within rounding roth " + Math.round(eq.roth95) + " trad " + Math.round(eq.trad95), errors);
+    assert(eq.breakEven != null && Math.abs(eq.breakEven - 0.288) < 0.01, "break-even near today's rate " + eq.breakEven, errors);
+    var off = rothVsTrad(Object.assign({}, base, { investSavings: false }));
+    assert(off.roth95 > off.trad95, "toggle off, Roth ahead when rates match", errors);
+  }
+  function fiDate(input) {
+    input = input || {};
+    var nw = Math.max(0, Number(input.investable) || 0);
+    var spend = Math.max(0, Number(input.spend) || 0);
+    var swr = Math.max(0.005, Math.min(0.15, Number(input.withdrawal) || 0.04));
+    var rate = Math.max(0, Math.min(0.8, Number(input.savingsRate) || 0));
+    var income = Math.max(0, Number(input.income) || 0);
+    var g = Number(input.growth) != null ? Number(input.growth) : 0.07;
+    var infl = Number(input.inflation) != null ? Number(input.inflation) : 0.025;
+    var age = Math.max(0, Math.round(Number(input.ageNow) || 0));
+    var year0 = Math.round(Number(input.year) || 2026);
+    var real = (1 + g) / (1 + infl) - 1;
+    var target = spend / swr;
+    var save = income * rate;
+    function yearsTo(start, annual) {
+      if (start >= target) return 0;
+      if (!(annual > 0) && !(real > 0)) return null;
+      if (Math.abs(real) < 1e-8) return annual > 0 ? (target - start) / annual : null;
+      var den = start + annual / real;
+      var num = target + annual / real;
+      if (!(den > 0) || !(num > 0) || num / den <= 1) return annual > 0 && real < 0 ? null : (num / den > 0 ? Math.log(num / den) / Math.log(1 + real) : null);
+      var n = Math.log(num / den) / Math.log(1 + real);
+      return isFinite(n) && n >= 0 ? n : null;
+    }
+    var years = yearsTo(nw, save);
+    var yearsMore = yearsTo(nw, income * Math.min(0.8, rate + 0.01));
+    var sooner = years != null && yearsMore != null ? (years - yearsMore) * 12 : null;
+    var horizon = Math.max(8, Math.min(40, years == null ? 25 : Math.ceil(years) + 2));
+    var points = [];
+    var bal = nw;
+    for (var i = 0; i <= horizon; i++) {
+      points.push({ year: year0 + i, nw: bal, target: target });
+      bal = bal * (1 + real) + save;
+    }
+    var fiAge = years == null ? null : age + years;
+    var fiYear = years == null ? null : year0 + Math.floor(years);
+    return { years: years, age: fiAge, year: fiYear, monthsSooner: sooner, target: target, save: save, real: real, points: points };
+  }
+  function buyVsRent(input) {
+    input = input || {};
+    var price = Math.max(0, Number(input.price) || 0);
+    var down = Math.max(0, Math.min(price, Number(input.down) || 0));
+    var loan0 = Math.max(0, price - down);
+    var rate = Math.max(0, Number(input.rate) || 0);
+    var term = Math.max(1, Math.round(Number(input.term) || 30));
+    var taxPct = Math.max(0, Number(input.taxPct) || 0);
+    var ins = Math.max(0, Number(input.insurance) || 0);
+    var hoa = Math.max(0, Number(input.hoa) || 0);
+    var maint = Math.max(0, Number(input.maint) || 0);
+    var app = Number(input.appreciation) || 0;
+    var rent0 = Math.max(0, Number(input.rent) || 0);
+    var rentG = Number(input.rentGrowth) || 0;
+    var g = Number(input.investGrowth) || 0;
+    var sell = Math.max(0, Math.min(0.2, Number(input.sellCost) || 0));
+    var nw = Math.max(0, Number(input.investable) || 0);
+    var r = rate / 12, n = term * 12;
+    var pi = loan0 <= 0 ? 0 : (r === 0 ? loan0 / n : loan0 * r * Math.pow(1 + r, n) / (Math.pow(1 + r, n) - 1));
+    var taxM = price * taxPct / 12, insM = ins / 12, maintM = price * maint / 12;
+    var own0 = pi + taxM + insM + hoa + maintM;
+    var bal = loan0, home = price, rent = rent0;
+    var buyInv = Math.max(0, nw - down), rentInv = nw;
+    var series = [], ahead = null;
+    for (var y = 1; y <= 10; y++) {
+      var ownY = 0, rentY = 0;
+      for (var m = 0; m < 12; m++) {
+        var interest = bal * r;
+        var principal = Math.min(bal, Math.max(0, pi - interest));
+        bal = Math.max(0, bal - principal);
+        ownY += pi + home * taxPct / 12 + ins / 12 + hoa + home * maint / 12;
+        rentY += rent;
+      }
+      var diff = ownY - rentY;
+      buyInv = Math.max(0, buyInv * (1 + g) - diff);
+      rentInv = Math.max(0, rentInv * (1 + g) + diff);
+      home *= (1 + app);
+      ins *= (1 + app);
+      var buyNw = buyInv + home * (1 - sell) - bal;
+      if (ahead == null && buyNw > rentInv) ahead = y;
+      series.push({ year: y, buy: buyNw, rent: rentInv });
+      rent *= (1 + rentG);
+    }
+    return {
+      pi: pi, tax: taxM, ins: insM, hoa: hoa, maint: maintM, own: own0,
+      share: input.takeHome > 0 ? own0 / input.takeHome : null,
+      ahead: ahead, series: series
+    };
+  }
+  function runFiBuyTests(errors) {
+    var fi = fiDate({ investable: 200000, spend: 100000, withdrawal: 0.04, savingsRate: 0.2, income: 120000, growth: 0.07, inflation: 0.025, ageNow: 32, year: 2026 });
+    assert(fi.target === 2500000, "FI target is spend / rate", errors);
+    assert(fi.years > 10 && fi.years < 45, "FI years in range " + fi.years, errors);
+    assert(fi.monthsSooner > 0, "plus 1% is sooner", errors);
+    var buy = buyVsRent({ price: 400000, down: 80000, rate: 0.065, term: 30, taxPct: 0.011, insurance: 1800, hoa: 0, maint: 0.01, appreciation: 0.03, rent: 2000, rentGrowth: 0.03, investGrowth: 0.07, sellCost: 0.06, investable: 120000, takeHome: 6000 });
+    assert(buy.pi > 0 && buy.own > buy.pi, "own cost includes more than principal", errors);
+    assert(buy.series.length === 10, "ten years", errors);
+  }
+
   var GradeMath = {
     interpolate: interpolate,
     parseISODate: parseISODate,
@@ -7742,6 +7998,9 @@
     shareCardModel: shareCardModel,
     wrapPersonality: wrapPersonality,
     wrapGifts: wrapGifts,
+    rothVsTrad: rothVsTrad,
+    fiDate: fiDate,
+    buyVsRent: buyVsRent,
     monthMoneyIn: monthMoneyIn,
     US_PERSONAL_SAVING_RATE: US_PERSONAL_SAVING_RATE,
     US_PERSONAL_SAVING_YEAR: US_PERSONAL_SAVING_YEAR,

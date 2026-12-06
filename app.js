@@ -6745,6 +6745,330 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     return html;
   }
 
+  function rothBookHints() {
+    var hints = {};
+    var I = null;
+    try { I = dashRetireInputs(); } catch (e) {}
+    if (I && I.ageNow != null) hints.ageNow = I.ageNow;
+    if (I && I.retireAge) hints.retireAge = I.retireAge;
+    if (I && I.spend) hints.spend = Math.round(I.spend);
+    try {
+      var inv = dashInvestments();
+      if (inv && inv.contrib > 0) hints.contribution = Math.round(inv.contrib);
+    } catch (e) {}
+    var inc = null;
+    try { inc = dashIncome(); } catch (e) {}
+    if (inc && inc.gross > 0) {
+      var filing = filingStatusOf(state.compensation);
+      var taxable = Math.max(0, inc.gross - fedStdFor(filing));
+      var br = fedBracketsFor(filing), fed = br[br.length - 1][1];
+      for (var i = 0; i < br.length; i++) { if (taxable <= br[i][0]) { fed = br[i][1]; break; } }
+      hints.fedPct = Math.round(fed * 1000) / 10;
+      var zip = (state.profile && state.profile.zip) || (state.compensation && state.compensation.zipCode) || "";
+      var loc = null;
+      try { loc = resolveZip(zip).location; } catch (e2) {}
+      if (loc) {
+        var a = stateTaxFor(inc.gross, loc, filing), b = stateTaxFor(inc.gross + 1000, loc, filing);
+        var st = (b - a) / 1000;
+        if (st > 0 && st < 0.2) hints.statePct = Math.round(st * 1000) / 10;
+      }
+    }
+    return hints;
+  }
+  function rothInputs() {
+    var saved = (state && state.roth401k) || {};
+    var book = rothBookHints();
+    function pick(key, sample) {
+      if (saved[key] != null && saved[key] !== "") return { v: saved[key], sample: false };
+      if (book[key] != null) return { v: book[key], sample: false };
+      return { v: sample, sample: true };
+    }
+    var age = pick("ageNow", 26), retire = pick("retireAge", 65), contrib = pick("contribution", 23500);
+    var fed = pick("fedPct", 22), stateR = pick("statePct", 6.8), spend = pick("spend", 100000), ss = pick("ss", 30000);
+    var growth = pick("growthPct", 7), infl = pick("inflPct", 2.5);
+    return {
+      ageNow: Number(age.v), retireAge: Number(retire.v), contribution: Number(contrib.v),
+      fedPct: Number(fed.v), statePct: Number(stateR.v), spend: Number(spend.v), ss: Number(ss.v),
+      growthPct: Number(growth.v), inflPct: Number(infl.v),
+      investSavings: saved.investSavings != null ? !!saved.investSavings : true,
+      sample: { age: age.sample, contrib: contrib.sample, fed: fed.sample, state: stateR.sample, spend: spend.sample, ss: ss.sample }
+    };
+  }
+  function rothChartSvg(rows) {
+    var pts = (rows || []).filter(function (r) { return r.age >= 75; });
+    if (!pts.length) return "";
+    var max = 1;
+    pts.forEach(function (r) { max = Math.max(max, r.rmd, r.spend); });
+    var W = 320, H = 150, pad = 16, base = 120;
+    function x(i) { return pad + (pts.length === 1 ? 0 : i * (W - pad * 2) / (pts.length - 1)); }
+    function y(v) { return base - (v / max) * (base - 20); }
+    var rmd = pts.map(function (r, i) { return x(i).toFixed(1) + "," + y(r.rmd).toFixed(1); }).join(" ");
+    var spend = pts.map(function (r, i) { return x(i).toFixed(1) + "," + y(r.spend).toFixed(1); }).join(" ");
+    var labels = [pts[0], pts[Math.floor(pts.length / 2)], pts[pts.length - 1]];
+    return '<svg class="roth-chart" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="Required distribution and spending need, today’s dollars">' +
+      '<line x1="' + pad + '" x2="' + (W - pad) + '" y1="' + base + '" y2="' + base + '" stroke="currentColor" stroke-opacity="0.25"/>' +
+      '<polyline points="' + spend + '" fill="none" stroke="var(--gold)" stroke-width="2.5"/>' +
+      '<polyline points="' + rmd + '" fill="none" stroke="var(--plum)" stroke-width="2.5"/>' +
+      labels.map(function (r) {
+        var i = pts.indexOf(r);
+        return '<text x="' + x(i).toFixed(1) + '" y="' + (H - 8) + '" text-anchor="middle" font-size="11" fill="currentColor">' + r.age + "</text>";
+      }).join("") +
+      "</svg>" +
+      '<p class="roth-legend"><i class="swatch plum"></i> RMD <i class="swatch gold"></i> Spending need <span class="caption">today’s dollars</span></p>';
+  }
+  function roth401kCardHtml() {
+    if (!window.GradeMath || !window.GradeMath.rothVsTrad) return '<section class="dash-card" id="dash-roth"><p class="dash-k">Roth vs Traditional</p><p>Calculator unavailable.</p></section>';
+    var inp = rothInputs();
+    var model = null;
+    try {
+      model = window.GradeMath.rothVsTrad({
+        ageNow: inp.ageNow, retireAge: inp.retireAge, contribution: inp.contribution,
+        fedRate: inp.fedPct / 100, stateRate: inp.statePct / 100,
+        spend: inp.spend, socialSecurity: inp.ss,
+        growth: inp.growthPct / 100, inflation: inp.inflPct / 100,
+        investSavings: inp.investSavings
+      });
+    } catch (e) { return '<section class="dash-card" id="dash-roth"><p class="dash-k">Roth vs Traditional</p><p class="caption">Couldn’t run this calculator.</p></section>'; }
+    var ahead = Math.abs(Math.round(model.diff95));
+    var headline = model.winner === "tie"
+      ? (model.roth95 < 1 && model.trad95 < 1 ? "Both are spent down by 95" : "Roth and Traditional land together at 95")
+      : (model.winner === "roth" ? "Roth" : "Traditional") + " comes out " + moneyWhole(ahead) + " ahead at 95";
+    var help = "Both paths put the same dollars into a 401k each year and grow them at the same rate. Traditional reduces tax this year. With the switch on, that tax savings is invested in a side account and grows at the same rate.\n\n" +
+      "From retirement through 95, each path withdraws enough to cover spending after tax. Social Security counts as 85 percent taxable. Federal tax uses today’s married-filing-jointly brackets and standard deduction, grown with inflation, plus the flat state rate. Traditional is taxed on withdrawals. Roth withdrawals are not.\n\n" +
+      "Required minimum distributions start at 75 (born in 2000, SECURE 2.0) from the IRS Uniform Lifetime table. A required distribution above the spending need is taxed and the rest is added to the side account. Roth has no required distribution.\n\n" +
+      "When the retirement tax rate matches the rate saved today, the two paths land in the same place. A higher retirement rate, including tax on required distributions, is what puts Roth ahead. A lower retirement rate puts Traditional ahead. Figures are in today’s dollars. This is a calculator. It is not a recommendation.";
+    var be = model.breakEven == null ? "" : Math.round(model.breakEven * 1000) / 10;
+    function field(label, key, value, sample) {
+      return '<label class="dash-in">' + label + (sample ? ' <span class="caption">Sample</span>' : "") +
+        '<input data-roth="' + key + '" inputmode="decimal" type="text" value="' + esc(String(value)) + '"></label>';
+    }
+    var chips = [65, 75, 85, 95].map(function (age) {
+      var row = (model.rows || []).filter(function (r) { return r.age === age; })[0];
+      if (!row) return "";
+      return '<span class="roth-chip">' + age + " · " + Math.round(row.eff * 100) + "% eff · " + Math.round(row.marg * 100) + "% marg</span>";
+    }).join("");
+    return '<section class="dash-card" id="dash-roth"><p class="dash-k">Roth vs Traditional 401k ' + helpQ(help) + "</p>" +
+      '<p class="dash-big" id="roth-headline">' + esc(headline) + "</p>" +
+      '<p class="plain-line">After tax, in today’s dollars.</p>' +
+      '<div class="roth-grid">' +
+      field("Age", "ageNow", inp.ageNow, inp.sample.age) +
+      field("Retire at", "retireAge", inp.retireAge, false) +
+      field("401k a year", "contribution", Math.round(inp.contribution), inp.sample.contrib) +
+      field("Federal %", "fed", inp.fedPct, inp.sample.fed) +
+      field("State %", "state", inp.statePct, inp.sample.state) +
+      field("Spending a year", "spend", Math.round(inp.spend), inp.sample.spend) +
+      field("Social Security", "ss", Math.round(inp.ss), inp.sample.ss) +
+      field("Growth %", "growth", inp.growthPct, false) +
+      field("Inflation %", "infl", inp.inflPct, false) +
+      "</div>" +
+      '<label class="roth-toggle"><input type="checkbox" data-roth="invest"' + (inp.investSavings ? " checked" : "") + "> Invest the traditional tax savings</label>" +
+      '<div class="roth-pair" aria-label="After-tax wealth">' +
+      "<span></span><span>At 65</span><span>At 95</span>" +
+      "<span>Roth</span><b class=\"mono\">" + moneyWhole(model.roth65) + "</b><b class=\"mono\">" + moneyWhole(model.roth95) + "</b>" +
+      "<span>Traditional</span><b class=\"mono\">" + moneyWhole(model.trad65) + "</b><b class=\"mono\">" + moneyWhole(model.trad95) + "</b>" +
+      "</div>" +
+      (be === "" ? "" : '<p class="roth-break">Roth wins if your retirement rate is above ' + be + "%.</p>") +
+      '<div id="roth-chart">' + rothChartSvg(model.rows) + "</div>" +
+      (chips ? '<div class="roth-chips">' + chips + "</div>" : "") +
+      "</section>";
+  }
+  function investableBalance() {
+    try {
+      var inv = dashInvestments();
+      if (inv && inv.balance > 0) return Math.round(inv.balance);
+    } catch (e) {}
+    return 0;
+  }
+  function budgetRentMonthly() {
+    var rec = state.months && state.months[ymKey(state.year, state.month)];
+    if (!rec) return 0;
+    var n = 0;
+    (rec.categories || []).forEach(function (cat) {
+      (cat.lines || []).forEach(function (line) {
+        if (/rent/i.test(line.name || "") || /rent/i.test(cat.name || "")) n += Number(line.assigned) || 0;
+      });
+    });
+    return n > 0 ? Math.round(n) : 0;
+  }
+  function houseGoalPrefill() {
+    var hit = null;
+    try {
+      dashPurchaseRows().some(function (row) {
+        if (/house|home|down ?payment/i.test(String(row.p && row.p.name || ""))) { hit = row; return true; }
+        return false;
+      });
+    } catch (e) {}
+    if (!hit) return null;
+    var cost = Number(hit.p.cost) || 0, saved = hit.saved > 0 ? Math.round(hit.saved) : 0;
+    if (cost >= 150000) return { price: Math.round(cost), down: saved || Math.round(cost * 0.2) };
+    return { price: saved > 0 ? Math.round(saved / 0.2) : 400000, down: saved || Math.round(cost) || 80000 };
+  }
+  function fiInputs() {
+    var saved = (state && state.fiCalc) || {};
+    var bookNw = investableBalance();
+    var sr = null;
+    try { sr = yearSavingsRate(state.year); } catch (e) {}
+    var bookRate = sr && sr.rate != null ? Math.round(sr.rate * 1000) / 10 : null;
+    var inc = null;
+    try { inc = dashIncome(); } catch (e2) {}
+    var bookIncome = inc && inc.takeHome > 0 ? Math.round(inc.takeHome) : 0;
+    var I = null;
+    try { I = dashRetireInputs(); } catch (e3) {}
+    function pick(key, book, sample) {
+      if (saved[key] != null && saved[key] !== "") return { v: Number(saved[key]), sample: false };
+      if (book != null && book !== 0) return { v: book, sample: false };
+      return { v: sample, sample: true };
+    }
+    var nw = pick("investable", bookNw, 200000);
+    var rate = pick("ratePct", bookRate, 20);
+    var spend = pick("spend", I && I.spend ? Math.round(I.spend) : null, 100000);
+    var income = pick("income", bookIncome, 120000);
+    var age = pick("ageNow", I && I.ageNow, 32);
+    var swr = pick("swrPct", null, 4);
+    var growth = pick("growthPct", null, 7);
+    var infl = pick("inflPct", null, 2.5);
+    return { investable: nw.v, ratePct: rate.v, spend: spend.v, income: income.v, ageNow: age.v, swrPct: swr.v, growthPct: growth.v, inflPct: infl.v,
+      sample: { nw: nw.sample, rate: rate.sample, spend: spend.sample, income: income.sample, age: age.sample } };
+  }
+  function fiModel() {
+    var inp = fiInputs();
+    return { inp: inp, model: window.GradeMath.fiDate({
+      investable: inp.investable, spend: inp.spend, withdrawal: inp.swrPct / 100, savingsRate: inp.ratePct / 100,
+      income: inp.income, growth: inp.growthPct / 100, inflation: inp.inflPct / 100, ageNow: inp.ageNow, year: dashToday().getFullYear()
+    }) };
+  }
+  function fiLiveInner(pack) {
+    var m = pack.model;
+    var head = m.years == null ? "FI isn’t reached on these inputs" : (m.years < 0.08 ? "FI now · " + m.year : "FI at " + Math.round(m.age) + " · " + m.year);
+    var sooner = m.monthsSooner == null ? "" : "+1% saved gets you there " + Math.max(0, Math.round(m.monthsSooner)) + (Math.round(m.monthsSooner) === 1 ? " month" : " months") + " sooner";
+    var pts = m.points || [], max = 1;
+    pts.forEach(function (p) { max = Math.max(max, p.nw, p.target); });
+    var W = 320, H = 140, pad = 16, base = 112;
+    function x(i) { return pad + (pts.length < 2 ? 0 : i * (W - pad * 2) / (pts.length - 1)); }
+    function y(v) { return base - (Math.max(0, v) / max) * (base - 18); }
+    var nwLine = pts.map(function (p, i) { return x(i).toFixed(1) + "," + y(p.nw).toFixed(1); }).join(" ");
+    var tgt = pts.map(function (p, i) { return x(i).toFixed(1) + "," + y(p.target).toFixed(1); }).join(" ");
+    return '<p class="dash-big" id="fi-headline">' + esc(head) + "</p>" +
+      '<p class="plain-line" id="fi-sooner">' + esc(sooner) + "</p>" +
+      '<svg class="roth-chart" id="fi-chart" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="Investable net worth and the FI target">' +
+      '<polyline points="' + tgt + '" fill="none" stroke="var(--gold)" stroke-width="2.5"/>' +
+      '<polyline points="' + nwLine + '" fill="none" stroke="var(--moss)" stroke-width="2.5"/>' +
+      '<text x="' + pad + '" y="' + (H - 6) + '" font-size="11" fill="currentColor">' + (pts[0] ? pts[0].year : "") + "</text>" +
+      '<text x="' + (W - pad) + '" y="' + (H - 6) + '" text-anchor="end" font-size="11" fill="currentColor">' + (pts.length ? pts[pts.length - 1].year : "") + "</text></svg>" +
+      '<p class="roth-legend"><i class="swatch moss"></i> Investable <i class="swatch gold"></i> Target ' + moneyWhole(m.target) + "</p>";
+  }
+  function fiCardHtml() {
+    if (!window.GradeMath || !window.GradeMath.fiDate) return "";
+    var pack = fiModel();
+    var inp = pack.inp;
+    var help = "FI target = yearly spending in today’s dollars ÷ the withdrawal rate. Investable net worth grows at the real rate, (1 + growth) ÷ (1 + inflation) − 1. Each year the savings (take-home × savings rate, today’s dollars) are added.\n\n" +
+      "Years = the time until investable net worth reaches the target. The age and calendar year use that count. “+1% saved” runs the same formula with the savings rate one point higher and subtracts the two timelines.\n\n" +
+      "The chart is both lines in today’s dollars. This is a calculator. It is not a recommendation.";
+    var spendMax = Math.max(250000, Math.ceil(inp.spend / 10000) * 10000);
+    function num(label, key, value, sample) {
+      return '<label class="dash-in">' + label + (sample ? ' <span class="caption">Sample</span>' : "") +
+        '<input data-fi-num="' + key + '" inputmode="decimal" type="text" value="' + esc(String(value)) + '"></label>';
+    }
+    return '<section class="dash-card" id="dash-fi"><p class="dash-k">FI date ' + helpQ(help) + "</p>" +
+      '<div id="fi-live">' + fiLiveInner(pack) + "</div>" +
+      '<label class="fi-slide">Savings rate <b class="fi-val" data-fi-val="rate">' + inp.ratePct + '%</b>' +
+      '<input type="range" min="0" max="60" step="1" data-fi="rate" value="' + inp.ratePct + '"></label>' +
+      '<label class="fi-slide">Spending a year <b class="fi-val" data-fi-val="spend">' + moneyWhole(inp.spend) + "</b>" +
+      '<input type="range" min="20000" max="' + spendMax + '" step="5000" data-fi="spend" value="' + inp.spend + '"></label>' +
+      '<div class="roth-grid">' +
+      num("Investable", "investable", Math.round(inp.investable), inp.sample.nw) +
+      num("Take-home a year", "income", Math.round(inp.income), inp.sample.income) +
+      num("Age", "ageNow", inp.ageNow, inp.sample.age) +
+      num("Withdrawal %", "swrPct", inp.swrPct, false) +
+      num("Growth %", "growthPct", inp.growthPct, false) +
+      num("Inflation %", "inflPct", inp.inflPct, false) +
+      "</div></section>";
+  }
+  function buyInputs() {
+    var saved = (state && state.buyRent) || {};
+    var house = houseGoalPrefill();
+    var rent = budgetRentMonthly();
+    var th = 0;
+    try { var inc = dashIncome(); if (inc && inc.takeHome > 0) th = Math.round(inc.takeHome / 12); } catch (e) {}
+    var nw = investableBalance();
+    function pick(key, book, sample) {
+      if (saved[key] != null && saved[key] !== "") return { v: Number(saved[key]), sample: false };
+      if (book != null && book !== 0) return { v: book, sample: false };
+      return { v: sample, sample: true };
+    }
+    var price = pick("price", house && house.price, 400000);
+    var down = pick("down", house && house.down, Math.round(price.v * 0.2));
+    return {
+      price: price.v, down: down.v, ratePct: pick("ratePct", null, 6.5).v, term: pick("term", null, 30).v,
+      taxPct: pick("taxPct", null, 1.1).v, insurance: pick("insurance", null, 1800).v, hoa: pick("hoa", null, 0).v,
+      maintPct: pick("maintPct", null, 1).v, appPct: pick("appPct", null, 3).v, rentG: pick("rentG", null, 3).v,
+      investPct: pick("investPct", null, 7).v, sellPct: pick("sellPct", null, 6).v,
+      rent: pick("rent", rent, 2000).v, takeHome: pick("takeHome", th, 6000).v, investable: pick("investable", nw, 120000).v,
+      sample: { price: price.sample, down: down.sample, rent: pick("rent", rent, 2000).sample }
+    };
+  }
+  function buyCardHtml() {
+    if (!window.GradeMath || !window.GradeMath.buyVsRent) return "";
+    var inp = buyInputs();
+    var m = window.GradeMath.buyVsRent({
+      price: inp.price, down: inp.down, rate: inp.ratePct / 100, term: inp.term, taxPct: inp.taxPct / 100,
+      insurance: inp.insurance, hoa: inp.hoa, maint: inp.maintPct / 100, appreciation: inp.appPct / 100,
+      rent: inp.rent, rentGrowth: inp.rentG / 100, investGrowth: inp.investPct / 100, sellCost: inp.sellPct / 100,
+      investable: inp.investable, takeHome: inp.takeHome
+    });
+    var head = m.ahead ? "Buying pulls ahead in year " + m.ahead : "Renting stays ahead through year 10";
+    var share = m.share == null ? "" : Math.round(m.share * 100) + "% of monthly take-home";
+    var help = "Monthly cost to own = principal and interest on a fixed loan, plus property tax, insurance, HOA, and upkeep. Upkeep defaults to 1% of the price a year. The share is that monthly total ÷ monthly take-home.\n\n" +
+      "The 10-year comparison starts from the same investable balance. Buying moves the down payment into the house. Each year the home appreciates, the loan balance falls, and tax and upkeep follow the home’s value. Selling costs come off the home at the end of the comparison.\n\n" +
+      "Rent grows each year. The gap between the year’s cost to own and the year’s rent is invested by the path that spends less, at the investment growth rate. The first year the buy path’s net worth is higher is the year buying pulls ahead.\n\n" +
+      "This is a calculator. It is not a recommendation.";
+    function num(label, key, value, sample) {
+      return '<label class="dash-in">' + label + (sample ? ' <span class="caption">Sample</span>' : "") +
+        '<input data-buy="' + key + '" inputmode="decimal" type="text" value="' + esc(String(value)) + '"></label>';
+    }
+    var last = m.series[m.series.length - 1] || { buy: 0, rent: 0 };
+    var max = 1;
+    m.series.forEach(function (p) { max = Math.max(max, p.buy, p.rent); });
+    var W = 320, H = 130, pad = 18, base = 104;
+    function x(i) { return pad + i * (W - pad * 2) / 9; }
+    function y(v) { return base - (Math.max(0, v) / max) * (base - 16); }
+    var buyLine = m.series.map(function (p, i) { return x(i).toFixed(1) + "," + y(p.buy).toFixed(1); }).join(" ");
+    var rentLine = m.series.map(function (p, i) { return x(i).toFixed(1) + "," + y(p.rent).toFixed(1); }).join(" ");
+    return '<section class="dash-card" id="dash-buy"><p class="dash-k">Buy vs rent ' + helpQ(help) + "</p>" +
+      '<p class="dash-big" id="buy-headline">' + esc(head) + "</p>" +
+      '<p class="plain-line">Own is ' + moneyWhole(m.own) + " a month" + (share ? " · " + share : "") + ".</p>" +
+      '<div class="buy-split"><p class="kicker">Monthly cost to own</p><ul class="buy-lines">' +
+      "<li><span>Principal and interest</span><b>" + moneyWhole(m.pi) + "</b></li>" +
+      "<li><span>Property tax</span><b>" + moneyWhole(m.tax) + "</b></li>" +
+      "<li><span>Insurance</span><b>" + moneyWhole(m.ins) + "</b></li>" +
+      "<li><span>HOA</span><b>" + moneyWhole(m.hoa) + "</b></li>" +
+      "<li><span>Upkeep</span><b>" + moneyWhole(m.maint) + "</b></li></ul>" +
+      '<p class="kicker">10-year net worth</p>' +
+      '<p class="buy-end"><span>Buy ' + moneyWhole(last.buy) + "</span><span>Rent " + moneyWhole(last.rent) + "</span></p>" +
+      '<svg class="roth-chart" id="buy-chart" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="Buy and rent net worth over 10 years">' +
+      '<polyline points="' + buyLine + '" fill="none" stroke="var(--moss)" stroke-width="2.5"/>' +
+      '<polyline points="' + rentLine + '" fill="none" stroke="var(--berry)" stroke-width="2.5"/>' +
+      '<text x="' + pad + '" y="' + (H - 6) + '" font-size="11" fill="currentColor">1</text>' +
+      '<text x="' + (W - pad) + '" y="' + (H - 6) + '" text-anchor="end" font-size="11" fill="currentColor">10</text></svg>' +
+      '<p class="roth-legend"><i class="swatch moss"></i> Buy <i class="swatch berry"></i> Rent and invest</p></div>' +
+      '<div class="roth-grid">' +
+      num("Home price", "price", Math.round(inp.price), inp.sample.price) +
+      num("Down payment", "down", Math.round(inp.down), inp.sample.down) +
+      num("Rate %", "ratePct", inp.ratePct, false) +
+      num("Term years", "term", inp.term, false) +
+      num("Property tax %", "taxPct", inp.taxPct, false) +
+      num("Insurance a year", "insurance", Math.round(inp.insurance), false) +
+      num("HOA a month", "hoa", Math.round(inp.hoa), false) +
+      num("Upkeep %", "maintPct", inp.maintPct, false) +
+      num("Home growth %", "appPct", inp.appPct, false) +
+      num("Rent a month", "rent", Math.round(inp.rent), inp.sample.rent) +
+      num("Rent growth %", "rentG", inp.rentG, false) +
+      num("Invest growth %", "investPct", inp.investPct, false) +
+      num("Selling costs %", "sellPct", inp.sellPct, false) +
+      num("Investable", "investable", Math.round(inp.investable), false) +
+      num("Take-home a month", "takeHome", Math.round(inp.takeHome), false) +
+      "</div></section>";
+  }
   function dashboardHtml() {
     var html = '<div class="dash" id="dash"><div class="nav-row"><h2>Dashboard</h2></div>' + dashTopHtml();
     // 1
@@ -6886,6 +7210,9 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       (rows.length > 3 ? '<button type="button" class="text-btn" data-dash="p-all">All ' + rows.length + " ›</button>" : "") + "</div></section>";
     html += wrapEntryHtml();
     html += '<p class="section-label dash-proj-label" id="dash-proj">Projections</p>';
+    html += roth401kCardHtml();
+    html += fiCardHtml();
+    html += buyCardHtml();
     var pw = null, pi = null; try { pw = netWorthProjection(); pi = incomeProjection(); } catch (e) {}
     if (pw || pi) {
       var last = pw ? pw.rows[pw.rows.length - 1] : pi.rows[pi.rows.length - 1];
@@ -7339,6 +7666,25 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     dashCollapseEstDom();
     dashHoldHeader(sum, before);
   }, true);
+  document.addEventListener("input", function (e) {
+    var t = e.target;
+    if (!t || !t.getAttribute) return;
+    var kind = t.getAttribute("data-fi");
+    if (kind !== "rate" && kind !== "spend") return;
+    state.fiCalc = state.fiCalc || {};
+    if (kind === "rate") state.fiCalc.ratePct = Number(t.value);
+    else state.fiCalc.spend = Number(t.value);
+    var lab = t.parentNode && t.parentNode.querySelector(".fi-val");
+    if (lab) lab.textContent = kind === "rate" ? t.value + "%" : moneyWhole(Number(t.value));
+    var live = document.getElementById("fi-live");
+    if (live && window.GradeMath && window.GradeMath.fiDate) live.innerHTML = fiLiveInner(fiModel());
+  });
+  document.addEventListener("change", function (e) {
+    var sl = e.target;
+    if (sl && sl.getAttribute && (sl.getAttribute("data-fi") === "rate" || sl.getAttribute("data-fi") === "spend")) {
+      try { saveState(); } catch (err) {}
+    }
+  });
   document.addEventListener("change", function (e) {
     var t = e.target;
     if (!t || !t.getAttribute) return;
@@ -7360,6 +7706,33 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       dashRerender();
     } else if (t.getAttribute("data-dashmoney") === "spend") {
       dashSaveSpend(t);
+    } else if (t.getAttribute("data-fi-num")) {
+      state.fiCalc = state.fiCalc || {};
+      var fk = t.getAttribute("data-fi-num");
+      var fv = parseFloat(String(t.value).replace(/[^0-9.]/g, ""));
+      state.fiCalc[fk] = isFinite(fv) ? fv : null;
+      dashFoldOpen["dash-fi"] = true;
+      dashRerender();
+    } else if (t.getAttribute("data-buy")) {
+      state.buyRent = state.buyRent || {};
+      var bk = t.getAttribute("data-buy");
+      var bv = parseFloat(String(t.value).replace(/[^0-9.]/g, ""));
+      state.buyRent[bk] = isFinite(bv) ? bv : null;
+      dashFoldOpen["dash-buy"] = true;
+      dashRerender();
+    } else if (t.getAttribute("data-roth")) {
+      var rk = t.getAttribute("data-roth");
+      state.roth401k = state.roth401k || {};
+      if (rk === "invest") state.roth401k.investSavings = !!t.checked;
+      else if (rk === "fed" || rk === "state" || rk === "growth" || rk === "infl") {
+        var rp = parseFloat(String(t.value).replace(/[^0-9.]/g, ""));
+        state.roth401k[rk + "Pct"] = isFinite(rp) ? rp : null;
+      } else {
+        var rn = parseInt(String(t.value).replace(/\D/g, ""), 10);
+        state.roth401k[rk] = isFinite(rn) ? rn : null;
+      }
+      dashFoldOpen["dash-roth"] = true;
+      dashRerender();
     } else if (t.getAttribute("data-dashpct")) {
       /* Whole percents. Typing 12 means 12% (it used to become 0.12%). Decimals allowed: 2.5 → 2.5%. */
       d = dashState(); var dg = String(t.value).replace(/[^0-9.]/g, ""), pv = parseFloat(dg);
@@ -8469,12 +8842,12 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   function cmpWho(band) { return band.all ? "all U.S. families" : "families headed by someone " + band.label; }
   function cmpSlide(id, what, you, median, pts, band, source, extraNote) {
     var pc = pts ? scf25Percentile(pts, you) : null;
+    var sourceLine = source + (band.all ? " No birthday entered, so this compares with all ages." : "");
     return { id: id, tidy: true, kicker: "You vs the median American",
       title: pc ? what + ": " + pc.label : what + " vs the median",
       sub: "You " + moneyWhole(Math.round(you)) + " · median " + moneyWhole(median) + " for " + cmpWho(band) + "." + (extraNote ? " " + extraNote : ""),
       compare: { you: you, median: median, youText: moneyWhole(Math.round(you)), medText: moneyWhole(median), pct: pc, bandLabel: band.all ? "All ages" : "Age " + band.label },
-      source: source + (band.all ? " No birthday entered, so this compares with all ages." : ""),
-      help: wrapHelp(["Percentiles are estimates for U.S. families (households), placed between the 5th, 10th … 95th percentile points of the SCF 2025 public data."]) };
+      help: wrapHelp(["Percentiles are estimates for U.S. families (households), placed between the 5th, 10th … 95th percentile points of the SCF 2025 public data.", sourceLine]) };
   }
   /* v37.5.73 (owner): "how would the median American score?" The app's own grade formula (GradeMath.evaluate) run on
    * the only inputs we have sourced figures for — nothing invented:
@@ -8512,10 +8885,10 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       title: "Your score vs the median American",
       sub: "Your Paper Trail score is " + c.full + ". Both bars use the same formula on " + c.parts.join(" and ") + " only.",
       score: { you: c.you, median: c.median, bandLabel: c.band.all ? "All ages" : "Age " + c.band.label },
-      source: "Estimate. Median American scored with Paper Trail’s formula on: savings rate " + Math.round(c.usRate * 1000) / 10 + "% (U.S. personal saving rate, " + c.usYear + ", BEA via FRED — an all-U.S. average, not a median household)" +
+      help: wrapHelp(["The score is a weighted average of section scores (0–100). Spend scores the savings rate; Accumulation scores net worth against an age-based multiple of income. Sections without a sourced median are left out for both you and the median, and the weights are re-scaled over what’s left.",
+        "Estimate. Median American scored with Paper Trail’s formula on: savings rate " + Math.round(c.usRate * 1000) / 10 + "% (U.S. personal saving rate, " + c.usYear + ", BEA via FRED — an all-U.S. average, not a median household)" +
         (c.useAcc ? "; net worth " + moneyWhole(c.medNw) + " and income " + moneyWhole(c.medInc) + " (SCF 2025 medians, " + cmpWho(c.band) + ", at your age)" : "") +
         ". Left out (no sourced median): " + omitted.join(", ") + "." + (c.useAcc ? "" : " Add a birthday to include Accumulation."),
-      help: wrapHelp(["The score is a weighted average of section scores (0–100). Spend scores the savings rate; Accumulation scores net worth against an age-based multiple of income. Sections without a sourced median are left out for both you and the median, and the weights are re-scaled over what’s left.",
         "Savings rate source: BEA personal saving rate (saving ÷ disposable personal income), annual " + c.usYear + ", FRED series A072RC1A156NBEA.",
         "Net worth and income: Federal Reserve Survey of Consumer Finances 2025 (2025 dollars); income is family income before taxes for 2024."]) };
   }
@@ -8533,7 +8906,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     else out.push({ id: "cmp-income", tidy: true, kicker: "You vs the median American", title: "Income vs the median",
       sub: "Median family income before taxes for " + cmpWho(band) + ": " + moneyWhole(incMed) + ". Add your gross pay on the Income statement to see where you land.",
       compare: { you: null, median: incMed, medText: moneyWhole(incMed), pct: null, bandLabel: band.all ? "All ages" : "Age " + band.label },
-      source: SCF25_SOURCE_INC + (band.all ? " No birthday entered, so this compares with all ages." : "") });
+      help: wrapHelp([SCF25_SOURCE_INC + (band.all ? " No birthday entered, so this compares with all ages." : "")]) });
     var sc = month ? scoreCompareSlide(month) : null;
     if (sc) out.push(sc);
     return out;
@@ -21372,7 +21745,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   }
 
   /* V37.5.14 Profile › Data: Excel, PDF report, full backup / restore (all local) ---- */
-  var APP_VERSION = "37.5.180";
+  var APP_VERSION = "37.5.181";
   /* Feedback is a plain mailto: the user's own email app sends it; nothing is tracked or sent by the app. */
   function feedbackMailto() {
     var body = "What were you doing?\n\n\nWhat happened?\n\n\nWhat did you expect?\n\n";

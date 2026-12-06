@@ -4523,6 +4523,28 @@ body.night .sheet-delete,.night .sheet-delete{border-color:#ff8a80;color:#ff8a80
 .dash{padding:0 0 4px}
 .dash .nav-row h2{margin-bottom:4px}
 .dash-card{background:var(--card);border:1px solid var(--rule);border-radius:16px;padding:12px 14px;margin:0 0 12px;box-shadow:none}
+.roth-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
+.roth-grid .dash-in{margin:0}
+.roth-grid input{width:100%;box-sizing:border-box}
+.roth-toggle{display:flex;align-items:center;gap:8px;margin:4px 0 10px;font:600 calc(14px * var(--fs-scale))/1.3 var(--ui);color:var(--ink)}
+.roth-pair{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:4px 8px;align-items:baseline;margin:8px 0;font-size:calc(14px * var(--fs-scale))}
+.roth-pair span:nth-child(-n+3){color:var(--muted);font-size:calc(12px * var(--fs-scale))}
+.roth-break{margin:6px 0 8px;font:650 calc(14px * var(--fs-scale))/1.35 var(--ui)}
+.roth-chart{width:100%;height:auto;display:block}
+.roth-legend{display:flex;align-items:center;gap:6px;margin:4px 0 0;font-size:calc(12px * var(--fs-scale));color:var(--ink)}
+.roth-legend .swatch{width:12px;height:4px;border-radius:2px;display:inline-block}
+.roth-legend .swatch.plum{background:var(--plum)}
+.roth-legend .swatch.gold{background:var(--gold)}
+.roth-chips{margin-top:8px}
+.roth-chip{display:inline-block;margin:0 6px 6px 0;padding:4px 8px;border-radius:99px;background:var(--rule);color:var(--ink);font:600 calc(12px * var(--fs-scale))/1.2 var(--ui)}
+.roth-legend .swatch.moss{background:var(--moss)}
+.roth-legend .swatch.berry{background:var(--berry)}
+.fi-slide{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin:8px 0;font:600 calc(14px * var(--fs-scale))/1.3 var(--ui);color:var(--ink)}
+.fi-slide input[type=range]{flex:1 0 100%;accent-color:var(--moss)}
+.fi-slide .fi-val{margin-left:auto;font-variant-numeric:tabular-nums}
+.buy-lines{list-style:none;margin:4px 0 10px;padding:0}
+.buy-lines li{display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-top:1px solid var(--rule);font-size:calc(14px * var(--fs-scale))}
+.buy-end{display:flex;justify-content:space-between;gap:8px;margin:0 0 4px;font:650 calc(14px * var(--fs-scale)) var(--ui)}
 .sofi-hero-block .dash-card.sofi-chart{border:0;box-shadow:none;background:transparent;margin:0;padding:0 14px 12px;border-radius:0}
 .sofi-top{margin:0 0 14px}
 .sofi-hero,.sofi-tile{display:flex;flex-direction:column;align-items:flex-start;width:100%;text-align:left;background:var(--card);border:1px solid var(--rule);color:inherit;cursor:pointer;font:inherit}

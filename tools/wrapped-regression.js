@@ -131,6 +131,7 @@ const SEED = `(() => {
       return r.result.value;
     }
     async function shotFile(file) {
+      await ev(`(() => { const gate = document.getElementById('auth-gate'); if (gate) gate.remove(); })()`);
       const r = await send("Page.captureScreenshot", { format: "png" });
       fs.writeFileSync(file, Buffer.from(r.data, "base64"));
     }
@@ -176,6 +177,13 @@ const SEED = `(() => {
       fail.push("gif " + e.message);
     }
     const seen = [];
+    const slideShots = [];
+    const slideName = {
+      hook: "hook", persona: "money-personality", "cat-5": "category-5", "cat-4": "category-4", "cat-3": "category-3",
+      "cat-2": "category-2", "cat-1": "category-1", merchants: "top-5-merchants", gifts: "gifts", months: "biggest-month",
+      "a-pastyou": "you-vs-past-you", "tx-count": "transactions-logged", "savings-rate": "savings-rate", stamps: "trail-set",
+      "g-networth": "net-worth", "g-contrib": "money-making-money", "cmp-nw": "median-american", close: "share-card"
+    };
     let giftsBefore = "";
     for (let n = 0; n < 24; n++) {
       await sleep(1300);
@@ -189,9 +197,24 @@ const SEED = `(() => {
       seen.push(info.id + ":" + info.title.replace(/\s+/g, " "));
       if (info.id === "persona" && !/Food is the top spending group/.test(info.help)) fail.push("persona help " + info.help);
       if (info.id === "tx-count" && (info.example || /Example|TODO|Paper Trail users/.test(info.help))) fail.push("tx percentile still present " + info.example + " " + info.help);
+      const label = slideName[info.id] || info.id;
+      const slideFile = "wrap-181-" + String(n + 1).padStart(2, "0") + "-" + label + ".png";
+      await shotFile(path.join(SHOTS, slideFile));
+      slideShots.push(String(n + 1).padStart(2, "0") + " " + label + " — " + info.title.replace(/\s+/g, " ").trim());
+      if (info.id === "cmp-nw") {
+        const face = await ev(`(document.querySelector(".wrap-slide") || {}).innerText || ""`);
+        if (/Source:|Federal Reserve|Survey of Consumer/i.test(face)) fail.push("median source still on the slide");
+        if (!/Federal Reserve/.test(info.help)) fail.push("median source missing from help");
+        await ev(`document.querySelector(".wrap-slide .help-q").click()`);
+        await sleep(200);
+        const pop = await ev(`(document.querySelector("#help-pop p") || {}).textContent || ""`);
+        if (!/Federal Reserve/.test(pop)) fail.push("median popup missing source");
+        await shotFile(path.join(SHOTS, "wrap-181-median-source.png"));
+        await ev(`(() => { const ok = document.querySelector("[data-help-ok]"); if (ok) ok.click(); })()`);
+        await sleep(100);
+      }
       if (info.id === "gifts") {
         giftsBefore = info.title.replace(/\s+/g, " ").trim() + " || " + (await ev(`(document.querySelector(".wrap-gifts") || {}).innerText || ""`));
-        await shotFile(path.join(SHOTS, "wrap-v180-gifts.png"));
       }
       const bits = await ev(`(() => {
         const s = document.querySelector(".wrap-slide");
@@ -267,6 +290,7 @@ const SEED = `(() => {
     const proofOk = /5 gifts · \$225/.test(giftsBefore) && !/Dec 30 cocoa/.test(giftsBefore) && /6 gifts · \$273/.test(giftsAfter) && /Dec 30 cocoa/.test(giftsAfter);
     console.log("dec30-proof: " + (proofOk ? "ok" : "FAIL") + " before=[" + giftsBefore.replace(/\s+/g, " ") + "] after=[" + giftsAfter.replace(/\s+/g, " ") + "]");
     if (!proofOk) fail.push("Dec 30 reopen " + giftsBefore + " -> " + giftsAfter);
+    console.log("SLIDES\n" + slideShots.join("\n"));
   } catch (e) {
     fail.push(String(e && e.stack || e));
   } finally {
