@@ -2955,8 +2955,10 @@
     var row = function (attrs, title, cap, quiet) {
       return '<li><button type="button" class="ar-row' + (quiet ? " ar-quiet" : "") + '" ' + attrs + '><span class="ar-txt"><strong>' + title + '</strong><span class="caption">' + cap + '</span></span><span class="chev" aria-hidden="true">›</span></button></li>';
     };
-    /* Permanent home for the year that is ready (Dec 1 of that year, and after). */
-    var wrapRow = row('data-act="open-wrapped"', "Wrapped", "Your " + wrapY + " recap", false);
+    /* Permanent home for the year that is ready. Before the first year, a quiet note and no deck. */
+    var wrapRow = wrapY == null
+      ? '<li><div class="ar-row ar-quiet ar-wrap-load"><span class="ar-txt"><strong>Wrapped</strong><span class="caption">Your ' + WRAP_FIRST_YEAR + ' Wrapped opens Dec 24</span></span></div></li>'
+      : row('data-act="open-wrapped"', "Wrapped", "Your " + wrapY + " recap", false);
     return statsSegmentHtml("review") +
       '<section class="ar-list-wrap"><h2 class="ar-h">' + esc(ANNUAL_REVIEW_NAME) + '</h2>' +
       '<p class="caption ar-sub">Your year in one place.</p><ul class="ar-list">' +
@@ -9803,15 +9805,25 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     if (!(n > 0)) return "";
     return '<p class="dash-streak caption" id="dash-streak"><span class="dash-streak-dot" aria-hidden="true"></span>Logged ' + n + (n === 1 ? " week" : " weeks in a row") + "</p>";
   }
+  /* First year an annual Wrapped exists. Nothing before this is offered. */
+  var WRAP_FIRST_YEAR = 2026;
   /* Wrapped for year Y is ready on Dec 24 of Y and stays available after that.
-   * Before that date the ready year is last year. Tests set PT_TEST_TODAY ("2026-12-24"). */
+   * Before that date the ready year is last year, or null until WRAP_FIRST_YEAR.
+   * Tests set PT_TEST_TODAY ("2026-12-24"). */
   function wrapReadyYear() {
     var t = dashToday(), y = t.getFullYear();
-    if (t.getMonth() === 11 && t.getDate() >= 24) return y;
-    return y - 1;
+    var ready = (t.getMonth() === 11 && t.getDate() >= 24) ? y : (y - 1);
+    if (ready < WRAP_FIRST_YEAR) return null;
+    return ready;
   }
   function wrapPreviewYear() { return wrapReadyYear(); }
   function annualWrapYear() { return wrapReadyYear(); }
+  function wrapYearOpenable(year) {
+    var ready = wrapReadyYear();
+    year = Number(year);
+    if (ready == null || !isFinite(year) || year < WRAP_FIRST_YEAR || year > ready) return null;
+    return year;
+  }
   /* January 1 through today while year Y is still in progress, including December month-to-date.
    * After the year ends, the window is the full year. Recomputed from state on every open. */
   function wrapYearBounds(year) {
@@ -9853,8 +9865,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   function wrapReadyBannerHtml() {
     if (!state || state.tab !== "budget") return "";
     var y = wrapReadyYear();
-    /* The first ready card is 2026. Earlier years stay on Annual review, with no popup or banner. */
-    if (y == null || y < 2026 || wrapBannerHideYear === y) return "";
+    if (y == null || wrapBannerHideYear === y) return "";
     var f = state.wrapReady && state.wrapReady[String(y)];
     if (f && f.viewed) return "";
     return '<div class="wrap-ready-banner" role="status"><span>Your ' + y + ' Wrapped is ready</span>' +
@@ -9876,7 +9887,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   function maybeWrapReadyCard() {
     if (document.querySelector(".launch-splash,.welcome-splash")) return false;
     var y = wrapReadyYear();
-    if (y == null || y < 2026) return false;
+    if (y == null) return false;
     var f = state.wrapReady && state.wrapReady[String(y)];
     if (f && f.card) return false;
     var modal = document.getElementById("modal");
@@ -11154,8 +11165,9 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   }, true);
 
   function openWrapped(month) {
-    var y = month && month.year != null ? month.year : wrapReadyYear();
-    if (y != null) markWrapViewed(y);
+    var y = wrapYearOpenable(month && month.year != null ? month.year : wrapReadyYear());
+    if (y == null) return;
+    markWrapViewed(y);
     moneyWholeModal = true;
     wrapMode = "year";
     captureModalReturnScreenTop();
@@ -11169,8 +11181,8 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     var isQ = wrapMode === "quarter" && wrapQuarter;
     var yearBounds = null;
     if (!isQ) {
-      var yUse = wrapReadyYear();
-      if (yUse == null) yUse = month.year;
+      var yUse = wrapYearOpenable(wrapReadyYear());
+      if (yUse == null) return;
       yearBounds = wrapYearBounds(yUse);
       if (!month || Number(month.year) !== Number(yUse) || !month.incomes) {
         month = (state.months && state.months[ymKey(yUse, yearBounds.through)]) ||
@@ -21746,7 +21758,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   }
 
   /* V37.5.14 Profile › Data: Excel, PDF report, full backup / restore (all local) ---- */
-  var APP_VERSION = "37.5.182";
+  var APP_VERSION = "37.5.183";
   /* Feedback is a plain mailto: the user's own email app sends it; nothing is tracked or sent by the app. */
   function feedbackMailto() {
     var body = "What were you doing?\n\n\nWhat happened?\n\n\nWhat did you expect?\n\n";
@@ -24965,6 +24977,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       paintPayoffCard();
     } else if (act === "wrap-ready-open") {
       var readyY = wrapReadyYear();
+      if (readyY == null) return;
       markWrapViewed(readyY);
       openWrapped({ year: readyY, month: wrapYearBounds(readyY).through });
     } else if (act === "wrap-ready-later") {
@@ -24975,7 +24988,9 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       wrapBannerHideYear = wrapReadyYear();
       render();
     } else if (act === "open-wrapped") {
-      openWrapped(ensureMonth(wrapPreviewYear(), wrapYearBounds(wrapPreviewYear()).through));
+      var openY = wrapPreviewYear();
+      if (openY == null) return;
+      openWrapped(ensureMonth(openY, wrapYearBounds(openY).through));
     } else if (act === "set-plan") {
       setPlan(actEl.getAttribute("data-plan"));
       /* Repaint the screen behind the Profile sheet too, so one click visibly flips

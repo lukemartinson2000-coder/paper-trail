@@ -6061,6 +6061,7 @@ body.it-sheet-open #screen { overflow: hidden; }
 .ar-txt .caption{margin:0}
 .ar-row .chev{color:var(--ink);opacity:.5;font-size:20px}
 .ar-quiet strong{font-weight:500;opacity:.7}
+.ar-row.ar-wrap-load{cursor:default}
 .ar-off{cursor:default}
 .ar-load{display:block;position:relative;height:4px;margin:6px 0 4px;border-radius:2px;background:var(--rule);overflow:hidden}
 .ar-load-fill{position:absolute;inset:0 auto 0 0;width:var(--ar-p);border-radius:2px;background:var(--moss);opacity:.8;transform-origin:left;animation:ar-load-in .7s ease-out}

@@ -163,7 +163,26 @@ const SEED = `(() => {
       await sleep(300);
     }
     if (await ev(`!!document.querySelector('.wrap-ready') || !!document.querySelector('.wrap-ready-banner')`)) fail.push("popup or banner on Dec 6 budget");
-    await shotFile(path.join(SHOTS, "wrap-v182-budget-dec6.png"));
+    const dec6Budget = await ev(`(document.body.innerText || "")`);
+    if (/Your 2025|2025 Wrapped/.test(dec6Budget)) fail.push("2025 wrapped on Dec 6 budget");
+    await shotFile(path.join(SHOTS, "wrap-v183-budget-dec6.png"));
+    await ev(`document.querySelector('.tab[data-tab=stats]').click()`);
+    await sleep(300);
+    await ev(`document.querySelector('[data-act=stats-door][data-door=review]').click()`);
+    await sleep(300);
+    const dec6Review = await ev(`(() => {
+      const list = (document.querySelector(".ar-list") || {}).innerText || "";
+      return {
+        list: list.replace(/\\s+/g, " ").trim(),
+        door: !!document.querySelector('[data-act=open-wrapped]'),
+        deck: !!document.querySelector(".wrap-slide"),
+        card: !!document.querySelector(".wrap-ready"),
+        banner: !!document.querySelector(".wrap-ready-banner")
+      };
+    })()`);
+    if (!dec6Review || dec6Review.door || dec6Review.deck || dec6Review.card || dec6Review.banner) fail.push("Dec 6 review still offers a deck " + JSON.stringify(dec6Review));
+    if (!dec6Review || /2025/.test(dec6Review.list) || !/Your 2026 Wrapped opens Dec 24/.test(dec6Review.list)) fail.push("Dec 6 review row " + (dec6Review && dec6Review.list));
+    await shotFile(path.join(SHOTS, "wrap-v183-review-dec6.png"));
     await ev(`(() => {
       sessionStorage.setItem("pt-wrap-keep", "1");
       sessionStorage.setItem("pt-wrap-today", "2026-12-24");
@@ -178,7 +197,7 @@ const SEED = `(() => {
     }
     const readyTxt = await ev(`(document.querySelector(".wrap-ready") || {}).innerText || ""`);
     if (!/Your 2026 is ready/.test(readyTxt) || !/December 24/.test(readyTxt)) fail.push("ready card " + readyTxt.replace(/\s+/g, " "));
-    await shotFile(path.join(SHOTS, "wrap-v182-ready.png"));
+    await shotFile(path.join(SHOTS, "wrap-v183-ready.png"));
     await ev(`document.querySelector('[data-act=wrap-ready-later]').click()`);
     await sleep(250);
     if (!(await ev(`!!document.querySelector('.wrap-ready-banner')`))) fail.push("banner missing after Later");
@@ -321,6 +340,29 @@ const SEED = `(() => {
     console.log("dec30-proof: " + (proofOk ? "ok" : "FAIL") + " before=[" + giftsBefore.replace(/\s+/g, " ") + "] after=[" + giftsAfter.replace(/\s+/g, " ") + "]");
     if (!proofOk) fail.push("Dec 30 reopen " + giftsBefore + " -> " + giftsAfter);
     console.log("SLIDES\n" + slideShots.join("\n"));
+    async function reopen(today) {
+      await ev(`(() => { sessionStorage.setItem("pt-wrap-keep", "1"); sessionStorage.setItem("pt-wrap-today", "${today}"); return true; })()`);
+      await send("Page.navigate", { url: BASE });
+      for (let i = 0; i < 40; i++) { if (await ev("!!document.querySelector('.tab')")) break; await sleep(150); }
+      await sleep(1600);
+    }
+    await reopen("2027-06-01");
+    if (await ev(`!!document.querySelector(".wrap-ready")`)) await ev(`document.querySelector("[data-act=wrap-ready-later]").click()`);
+    await sleep(200);
+    await ev(`document.querySelector('.tab[data-tab=stats]').click()`);
+    await sleep(300);
+    await ev(`document.querySelector('[data-act=stats-door][data-door=review]').click()`);
+    await sleep(300);
+    const june = await ev(`(() => ({
+      row: ((document.querySelector("[data-act=open-wrapped]") || document.querySelector(".ar-wrap-load") || {}).innerText || "").replace(/\\s+/g, " ").trim(),
+      list: ((document.querySelector(".ar-list") || {}).innerText || "").replace(/\\s+/g, " ").trim(),
+      card: ((document.querySelector(".wrap-ready") || {}).innerText || "").replace(/\\s+/g, " ").trim(),
+      banner: ((document.querySelector(".wrap-ready-banner") || {}).innerText || "").replace(/\\s+/g, " ").trim()
+    }))()`);
+    if (!june || !/Your 2026 recap/.test(june.row) || /2025|2027/.test(june.list + june.card + june.banner)) fail.push("2027-06-01 " + JSON.stringify(june));
+    await reopen("2027-12-24");
+    const dec27 = await ev(`((document.querySelector(".wrap-ready") || {}).innerText || "").replace(/\\s+/g, " ").trim()`);
+    if (!/Your 2027 is ready/.test(dec27) || /2025/.test(dec27)) fail.push("2027-12-24 card " + dec27);
   } catch (e) {
     fail.push(String(e && e.stack || e));
   } finally {
