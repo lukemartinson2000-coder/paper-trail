@@ -1,0 +1,304 @@
+#!/usr/bin/env node
+/* Annual Wrapped slide walk. Synthetic 2026 only. Screenshots are the end of the count-up.
+ * Usage: node tools/wrapped-regression.js [--base URL] [--shots dir]
+ */
+"use strict";
+const http = require("http");
+const fs = require("fs");
+const path = require("path");
+const { spawn, execFileSync } = require("child_process");
+function arg(name, fallback) {
+  const i = process.argv.indexOf(name);
+  return i >= 0 && process.argv[i + 1] ? process.argv[i + 1] : fallback;
+}
+const BASE = arg("--base", "http://127.0.0.1:8765/index.html?nosplash=1");
+const SHOTS = arg("--shots", "/opt/cursor/artifacts");
+const PORT = 10940 + Math.floor(Math.random() * 40);
+const CHROME = process.env.CHROME || "/usr/local/bin/google-chrome";
+function get(url) {
+  return new Promise((resolve, reject) => {
+    http.get(url, (res) => { let d = ""; res.on("data", (c) => (d += c)); res.on("end", () => resolve(d)); }).on("error", reject);
+  });
+}
+function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
+function iso(y, m, d) { return y + "-" + String(m).padStart(2, "0") + "-" + String(d).padStart(2, "0"); }
+function wednesday(y, m) {
+  for (let d = 1; d <= 28; d++) if (new Date(y, m - 1, d).getDay() === 3) return iso(y, m, d);
+  return iso(y, m, 7);
+}
+const months = {};
+const foodAmt = [280, 320, 360, 500, 420, 380, 450, 400, 480, 350, 410, 450];
+const saveAmt = [80, 100, 120, 140, 160, 200, 180, 140, 160, 120, 100, 200];
+for (let m = 1; m <= 12; m++) {
+  const date = wednesday(2026, m);
+  const food = foodAmt[m - 1], fun = m === 12 ? 900 : 70, saved = saveAmt[m - 1];
+  const giftAssigned = m === 6 ? 225 : 0;
+  const txs = [
+    { id: "f" + m, payee: "Market", amount: food, date: date, categoryId: "food", lineId: "groc", type: "expense" },
+    { id: "h" + m, payee: "Landlord", amount: 150, date: date, categoryId: "home", lineId: "rent", type: "expense" },
+    { id: "u" + m, payee: "Cinema", amount: fun, date: date, categoryId: "fun", lineId: "out", type: "expense" },
+    { id: "c" + m, payee: "Station", amount: 40, date: date, categoryId: "car", lineId: "gas", type: "expense" },
+    { id: "p" + m, payee: "Pharmacy", amount: 30, date: date, categoryId: "health", lineId: "rx", type: "expense" }
+  ];
+  if (m === 6) {
+    txs.push(
+      { id: "g1", payee: "Etsy", amount: 85, note: "Mom's birthday", date: date, categoryId: "fun", lineId: "gifts", type: "expense" },
+      { id: "g2", payee: "Bookshop", amount: 60, note: "Dad", date: date, categoryId: "fun", lineId: "gifts", type: "expense" },
+      { id: "g3", payee: "Target", amount: 40, note: "", date: date, categoryId: "fun", lineId: "gifts", type: "expense" },
+      { id: "g4", payee: "Amazon", amount: 25, note: "", date: date, categoryId: "fun", lineId: "gifts", type: "expense" },
+      { id: "g5", payee: "Store", amount: 15, note: "Neighbors", date: date, categoryId: "fun", lineId: "gifts", type: "expense" }
+    );
+  }
+  /* Jan–Sep assign every dollar (Trail Set). Oct–Dec leave some unassigned. Savings stays the Checking line only. */
+  const everyday = m <= 9 ? 3000 - (food + 150 + fun + 40 + 30 + saved + giftAssigned) : 0;
+  months["2026-" + m] = {
+    year: 2026, month: m,
+    incomes: [{ id: "pay", name: "Paycheck 1", amount: 3000, date: iso(2026, m, 1) }],
+    categories: [
+      { id: "food", name: "Food", sortOrder: 0, lines: [{ id: "groc", name: "Groceries", assigned: food, sortOrder: 0 }] },
+      { id: "home", name: "Housing", sortOrder: 1, lines: [{ id: "rent", name: "Rent", assigned: 150, sortOrder: 0 }] },
+      { id: "fun", name: "Fun", sortOrder: 2, lines: [{ id: "out", name: "Going out", assigned: fun, sortOrder: 0 }, { id: "gifts", name: "Gifts", assigned: giftAssigned, sortOrder: 1 }] },
+      { id: "car", name: "Transport", sortOrder: 3, lines: [{ id: "gas", name: "Gas", assigned: 40, sortOrder: 0 }] },
+      { id: "health", name: "Health", sortOrder: 4, lines: [{ id: "rx", name: "Pharmacy", assigned: 30, sortOrder: 0 }] },
+      { id: "day", name: "Everyday", sortOrder: 5, lines: [{ id: "misc", name: "Misc", assigned: everyday, sortOrder: 0 }] },
+      { id: "sav", name: "Savings", sortOrder: 9, system: "savings", lines: [{ id: "chk", name: "Checking", assigned: saved, sortOrder: 0 }] }
+    ],
+    transactions: txs
+  };
+}
+const state = {
+  tab: "stats", year: 2026, month: 12, worthYear: 2026, incomeYear: 2026, statsDoor: "review",
+  plan: "free", theme: "light", envelopeMode: "planned",
+  policyConsent: { version: "1.2", acceptedAt: "2026-01-01T00:00:00.000Z", via: "app" },
+  onboarding: { status: "done" },
+  profile: { name: "Preview", payFrequency: "biweekly", documents: [] },
+  compensation: { baseSalary: 0, paychecksPerYear: 26, preTax: [], postTax: [] },
+  foo: {}, matters: {},
+  months: months,
+  worth: {
+    years: [2025, 2026], notes: {}, income: {},
+    lines: [{ id: "brok", name: "Brokerage", kind: "asset", group: "taxable", amounts: { 2025: 20000, 2026: 25000 }, additions: { 2026: 3000 } }]
+  }
+};
+const SEED = `(() => {
+  const orig = window.fetch;
+  window.fetch = function (url, opts) {
+    const u = String(url);
+    if (u.indexOf("supabase.co") < 0) return orig.apply(this, arguments);
+    const method = (opts && opts.method) || "GET";
+    let body = "[]";
+    if (u.indexOf("/auth/v1/user") >= 0) body = JSON.stringify({ id: "u", email: "p@example.com" });
+    else if (method === "POST" && u.indexOf("book_versions") >= 0) body = JSON.stringify([{ id: 1 }]);
+    return Promise.resolve(new Response(body, { status: 200, headers: { "content-type": "application/json" } }));
+  };
+  if (sessionStorage.getItem("pt-wrap-keep") === "1") {
+    window.PT_TEST_TODAY = sessionStorage.getItem("pt-wrap-today") || "2026-12-24";
+    return;
+  }
+  window.PT_TEST_TODAY = "2026-12-24";
+  localStorage.setItem("PaperTrail.preview.v6", ${JSON.stringify(JSON.stringify(state))});
+  localStorage.setItem("PaperTrail.tourSeen.stats", "1");
+  localStorage.setItem("PaperTrail.tourSeen.spend", "1");
+  localStorage.setItem("PaperTrail.cloud.session", JSON.stringify({
+    access_token: "t", refresh_token: "t", expires_at: Math.floor(Date.now()/1000)+86400,
+    user: { id: "u", email: "p@example.com" }
+  }));
+})();`;
+
+(async () => {
+  fs.mkdirSync(SHOTS, { recursive: true });
+  const fail = [];
+  const chrome = spawn(CHROME, ["--headless=new", "--disable-gpu", "--no-sandbox", "--disable-dev-shm-usage", "--hide-scrollbars", "--remote-debugging-port=" + PORT, "--user-data-dir=/tmp/pt-wrap-" + Date.now(), "about:blank"], { stdio: "ignore" });
+  try {
+    let ver;
+    for (let i = 0; i < 40 && !ver; i++) { try { ver = JSON.parse(await get("http://127.0.0.1:" + PORT + "/json/version")); } catch (e) { await sleep(120); } }
+    if (!ver) throw new Error("chrome did not start");
+    const list = JSON.parse(await get("http://127.0.0.1:" + PORT + "/json/list"));
+    const ws = new WebSocket(list.find((t) => t.type === "page").webSocketDebuggerUrl);
+    await new Promise((r) => ws.addEventListener("open", r));
+    let id = 0; const pending = new Map();
+    ws.addEventListener("message", (ev) => {
+      const msg = JSON.parse(ev.data);
+      if (msg.id && pending.has(msg.id)) { pending.get(msg.id)(msg); pending.delete(msg.id); }
+    });
+    function send(method, params) {
+      const i = ++id;
+      return new Promise((res, rej) => { pending.set(i, (m) => m.error ? rej(new Error(JSON.stringify(m.error))) : res(m.result)); ws.send(JSON.stringify({ id: i, method, params: params || {} })); });
+    }
+    async function ev(expr) {
+      const r = await send("Runtime.evaluate", { expression: expr, returnByValue: true, awaitPromise: true });
+      if (r.exceptionDetails) throw new Error((r.exceptionDetails.exception && r.exceptionDetails.exception.description) || r.exceptionDetails.text || "eval");
+      return r.result.value;
+    }
+    async function shotFile(file) {
+      await ev(`(() => { const gate = document.getElementById('auth-gate'); if (gate) gate.remove(); })()`);
+      const r = await send("Page.captureScreenshot", { format: "png" });
+      fs.writeFileSync(file, Buffer.from(r.data, "base64"));
+    }
+    await send("Page.enable");
+    await send("Runtime.enable");
+    await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+    await send("Page.addScriptToEvaluateOnNewDocument", { source: SEED });
+    await send("Page.navigate", { url: BASE });
+    for (let i = 0; i < 40; i++) { if (await ev("!!document.querySelector('.tab')")) break; await sleep(150); }
+    for (let i = 0; i < 30 && !(await ev(`!!document.querySelector('.wrap-ready')`)); i++) await sleep(150);
+    if (!(await ev(`!!document.querySelector('.wrap-ready')`))) {
+      const txt = await ev(`(document.body.innerText || '').slice(0, 300)`);
+      throw new Error("ready card missing\n" + txt);
+    }
+    const readyTxt = await ev(`(document.querySelector(".wrap-ready") || {}).innerText || ""`);
+    if (!/Your 2026 is ready/.test(readyTxt) || !/December 24/.test(readyTxt)) fail.push("ready card " + readyTxt.replace(/\s+/g, " "));
+    await shotFile(path.join(SHOTS, "wrap-v180-ready.png"));
+    await ev(`document.querySelector('[data-act=wrap-ready-later]').click()`);
+    await sleep(250);
+    if (!(await ev(`!!document.querySelector('.wrap-ready-banner')`))) fail.push("banner missing after Later");
+    await shotFile(path.join(SHOTS, "wrap-v179-banner.png"));
+    await ev(`document.querySelector('.tab[data-tab=stats]').click()`);
+    await sleep(300);
+    await ev(`document.querySelector('[data-act=stats-door][data-door=review]').click()`);
+    await sleep(300);
+    await shotFile(path.join(SHOTS, "wrap-v179-review.png"));
+    const review = await ev(`(document.querySelector('[data-act=open-wrapped]') || {}).innerText || ''`);
+    if (!/Your 2026 recap/.test(review)) fail.push("review row " + review);
+    if (!(await ev(`!!document.querySelector('[data-act=open-wrapped]')`))) {
+      const txt = await ev(`(document.getElementById('screen') || {}).innerText || ''`);
+      throw new Error("wrapped door missing\n" + String(txt).slice(0, 400));
+    }
+    await ev(`document.querySelector('[data-act=open-wrapped]').click()`);
+    const frameDir = "/tmp/pt-wrap-frames-" + Date.now();
+    fs.mkdirSync(frameDir, { recursive: true });
+    for (let f = 0; f < 13; f++) {
+      await shotFile(path.join(frameDir, "f" + String(f).padStart(2, "0") + ".png"));
+      await sleep(100);
+    }
+    try {
+      execFileSync("ffmpeg", ["-y", "-framerate", "10", "-i", path.join(frameDir, "f%02d.png"), "-loop", "0", path.join(SHOTS, "wrap-hook-count.gif")], { stdio: "ignore" });
+    } catch (e) {
+      fail.push("gif " + e.message);
+    }
+    const seen = [];
+    const slideShots = [];
+    const slideName = {
+      hook: "hook", persona: "money-personality", "cat-5": "category-5", "cat-4": "category-4", "cat-3": "category-3",
+      "cat-2": "category-2", "cat-1": "category-1", merchants: "top-5-merchants", gifts: "gifts", months: "biggest-month",
+      "a-pastyou": "you-vs-past-you", "tx-count": "transactions-logged", "savings-rate": "savings-rate", stamps: "trail-set",
+      "g-networth": "net-worth", "g-contrib": "money-making-money", "cmp-nw": "median-american", close: "share-card"
+    };
+    let giftsBefore = "";
+    for (let n = 0; n < 24; n++) {
+      await sleep(1300);
+      const info = await ev(`(() => {
+        const s = document.querySelector(".wrap-slide");
+        if (!s) return null;
+        const h = s.querySelector("h2");
+        return { id: s.getAttribute("data-slide"), kicker: (s.querySelector(".wrap-kicker") || {}).innerText || "", title: h ? h.innerText : "", example: (s.querySelector(".wrap-example") || {}).innerText || "", help: (s.querySelector(".help-q") || {}).getAttribute ? (s.querySelector(".help-q").getAttribute("data-help") || "") : "" };
+      })()`);
+      if (!info) { fail.push("missing slide " + n); break; }
+      seen.push(info.id + ":" + info.title.replace(/\s+/g, " "));
+      if (info.id === "persona" && !/Food is the top spending group/.test(info.help)) fail.push("persona help " + info.help);
+      if (info.id === "tx-count" && (info.example || /Example|TODO|Paper Trail users/.test(info.help))) fail.push("tx percentile still present " + info.example + " " + info.help);
+      const label = slideName[info.id] || info.id;
+      const slideFile = "wrap-181-" + String(n + 1).padStart(2, "0") + "-" + label + ".png";
+      await shotFile(path.join(SHOTS, slideFile));
+      slideShots.push(String(n + 1).padStart(2, "0") + " " + label + " — " + info.title.replace(/\s+/g, " ").trim());
+      if (info.id === "cmp-nw") {
+        const face = await ev(`(document.querySelector(".wrap-slide") || {}).innerText || ""`);
+        if (/Source:|Federal Reserve|Survey of Consumer/i.test(face)) fail.push("median source still on the slide");
+        if (!/Federal Reserve/.test(info.help)) fail.push("median source missing from help");
+        await ev(`document.querySelector(".wrap-slide .help-q").click()`);
+        await sleep(200);
+        const pop = await ev(`(document.querySelector("#help-pop p") || {}).textContent || ""`);
+        if (!/Federal Reserve/.test(pop)) fail.push("median popup missing source");
+        await shotFile(path.join(SHOTS, "wrap-181-median-source.png"));
+        await ev(`(() => { const ok = document.querySelector("[data-help-ok]"); if (ok) ok.click(); })()`);
+        await sleep(100);
+      }
+      if (info.id === "gifts") {
+        giftsBefore = info.title.replace(/\s+/g, " ").trim() + " || " + (await ev(`(document.querySelector(".wrap-gifts") || {}).innerText || ""`));
+      }
+      const bits = await ev(`(() => {
+        const s = document.querySelector(".wrap-slide");
+        return { bars: s.querySelectorAll(".wrap-mini-col").length, gauge: !!s.querySelector(".wrap-gauge-track"), mark: !!s.querySelector(".wrap-gauge-mark"), stamps: s.querySelectorAll(".wrap-stamp.on").length, miss: s.querySelectorAll(".wrap-stamp-miss").length, card: (s.querySelector(".wrap-share") || {}).innerText || "", rows: [...s.querySelectorAll(".wrap-merch li")].map((li) => li.innerText.replace(/\\s+/g, " ").trim()), gifts: [...s.querySelectorAll(".wrap-gifts li")].map((li) => li.innerText.replace(/\\s+/g, " ").trim()) };
+      })()`);
+      if (info.id === "merchants") {
+        const order = ["Market", "Landlord", "Cinema", "Station", "Pharmacy"];
+        if (info.title.replace(/\s/g, "") !== "$4,800") fail.push("merchant headline " + info.title);
+        if (bits.rows.length !== 5 || order.some((name, i) => bits.rows[i].indexOf(name) < 0)) fail.push("merchant rows " + bits.rows.join(" | "));
+      }
+      if (info.id === "hook" && bits.bars !== 12) fail.push("hook bars " + bits.bars);
+      if (info.id === "gifts") {
+        const head = info.title.replace(/\s+/g, " ").trim();
+        if (head !== "5 gifts · $225") fail.push("gift headline " + head);
+        if (!bits.gifts.some((row) => /Mom's birthday/.test(row)) || !bits.gifts.some((row) => /Other gifts/.test(row))) fail.push("gift rows " + bits.gifts.join(" | "));
+        if (/Dec 30 cocoa/.test(bits.gifts.join(" "))) fail.push("Dec 30 gift showed on Dec 24");
+      }
+      if (info.id === "persona" && !bits.mark) fail.push("persona gauge");
+      if (info.id === "cat-1" && bits.bars !== 12) fail.push("cat bars " + bits.bars);
+      if (info.id === "stamps" && (info.title.replace(/\s/g, "") !== "9" || bits.stamps !== 9 || bits.miss !== 3)) fail.push("stamps " + info.title + " " + bits.stamps + "/" + bits.miss);
+      if (info.id === "close" && (!/Transactions/.test(bits.card) || /Logged/.test(bits.card))) fail.push("share wording " + bits.card.replace(/\s+/g, " "));
+      const more = await ev(`!!document.querySelector('[data-act=wrap-next]')`);
+      if (!more) break;
+      await ev(`document.querySelector('[data-act=wrap-next]').click()`);
+      await sleep(150);
+    }
+    console.log(seen.join("\n"));
+    if (!seen.some((s) => s.indexOf("hook:") === 0)) fail.push("no hook");
+    if (!seen.some((s) => /Foodie|Investor|Saver|Comeback|Weekend|Planner|Balanced/.test(s))) fail.push("no personality " + seen.join(" | "));
+    if (!seen.some((s) => s.indexOf("cat-1:") === 0)) fail.push("no number one category");
+    if (!seen.some((s) => s.indexOf("tx-count:") === 0)) fail.push("no transaction count");
+    if (!seen.some((s) => s.indexOf("close:") === 0)) fail.push("no share card");
+    if (seen.some((s) => /fridge/i.test(s))) fail.push("fridge wording");
+    const ids = seen.map((s) => s.split(":")[0]);
+    if (ids.indexOf("stamps") !== ids.indexOf("savings-rate") + 1) fail.push("stamp order " + ids.join(","));
+    if (ids.indexOf("merchants") < 0 || ids.indexOf("merchant") >= 0) fail.push("merchant slide " + ids.join(","));
+    if (ids.indexOf("gifts") !== ids.indexOf("merchants") + 1) fail.push("gift order " + ids.join(","));
+    await ev(`document.querySelector('[data-act=wrap-hide-amounts]').click()`);
+    await sleep(200);
+    const masked = await ev(`(document.querySelector(".wrap-share") || {}).innerText || ""`);
+    if (!/••••/.test(masked) || /\$/.test(masked)) fail.push("hide dollars " + masked.replace(/\s+/g, " "));
+    await ev(`(() => {
+      sessionStorage.setItem("pt-wrap-keep", "1");
+      sessionStorage.setItem("pt-wrap-today", "2026-12-30");
+      const key = "PaperTrail.preview.v6";
+      const book = JSON.parse(localStorage.getItem(key));
+      const dec = book.months["2026-12"];
+      dec.transactions.push({ id: "g-dec30", payee: "Corner shop", amount: 48, note: "Dec 30 cocoa", date: "2026-12-30", categoryId: "fun", lineId: "gifts", type: "expense" });
+      localStorage.setItem(key, JSON.stringify(book));
+      localStorage.removeItem("PaperTrail.cloud.session");
+      return true;
+    })()`);
+    await send("Page.navigate", { url: BASE });
+    for (let i = 0; i < 40; i++) { if (await ev("!!document.querySelector('.tab')")) break; await sleep(150); }
+    await ev(`document.querySelector('.tab[data-tab=stats]').click()`);
+    await sleep(300);
+    await ev(`document.querySelector('[data-act=stats-door][data-door=review]').click()`);
+    await sleep(300);
+    await ev(`document.querySelector('[data-act=open-wrapped]').click()`);
+    let giftsAfter = "";
+    for (let n = 0; n < 24; n++) {
+      await sleep(1400);
+      const info = await ev(`(() => {
+        const s = document.querySelector(".wrap-slide");
+        if (!s) return null;
+        const h = s.querySelector("h2");
+        return { id: s.getAttribute("data-slide"), title: h ? h.innerText : "", list: (s.querySelector(".wrap-gifts") || {}).innerText || "" };
+      })()`);
+      if (info && info.id === "gifts") { giftsAfter = info.title.replace(/\s+/g, " ").trim() + " || " + info.list.replace(/\s+/g, " ").trim(); break; }
+      if (!(await ev(`!!document.querySelector('[data-act=wrap-next]')`))) break;
+      await ev(`document.querySelector('[data-act=wrap-next]').click()`);
+    }
+    const proofOk = /5 gifts · \$225/.test(giftsBefore) && !/Dec 30 cocoa/.test(giftsBefore) && /6 gifts · \$273/.test(giftsAfter) && /Dec 30 cocoa/.test(giftsAfter);
+    console.log("dec30-proof: " + (proofOk ? "ok" : "FAIL") + " before=[" + giftsBefore.replace(/\s+/g, " ") + "] after=[" + giftsAfter.replace(/\s+/g, " ") + "]");
+    if (!proofOk) fail.push("Dec 30 reopen " + giftsBefore + " -> " + giftsAfter);
+    console.log("SLIDES\n" + slideShots.join("\n"));
+  } catch (e) {
+    fail.push(String(e && e.stack || e));
+  } finally {
+    try { chrome.kill("SIGKILL"); } catch (e) {}
+  }
+  if (fail.length) {
+    console.error("WRAPPED FAIL\n" + fail.join("\n"));
+    process.exit(1);
+  }
+  console.log("wrapped-regression: ok");
+})();
