@@ -14725,7 +14725,32 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     window.visualViewport.addEventListener("resize", function () { itFit(); if (itRevealEl && document.activeElement === itRevealEl) itRevealField(itRevealEl, false); });
     window.visualViewport.addEventListener("scroll", function () { itFit(); if (itRevealEl && document.activeElement === itRevealEl) itRevealField(itRevealEl, false); });
   }
-  /* Drag the pay sheet's top bar down to dismiss. A transaction sheet never dismisses this way. */
+  /* Drag the pay sheet's top bar down to dismiss. A transaction sheet never dismisses this way.
+   * The budget-item picker is the exception: dragging its title bar only returns to the form. */
+  document.addEventListener("pointerdown", function (e) {
+    var top = e.target.closest && e.target.closest("#modal .ed-picker .sheet-top");
+    if (!top || (e.button != null && e.button !== 0)) return;
+    if (e.target.closest("button, input, select, a")) return;
+    var y0 = e.clientY, t0 = Date.now(), dy = 0, pid = e.pointerId;
+    var picker = top.closest(".ed-picker");
+    var mv = function (ev) {
+      if (ev.pointerId !== pid) return;
+      dy = Math.max(0, ev.clientY - y0);
+      if (picker) picker.style.transform = dy ? "translateY(" + dy + "px)" : "";
+    };
+    var up = function (ev) {
+      if (ev.pointerId !== pid) return;
+      window.removeEventListener("pointermove", mv);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", up);
+      if (picker) picker.style.transform = "";
+      var v = dy / Math.max(1, Date.now() - t0);
+      if (dy > 90 || (dy > 30 && v > 0.5)) edCancelPicker(ensureMonth(state.year, state.month));
+    };
+    window.addEventListener("pointermove", mv);
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", up);
+  });
   document.addEventListener("pointerdown", function (e) {
     var top = e.target.closest && e.target.closest("#modal .it-sheet .sheet-top");
     if (!top || e.target.closest("button, input, select, a")) return;
@@ -16633,7 +16658,8 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   function edPickerHtml(month) {
     var nSel = (spendDraft.legs || []).filter(function (l) { return l.lineId; }).length;
     var incPick = spendDraft && spendDraft.type === "income";
-    return '<div class="ed-picker" role="dialog" aria-label="Budget items"><div class="ed-picker-head"><div class="sheet-top"><h3>Budget item</h3></div>' +
+    return '<div class="ed-picker" role="dialog" aria-label="Budget items"><div class="ed-picker-head"><div class="sheet-top">' +
+      '<button type="button" class="ed-picker-back" data-ed="picker-back" aria-label="Back">‹</button><h3>Budget item</h3><span class="ed-picker-back-spacer" aria-hidden="true"></span></div>' +
       '<p class="caption ed-picker-hint">' + (incPick ? "Check a paycheck. Nothing is selected until you choose one." : "Check a budget item. Check more than one to split.") + "</p>" +
       (edUi.capNote ? '<p class="caption ed-cap-note" role="status">Up to ' + ED_SPLIT_MAX + " items</p>" : "") +
       '<input type="search" class="ed-search" data-ed-in="q" placeholder="Search budget items" value="' + esc(edUi.q || "") + '"></div>' +
@@ -17009,8 +17035,22 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       try { s.setSelectionRange(s.value.length, s.value.length); } catch (e2) {}
     }
   }
+  function edCancelPicker(month) {
+    if (!edUi || !edUi.picker || !spendDraft) return;
+    var snap = edUi.pickerSnap;
+    if (snap) {
+      spendDraft.type = snap.type === "income" ? "income" : "expense";
+      spendDraft.incomeId = snap.incomeId || "";
+      spendDraft.autoCat = !!snap.autoCat;
+      spendDraft.mappedFromHistory = !!snap.mappedFromHistory;
+      spendDraft.legs = snap.legs && snap.legs.length ? snap.legs : [{ id: nextId(), categoryId: "", lineId: "", amount: 0, refund: 0, note: "" }];
+    }
+    edUi.q = "";
+    edUi.pickerSnap = null;
+    edClosePicker(month || ensureMonth(state.year, state.month));
+  }
   function edClosePicker(month) {
-    if (edUi) { edUi.picker = false; edUi.capNote = false; edUi.multi = false; }
+    if (edUi) { edUi.picker = false; edUi.capNote = false; edUi.multi = false; edUi.pickerSnap = null; }
     var sec = document.querySelector("#modal .ed-itemsec");
     if (sec) sec.outerHTML = edItemsHtml(month);
     var p = document.querySelector("#modal .ed-picker");
@@ -17125,6 +17165,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       spendDraft.autoCat = false;
       spendDraft.mappedFromHistory = false;
       spendDraft.legs = [{ id: nextId(), categoryId: "", lineId: "", amount: 0, refund: 0, note: "" }];
+      edUi.q = "";
       renderEdAdd(month);
       return;
     }
@@ -17149,6 +17190,13 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     }
     if (a === "picker" || a === "add-split" || a === "split") {
       edUi.picker = true; edUi.capNote = false; edUi.multi = true;
+      edUi.pickerSnap = {
+        type: spendDraft.type,
+        incomeId: spendDraft.incomeId || "",
+        autoCat: !!spendDraft.autoCat,
+        mappedFromHistory: !!spendDraft.mappedFromHistory,
+        legs: JSON.parse(JSON.stringify(spendDraft.legs || []))
+      };
       edCollapsePad();
       edMountPicker(month);
       return;
@@ -17160,7 +17208,8 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       if (!edPaintPicker(month)) renderEdAdd(month);
       return;
     }
-    if (a === "picker-done") { edClosePicker(month); return; }
+    if (a === "picker-back") { edCancelPicker(month); return; }
+    if (a === "picker-done") { edUi.pickerSnap = null; edClosePicker(month); return; }
     if (a === "unsplit") {
       var ui = +b.getAttribute("data-i"), ul = edAllocLegs();
       if (ul[ui]) ul.splice(ui, 1);
@@ -21758,7 +21807,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   }
 
   /* V37.5.14 Profile › Data: Excel, PDF report, full backup / restore (all local) ---- */
-  var APP_VERSION = "37.5.183";
+  var APP_VERSION = "37.5.184";
   /* Feedback is a plain mailto: the user's own email app sends it; nothing is tracked or sent by the app. */
   function feedbackMailto() {
     var body = "What were you doing?\n\n\nWhat happened?\n\n\nWhat did you expect?\n\n";
@@ -24615,8 +24664,15 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       event.stopPropagation();
       return;
     }
-    /* Anywhere outside the open transaction — backdrop, month bar, tabs — leaves it up. */
+    /* Anywhere outside the open transaction — backdrop, month bar, tabs — leaves it up.
+     * A tap on the backdrop while the budget-item picker is open only closes that picker. */
     if (outsideTxEditor(event.target)) {
+      if (edUi && edUi.picker && event.target.closest && event.target.closest("#modal")) {
+        event.preventDefault();
+        event.stopPropagation();
+        edCancelPicker(ensureMonth(state.year, state.month));
+        return;
+      }
       event.preventDefault();
       event.stopPropagation();
       return;
@@ -27000,7 +27056,10 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     var modal = document.getElementById("modal");
     if (modal && !modal.hidden) {
       event.preventDefault();
-      if (txEditorForm()) return;
+      if (txEditorForm()) {
+        if (edUi && edUi.picker) edCancelPicker(ensureMonth(state.year, state.month));
+        return;
+      }
       pendingScreenUi = captureScreenUi();
       closeModal();
       render();

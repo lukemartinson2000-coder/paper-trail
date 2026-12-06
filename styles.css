@@ -6132,6 +6132,10 @@ body.ed-add-open .modal:not(.wrap-open) { bottom: 0; }
 .ed-last-used { flex: none; color: var(--muted); font-size: calc(11px * var(--fs-scale)); font-weight: 500; letter-spacing: 0; }
 .sheet.ed-add .ed-picker { top: 0; right: 0; bottom: 0; left: 0; height: auto; max-height: none; display: flex; flex-direction: column; overflow: hidden; padding: 12px 16px 0; box-sizing: border-box; }
 .sheet.ed-add .ed-picker-head { flex: none; }
+.ed-picker .sheet-top { align-items: center; top: 0; margin: 0 0 8px; padding: 0 0 8px; }
+.ed-picker .sheet-top h3 { margin: 0 !important; text-align: center; }
+.ed-picker-back, .ed-picker-back-spacer { flex: none; width: 44px; height: 44px; }
+.ed-picker-back { border-radius: 50%; border: 1px solid color-mix(in srgb, var(--ink) 35%, transparent); background: transparent; color: var(--ink); font: 400 22px/1 var(--ui); cursor: pointer; padding: 0; }
 .sheet.ed-add .ed-picker-list { flex: 1 1 auto; min-height: 0; overflow-x: hidden; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; padding-bottom: 8px; }
 .sheet.ed-add .ed-picker-foot { position: static; flex: none; margin: 0 -16px; padding: 10px 16px calc(12px + env(safe-area-inset-bottom, 0px)); background: var(--paper); z-index: 2; border-top: 1px solid var(--rule); }
 .ed-picker .ed-item .ed-rem { display: block; margin: 2px 0 0; text-align: left; white-space: normal; font-size: 12px; font-weight: 400; color: var(--muted); line-height: 1.3; }
