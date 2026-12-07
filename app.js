@@ -4785,6 +4785,8 @@
 
   /* Planned opens every card. Spent and Remaining start closed; one card open at a time. */
   var budgetCardOpen = "";
+  /* Which group header pencil is on. Session only. Line renames still save on the line's id. */
+  var budgetRenameCard = "";
   var plannedAutoFor = "";
   function maybeOpenPlanned(month) {
     if (!month) return;
@@ -4953,6 +4955,76 @@
     saveState();
     render();
   }
+  /* Group-pencil rename. The line's id stays put, so transactions, splits, and next month's copy keep their link. */
+  function beginLineRename(btn) {
+    var id = btn.getAttribute("data-id");
+    var kind = btn.getAttribute("data-act") === "income-item" ? "income" : "line";
+    var month = ensureMonth(state.year, state.month);
+    var name = "";
+    if (kind === "income") {
+      var item = incomeById(month, id);
+      if (!item) return;
+      name = item.name || "";
+    } else {
+      var found = findLine(month, id);
+      if (!found || found.line.system === "checking") {
+        if (found) window.alert("Checking is locked: it can’t be renamed or deleted, because savings and wrap-up depend on it.");
+        return;
+      }
+      name = found.line.name || "";
+    }
+    var label = document.createElement("label");
+    label.className = "line-edit line-edit-name";
+    var pencil = document.createElement("span");
+    pencil.className = "plan-pencil";
+    pencil.setAttribute("aria-hidden", "true");
+    pencil.textContent = "✎";
+    var input = document.createElement("input");
+    input.className = "line-inline plan-edit";
+    input.setAttribute("data-act", "budget-rename-input");
+    input.setAttribute("data-kind", kind);
+    input.setAttribute("data-id", id);
+    input.setAttribute("enterkeyhint", "done");
+    input.setAttribute("autocomplete", "off");
+    input.setAttribute("aria-label", "Rename " + name);
+    input.value = name;
+    input.dataset.original = name;
+    label.appendChild(pencil);
+    label.appendChild(input);
+    btn.replaceWith(label);
+    try { input.focus({ preventScroll: true }); } catch (e) { input.focus(); }
+    var n = input.value.length;
+    try { input.setSelectionRange(n, n); } catch (e2) {}
+  }
+  function commitBudgetRename(el, how) {
+    if (!el || el.dataset.renameDone === "1") return;
+    el.dataset.renameDone = "1";
+    var original = el.dataset.original || "";
+    var next = String(el.value || "").replace(/^\s+|\s+$/g, "");
+    var revert = how === "revert" || !next;
+    if (!revert && next !== original) {
+      var month = ensureMonth(state.year, state.month);
+      if (el.getAttribute("data-kind") === "income") {
+        var item = incomeById(month, el.getAttribute("data-id"));
+        if (item) { item.name = next; delete item.autoCopy; saveState(); }
+      } else {
+        var found = findLine(month, el.getAttribute("data-id"));
+        if (found && found.line.system !== "checking") {
+          var prior = found.line.name;
+          found.line.name = next;
+          delete found.line.autoCopy;
+          delete found.line.starter;
+          if (isFlat(found.cat)) found.cat.name = next;
+          if (found.cat && /^savings$/i.test(found.cat.name) && state.lineFeeds && state.lineFeeds[nwNorm(prior)]) {
+            setLineFeed(next, state.lineFeeds[nwNorm(prior)], prior);
+          }
+          if (found.cat && /^debt$/i.test(found.cat.name)) syncBudgetLoanToNetWorth(found.line, prior, true);
+          saveState();
+        }
+      }
+    }
+    render();
+  }
   function renderBudget(month, totals) {
     noteStamp(month, totals);
     if (budgetTrend) return budgetTrendHtml(month);
@@ -4986,11 +5058,14 @@
     var incShown = incomeShown(totals.income, totals.received);
     var incOver = envelopeMode() === "remaining" && incShown < -0.004;
     var incOpen = budgetAllOpen() || budgetCardOpen === "income";
-    html += '<section class="b-card' + (incOpen ? " open" : "") + '" data-card="income">' +
+    var incRenaming = budgetRenameCard === "income";
+    html += '<section class="b-card' + (incOpen ? " open" : "") + (incRenaming ? " is-renaming" : "") + '" data-card="income">' +
+      '<div class="b-card-top">' +
       '<button type="button" class="b-card-head" data-act="toggle-budget-card" data-id="income" aria-expanded="' + (incOpen ? "true" : "false") + '" aria-controls="b-body-income">' +
       '<span class="b-card-name">Income</span><span class="b-card-amt mono ' + budgetAmtCls(incShown, incOver ? "rust" : "ink") + '" id="income-remaining">' + money(incShown) + "</span></button>" +
+      '<button type="button" class="b-head-pencil' + (incRenaming ? " is-on" : "") + '" data-act="budget-rename" data-id="income" aria-pressed="' + (incRenaming ? "true" : "false") + '" aria-label="Rename income items">✎</button></div>' +
       '<div class="b-card-body" id="b-body-income"' + (incOpen ? "" : ' aria-hidden="true" inert') + '><div class="b-card-inner">';
-    html += budgetTrendBtn("income") +
+    html += (incRenaming ? '<p class="line-edit-note">Tap a name to rename it.</p>' : "") + budgetTrendBtn("income") +
       (incOver ? '<button type="button" class="b-trend-btn" data-act="income-mismatch">What came in</button>' : "") +
       '<p class="b-card-note">Take-home paychecks ' + helpQ("What lands in your account after tax. Gross pay lives on your Income statement. Remaining is planned minus the income you’ve logged.") + "</p>";
     (month.incomes || []).forEach(function (item) {
@@ -5012,14 +5087,18 @@
       var savGroup = cat.system === "savings";
       var savOpen = savGroup && savCountOpen;
       var open = budgetAllOpen() || budgetCardOpen === cat.id;
+      var catRenaming = budgetRenameCard === cat.id;
       var frac = Math.round(budgetRemainFrac(assigned, spent) * 100);
       var lines = isFlat(cat) ? (cat.lines || []).slice(0, 1) : sortedLines(cat);
-      html += '<section class="b-card envelope' + (open ? " open" : "") + (savGroup ? " sav-envelope" + (savOpen ? " sav-count-open" : "") : "") + '"' +
+      html += '<section class="b-card envelope' + (open ? " open" : "") + (catRenaming ? " is-renaming" : "") + (savGroup ? " sav-envelope" + (savOpen ? " sav-count-open" : "") : "") + '"' +
         (savGroup ? ' id="sav-count-col"' : "") + ' data-card="' + esc(cat.id) + '">' +
+        '<div class="b-card-top">' +
         '<button type="button" class="b-card-head envelope-head envelope-main" data-act="toggle-budget-card" data-hold="edit-envelope" data-id="' + esc(cat.id) + '" aria-expanded="' + (open ? "true" : "false") + '" aria-controls="b-body-' + esc(cat.id) + '">' +
         '<span class="b-card-name">' + esc(cat.name) + '</span><span class="mono ' + budgetAmtCls(shown, amountClass) + '">' + money(shown) + "</span></button>" +
+        '<button type="button" class="b-head-pencil' + (catRenaming ? " is-on" : "") + '" data-act="budget-rename" data-id="' + esc(cat.id) + '" aria-pressed="' + (catRenaming ? "true" : "false") + '" aria-label="' + esc("Rename items in " + cat.name) + '">✎</button></div>' +
         '<div class="b-prog" aria-hidden="true"><span style="width:' + frac + '%"></span></div>' +
         '<div class="b-card-body" id="b-body-' + esc(cat.id) + '"' + (open ? "" : ' aria-hidden="true" inert') + '><div class="b-card-inner">' +
+        (catRenaming ? '<p class="line-edit-note">Tap a name to rename it.</p>' : "") +
         budgetTrendBtn("env", cat.id);
       if (savGroup) {
         html += '<p class="sav-count-h"><button type="button" class="sav-count-toggle" data-act="sav-count-toggle" aria-expanded="' + (savOpen ? "true" : "false") + '" aria-controls="sav-count-col" aria-label="' + esc(savCountLabel(savOpen)) + '"><span class="sav-count-chev" aria-hidden="true">›</span></button>Count towards retirement savings ' +
@@ -5036,7 +5115,7 @@
           : /401/.test(String(line.name || "").toLowerCase()) ? "k401"
           : "";
         var hint = lineIsStarterHint(month, cat, line);
-        if (hint && !hinted) {
+        if (hint && !hinted && !catRenaming) {
           html += '<p class="line-edit-note">Tap a name or amount to edit it.</p>';
           hinted = true;
         }
@@ -5069,7 +5148,7 @@
     }
     html += '<button class="add-category-btn" type="button" data-act="add-category">+ Add category</button>';
     html += '<div class="budget-foot"><button class="add-category-btn rearrange-btn" type="button" data-act="open-reorder">Rearrange</button>' +
-      helpQ("Tap a line’s name or assigned amount to change it. Hold an envelope’s name to edit it. Rearrange, at the bottom, reorders envelopes and moves lines between them. Stamp rule: income > 0 and leftover exactly $0. On an empty month, copy last month’s assigned dollars and paychecks. Spending never copies.") +
+      helpQ("The pencil on a group lets you rename its items in place. Tap a line’s name or assigned amount to change it. Hold an envelope’s name to edit it. Rearrange, at the bottom, reorders envelopes and moves lines between them. Stamp rule: income > 0 and leftover exactly $0. On an empty month, copy last month’s assigned dollars and paychecks. Spending never copies.") +
       "</div>";
     html += '<button class="start-fresh" type="button" data-act="start-fresh">Start fresh</button>';
     return html;
@@ -21807,7 +21886,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   }
 
   /* V37.5.14 Profile › Data: Excel, PDF report, full backup / restore (all local) ---- */
-  var APP_VERSION = "37.5.184";
+  var APP_VERSION = "37.5.185";
   /* Feedback is a plain mailto: the user's own email app sends it; nothing is tracked or sent by the app. */
   function feedbackMailto() {
     var body = "What were you doing?\n\n\nWhat happened?\n\n\nWhat did you expect?\n\n";
@@ -25462,9 +25541,22 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       state.stmtFull[sk] = !state.stmtFull[sk];
       saveState();
       render();
+    } else if (act === "budget-rename") {
+      var renameId = actEl.getAttribute("data-id") || "";
+      var openField = document.querySelector("[data-act='budget-rename-input']");
+      if (openField && openField.dataset.renameDone !== "1") commitBudgetRename(openField, openField.dataset.revert === "1" ? "revert" : "save");
+      budgetRenameCard = budgetRenameCard === renameId ? "" : renameId;
+      if (budgetRenameCard && !budgetAllOpen()) budgetCardOpen = renameId;
+      if (budgetRenameCard === "income") state.budgetIncomeOpen = true;
+      render();
+      return;
     } else if (act === "toggle-budget-card") {
-      if (budgetAllOpen()) return;
       var cardId = actEl.getAttribute("data-id") || "";
+      if (budgetRenameCard === cardId) {
+        budgetRenameCard = "";
+        if (budgetAllOpen()) { render(); return; }
+      }
+      if (budgetAllOpen()) return;
       budgetCardOpen = budgetCardOpen === cardId ? "" : cardId;
       state.budgetIncomeOpen = budgetCardOpen === "income";
       budgetPaintCards();
@@ -25799,6 +25891,11 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
         '<input type="hidden" name="categoryId" value="' + esc(actEl.getAttribute("data-id")) + '">',
         "save-new-line");
     } else if (act === "edit-line-item") {
+      var renameCard = actEl.closest && actEl.closest(".b-card");
+      if (budgetRenameCard && renameCard && renameCard.getAttribute("data-card") === budgetRenameCard && actEl.classList.contains("line-name")) {
+        beginLineRename(actEl);
+        return;
+      }
       var found = findLine(month, actEl.getAttribute("data-id"));
       if (!found) return;
       var lineFlat = isFlat(found.cat);
@@ -25895,6 +25992,10 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     } else if (act === "income-mismatch") {
       openIncomeMismatch(month, actEl.getAttribute("data-id") || "");
     } else if (act === "income-item") {
+      if (budgetRenameCard === "income" && actEl.classList.contains("line-name")) {
+        beginLineRename(actEl);
+        return;
+      }
       openIncomeItem(month, actEl.getAttribute("data-id") || "");
     } else if (act === "income-plan-edit") {
       openIncomeItem(month, actEl.getAttribute("data-id") || "", { editPlan: true });
@@ -26043,8 +26144,19 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
 
   document.addEventListener("focusout", function (e) {
     var el = e.target;
-    if (!el || !el.getAttribute || el.getAttribute("data-act") !== "line-inline") return;
+    if (!el || !el.getAttribute) return;
+    if (el.getAttribute("data-act") === "budget-rename-input") {
+      commitBudgetRename(el, el.dataset.revert === "1" ? "revert" : "save");
+      return;
+    }
+    if (el.getAttribute("data-act") !== "line-inline") return;
     commitLineInline(el);
+  });
+  document.addEventListener("keydown", function (e) {
+    var el = e.target;
+    if (!el || !el.getAttribute || el.getAttribute("data-act") !== "budget-rename-input") return;
+    if (e.key === "Escape") { e.preventDefault(); el.dataset.revert = "1"; commitBudgetRename(el, "revert"); }
+    else if (e.key === "Enter") { e.preventDefault(); commitBudgetRename(el, "save"); }
   });
   function handleSubmit(event) {
     var form = event.target.closest("form[data-act]");
