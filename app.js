@@ -7037,7 +7037,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   }
   function fiHeadlineText(pack) {
     var m = pack.model;
-    return m.years == null ? "FI isn’t reached on these inputs" : (m.years < 0.08 ? "FI now · " + m.year : "FI at " + Math.round(m.age) + " · " + m.year);
+    return m.years == null ? "Isn’t reached on these inputs" : (m.years < 0.08 ? "FI now · " + m.year : "FI at " + Math.round(m.age) + " · " + m.year);
   }
   function fiLiveInner(pack) {
     var m = pack.model;
@@ -7050,7 +7050,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     var nwLine = pts.map(function (p, i) { return x(i).toFixed(1) + "," + y(p.nw).toFixed(1); }).join(" ");
     var tgt = pts.map(function (p, i) { return x(i).toFixed(1) + "," + y(p.target).toFixed(1); }).join(" ");
     return '<p class="plain-line" id="fi-sooner">' + esc(sooner) + "</p>" +
-      '<svg class="roth-chart" id="fi-chart" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="Investable net worth and the FI target">' +
+      '<svg class="roth-chart" id="fi-chart" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="Investable net worth and the financial independence target">' +
       '<polyline points="' + tgt + '" fill="none" stroke="var(--gold)" stroke-width="2.5"/>' +
       '<polyline points="' + nwLine + '" fill="none" stroke="var(--moss)" stroke-width="2.5"/>' +
       '<text x="' + pad + '" y="' + (H - 6) + '" font-size="11" fill="currentColor">' + (pts[0] ? pts[0].year : "") + "</text>" +
@@ -7061,7 +7061,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     if (!window.GradeMath || !window.GradeMath.fiDate) return "";
     var pack = fiModel();
     var inp = pack.inp;
-    var help = "FI target = yearly spending in today’s dollars ÷ the withdrawal rate. Investable net worth grows at the real rate, (1 + growth) ÷ (1 + inflation) − 1. Each year the savings (take-home × savings rate, today’s dollars) are added.\n\n" +
+    var help = "Financial independence (FI) is when your investments could cover your spending, so work becomes optional. The target is yearly spending in today’s dollars ÷ the withdrawal rate. Investable net worth grows at the real rate, (1 + growth) ÷ (1 + inflation) − 1. Each year the savings (take-home × savings rate, today’s dollars) are added.\n\n" +
       "Years = the time until investable net worth reaches the target. The age and calendar year use that count. “+1% saved” runs the same formula with the savings rate one point higher and subtracts the two timelines.\n\n" +
       "The chart is both lines in today’s dollars. This is a calculator. It is not a recommendation.";
     var spendMax = Math.max(250000, Math.ceil(inp.spend / 10000) * 10000);
@@ -7071,8 +7071,9 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       return '<label class="dash-in">' + label + (sample ? ' <span class="caption">Sample</span>' : "") +
         '<input data-fi-num="' + key + '"' + extra + ' type="text" value="' + esc(shown) + '"></label>';
     }
-    return '<section class="dash-card" id="dash-fi"><p class="dash-k">FI date ' + helpQ(help) + "</p>" +
+    return '<section class="dash-card" id="dash-fi"><p class="dash-k">Financial independence (FI) date ' + helpQ(help) + "</p>" +
       '<p class="dash-big" id="fi-headline">' + esc(fiHeadlineText(pack)) + "</p>" +
+      '<p class="plain-line">When your investments could cover your spending, so work becomes optional.</p>' +
       '<div id="fi-live">' + fiLiveInner(pack) + "</div>" +
       '<label class="fi-slide">Savings rate <b class="fi-val" data-fi-val="rate">' + inp.ratePct + '%</b>' +
       '<input type="range" min="0" max="60" step="1" data-fi="rate" value="' + inp.ratePct + '"></label>' +
@@ -7185,7 +7186,11 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       h += '<div class="dash-rrow"><div class="dash-rrow-top"><span><strong>My number</strong></span><span class="mono dash-mynum-v">' + moneyWhole(R.myNumber) + "</span></div>" +
         '<p class="caption">You have ' + moneyWhole(R.inv.balance) + " · on track needs " + moneyWhole(R.onTrackNeed) + " by Dec 31, " + R.onTrackYear + "</p></div>";
       h += '<p class="plain-line">' + (R.status === "short" ? "At your current pace you’d fall short of what you need to retire at " + I.retireAge + "." : "At your current pace you’re on track to retire at " + I.retireAge + ".") + "</p>";
-    } else h += '<p class="plain-line">How much you need saved to retire, and whether you’re on pace.</p>';
+    } else {
+      /* Folded cards keep one headline. Without age or spending, that headline is the prompt, not the Details button. */
+      h += '<p class="dash-big">Add your age</p>';
+      h += '<p class="plain-line">Your number shows once your age and yearly spending are in.</p>';
+    }
     h += '<button type="button" class="dash-go" data-dash="ret-toggle" aria-expanded="' + !!dashRetOpen + '">' + (dashRetOpen ? "Hide details ▴" : "Details ▾") + "</button>";
     if (!dashRetOpen) return h + "</section>";
     h += '<div class="dash-ins">' +
@@ -23575,9 +23580,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       var run = document.createElement("div");
       run.id = "season-santa"; run.className = "season-santa"; run.setAttribute("aria-hidden", "true");
       run.innerHTML = SANTA_SVG;
-      /* Start the flight under the sticky month bar so the header never clips the sleigh. */
-      var bar = document.getElementById("month-bar");
-      run.style.top = ((bar ? bar.offsetHeight : 72) + 8) + "px";
+      /* Stay in the month bar’s top band so the flight never crosses the mode toggle or the title. */
       phone.appendChild(run);
       setTimeout(function () { if (run.parentNode) run.parentNode.removeChild(run); }, 9000);
     }

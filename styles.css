@@ -6292,16 +6292,16 @@ body.night .season-strip-dec { border-top-color: rgba(180, 210, 190, 0.28); back
 /* The flake is drawn light so it reads on a dark bar. On the light December strip, use a quiet spruce so it still shows. */
 .season-acc.s-flake path { stroke: #2f5648; stroke-width: 1.7; }
 body.night .season-acc.s-flake path { stroke: #F4F7F8; stroke-width: 1.3; }
-.season-santa { position: absolute; top: 88px; left: 0; width: 132px; height: 62px; pointer-events: none; z-index: 4; animation: santa-cross 8s linear both; }
+.season-santa { position: absolute; top: 2px; left: 0; width: 58px; height: 22px; pointer-events: none; z-index: 31; opacity: 0.92; animation: santa-cross 8s linear both; }
 .phone:not(.season-dec) .season-santa,
 .phone:has(#modal:not([hidden])) .season-santa { display: none; }
 .season-santa svg { width: 100%; height: 100%; display: block; }
-@keyframes santa-cross { from { transform: translateX(-160px); } to { transform: translateX(420px); } }
+@keyframes santa-cross { from { transform: translateX(-70px); } to { transform: translateX(400px); } }
 .season-santa svg, .season-santa .sleigh-spark { animation: santa-bob 1.8s ease-in-out infinite; }
 @keyframes santa-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
-.sleigh-spark { position: absolute; left: -12px; bottom: 8px; width: 7px; height: 7px; background: #8E1C24; clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); }
-.sleigh-spark.b { left: -20px; bottom: 18px; width: 5px; height: 5px; }
-.sleigh-spark.c { left: -6px; bottom: 22px; width: 4px; height: 4px; }
+.sleigh-spark { position: absolute; left: -6px; bottom: 2px; width: 4px; height: 4px; background: #8E1C24; clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); }
+.sleigh-spark.b { left: -10px; bottom: 7px; width: 3px; height: 3px; }
+.sleigh-spark.c { left: -2px; bottom: 9px; width: 3px; height: 3px; }
 body.fx-paused .season-santa { animation-play-state: paused; }
 @media (prefers-reduced-motion: reduce) {
   .season-santa svg, .season-santa .sleigh-spark { animation: none; }

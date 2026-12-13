@@ -127,7 +127,7 @@ const SEED = `(() => {
     await shot("roth-spend-150.png");
     await openCard("dash-fi");
     const fiHead = await ev(`document.getElementById('fi-headline').innerText`);
-    if (!/FI at|FI now|isn’t reached/.test(fiHead)) fail.push("fi headline " + fiHead);
+    if (!/FI at|FI now|isn’t reached/i.test(fiHead)) fail.push("fi headline " + fiHead);
     const fiFields = await ev(`(() => {
       const nw = document.querySelector("[data-fi-num=investable]");
       const income = document.querySelector("[data-fi-num=income]");
