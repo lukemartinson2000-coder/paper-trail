@@ -5734,6 +5734,12 @@ input.money-fixed{width:100%;max-width:100%;box-sizing:border-box;font-variant-n
 .fridge-card .fc-big { font-size: calc(30px * var(--fs-scale-lg)); font-weight: 700; color: var(--moss); line-height: 1; }
 .fridge-card .fc-note { margin: 4px 0 0; text-align: right; font-size: calc(12px * var(--fs-scale)); color: var(--muted); }
 .wrap-slide[data-slide="q-close"] h2 { margin-bottom: 4px; }
+.wrap-life { list-style: none; margin: 18px 0 0; padding: 0; }
+.wrap-life li { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 12px 0; border-top: 1px solid var(--rule); }
+.wrap-life .lbl { font: 650 calc(15px * var(--fs-scale)) var(--ui); color: var(--ink); }
+.wrap-life .val { display: flex; flex-direction: column; align-items: flex-end; min-width: 0; }
+.wrap-life .mono { font-size: calc(22px * var(--fs-scale)); font-weight: 700; font-variant-numeric: tabular-nums; }
+.wrap-life .note { font-size: calc(12px * var(--fs-scale)); color: var(--muted); }
 @media (max-width: 370px) {
   .fridge-card { padding: 16px 14px 14px; }
   .fridge-card .fc-weeks { gap: 3px; }

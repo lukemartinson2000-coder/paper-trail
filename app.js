@@ -3137,7 +3137,8 @@
       onboarding: { status: "done", skipped: {} },
       recurring: [],
       recurringPending: [],
-      wrapReady: {}
+      wrapReady: {},
+      trailStarted: null
     };
   }
 
@@ -3519,6 +3520,12 @@
       }
       parsed.wrapCadence = "year";
       if (!parsed.wrapReady || typeof parsed.wrapReady !== "object" || Array.isArray(parsed.wrapReady)) parsed.wrapReady = {};
+      var started = deriveTrailStarted(parsed);
+      if (!parsed.trailStarted || !(Number(parsed.trailStarted.year) >= 2000)) {
+        if (started) parsed.trailStarted = { year: started.year, month: started.month };
+      } else {
+        parsed.trailStarted = { year: Number(parsed.trailStarted.year), month: Math.min(12, Math.max(1, Number(parsed.trailStarted.month) || 1)) };
+      }
       if (!parsed.merchantRules || typeof parsed.merchantRules !== "object" || Array.isArray(parsed.merchantRules)) {
         parsed.merchantRules = {};
       }
@@ -3609,6 +3616,10 @@
 
   function saveState() {
     addedAutoCache = {};
+    if (state && (!state.trailStarted || !(Number(state.trailStarted.year) >= 2000))) {
+      var startedNow = deriveTrailStarted(state);
+      if (startedNow) state.trailStarted = { year: startedNow.year, month: startedNow.month };
+    }
     try { noteWeekActivity(); } catch (e) {}
     try {
       if (loadFailure) {
@@ -11100,6 +11111,95 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     }
     return { earned: n, total: 12, cells: cells };
   }
+  /* A month the EveryDollar import filled in. Hand-built months have no importedFrom. */
+  function trailMonthImported(m) { return !!(m && m.importedFrom); }
+  function trailMonthBudgeted(m) {
+    if (!m || trailMonthImported(m)) return false;
+    if ((m.incomes || []).some(function (i) { return !i.autoCopy && (Number(i.amount) || 0) > 0; })) return true;
+    if ((m.categories || []).some(function (c) {
+      return (c.lines || []).some(function (l) { return l.system !== "checking" && !l.autoCopy && (Number(l.assigned) || 0) > 0; });
+    })) return true;
+    return (m.transactions || []).some(function (t) { return t && !(t.source && /^ed-/.test(String(t.source))); });
+  }
+  /* First in-app budget month. Imports never set this. Books that only have imports fall back to January 2026. */
+  function deriveTrailStarted(book) {
+    book = book || state;
+    if (!book) return null;
+    var best = null;
+    Object.keys(book.months || {}).forEach(function (k) {
+      var m = book.months[k];
+      if (!trailMonthBudgeted(m)) return;
+      var stamp = Number(m.year) * 12 + Number(m.month);
+      if (!best || stamp < best.stamp) best = { year: Number(m.year), month: Number(m.month), stamp: stamp };
+    });
+    if (best) return { year: best.year, month: best.month };
+    var imported = Object.keys(book.months || {}).some(function (k) { return trailMonthImported(book.months[k]); });
+    return imported ? { year: 2026, month: 1 } : null;
+  }
+  function trailStarted() {
+    var s = state && state.trailStarted;
+    if (s && Number(s.year) >= 2000) return { year: Number(s.year), month: Math.min(12, Math.max(1, Number(s.month) || 1)) };
+    return deriveTrailStarted(state);
+  }
+  function trailMonthCounts(m, start, endYear, endMonth) {
+    if (!trailMonthBudgeted(m)) return false;
+    var stamp = Number(m.year) * 12 + Number(m.month);
+    return stamp >= start.year * 12 + start.month && stamp <= endYear * 12 + endMonth;
+  }
+  /* Closing slide from the second Wrapped year on. The first year would only repeat that year's deck. */
+  function lifetimeWrapSlide(year) {
+    var start = trailStarted();
+    if (!start || !(start.year < Number(year))) return null;
+    var end = wrapYearBounds(year);
+    var endMonth = Number(year) === start.year ? Math.max(start.month, end.through) : end.through;
+    var earned = 0, saved = 0, grossN = 0, takeN = 0;
+    var y;
+    for (y = start.year; y <= Number(year); y++) {
+      var gross = statementGrossForYear(y);
+      if (gross != null && gross > 0) { earned += gross; grossN++; }
+      else {
+        var th = 0;
+        Object.keys(state.months || {}).forEach(function (k) {
+          var m = state.months[k];
+          if (!m || Number(m.year) !== y || !trailMonthCounts(m, start, y, y < Number(year) ? 12 : endMonth)) return;
+          th += Number(planMonthSavingsParts(m).takeHome) || 0;
+        });
+        if (th > 0) { earned += th; takeN++; }
+      }
+      Object.keys(state.months || {}).forEach(function (k) {
+        var m = state.months[k];
+        if (!m || Number(m.year) !== y || !trailMonthCounts(m, start, y, y < Number(year) ? 12 : endMonth)) return;
+        saved += Number(planMonthSavingsParts(m).savings) || 0;
+      });
+    }
+    earned = Math.round(earned);
+    saved = Math.max(0, Math.round(saved));
+    var earnLabel = grossN && takeN ? "gross and take-home" : (grossN ? "gross" : "take-home");
+    var rows = [
+      { label: "Earned", value: earned, kind: "money", note: earnLabel },
+      { label: "Saved", value: saved, kind: "money", note: "on Budget" }
+    ];
+    var nw = lifetimeNetWorthChange(start.year, Number(year));
+    if (nw) rows.push({ label: "Net worth", value: nw.change, kind: "signed", note: nw.from + " to " + nw.to });
+    var span = start.year === Number(year) ? String(year) : (start.year + "–" + year);
+    return {
+      id: "lifetime", tidy: true, keepKicker: true,
+      kicker: "Your Paper Trail so far",
+      title: span,
+      sub: "Since you started in " + start.year,
+      lifetimeRows: rows,
+      help: "Counted from the first month budgeted in Paper Trail (" + MONTH_NAMES[start.month - 1] + " " + start.year + "). Months brought in from another app are left out, and so are Income statement and net worth years before " + start.year + ".\n\nEarned is gross pay on the Income statement when that year has it. When a year has no gross, that year uses take-home from Budget paychecks, and the line says so.\n\nSaved is the savings and retirement lines funded on Budget, the same dollars as the savings rate, added across those months.\n\nNet worth change is the latest net worth minus net worth in " + start.year + ". If " + start.year + " has no net worth entry, that number is left off."
+    };
+  }
+  function lifetimeNetWorthChange(startYear, endYear) {
+    if (!state || !state.worth || worthBlank(startYear)) return null;
+    var years = (state.worth.years || []).map(Number).filter(function (y) {
+      return y >= startYear && y <= endYear && !worthBlank(y);
+    }).sort(function (a, b) { return a - b; });
+    if (years.indexOf(startYear) < 0) return null;
+    var latest = years[years.length - 1];
+    return { from: startYear, to: latest, change: Math.round(worthTotals(latest).equity - worthTotals(startYear).equity) };
+  }
   /* Spotify-style year recap. One number and one line per slide. Building-it is not its own slide;
    * contributions vs growth stays as "Money making money". */
   function annualSpotifySlides(facts, month) {
@@ -11188,6 +11288,8 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     });
     var cmp = compareWrapSlides(month).filter(function (sl) { return sl.id === "cmp-nw"; })[0];
     if (cmp) { cmp.keepKicker = true; slides.push(cmp); }
+    var life = lifetimeWrapSlide(year);
+    if (life) slides.push(life);
     var topCat = cats[0] ? cats[0].name : (facts.categoryName || "—");
     slides.push({ id: "close", tidy: true, keepKicker: true, kicker: "Your card", title: year + " on paper", sub: "",
       shareCard: { persona: persona.label, topCat: topCat, rate: facts.savingsRate, saved: saved, txs: txN },
@@ -11299,6 +11401,11 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       (slide.help ? helpQ(slide.help) : "") + "</p>" +
       wrapHeadlineHtml(slide);
     if (slide.sub) html += '<p class="line wrap-sub">' + esc(slide.sub) + "</p>";
+    if (slide.lifetimeRows && slide.lifetimeRows.length) {
+      html += '<ul class="wrap-life">' + slide.lifetimeRows.map(function (row) {
+        return '<li><span class="lbl">' + esc(row.label) + '</span><span class="val"><span class="mono">' + wrapCountSpan({ value: row.value, kind: row.kind || "money" }) + '</span><span class="note">' + esc(row.note || "") + "</span></span></li>";
+      }).join("") + "</ul>";
+    }
     if (slide.example) html += '<p class="wrap-example">' + esc(slide.example) + "</p>";
     if (slide.miniBars) html += wrapMiniBarsHtml(slide.miniBars);
     if (slide.gauges && slide.gauges.length) html += wrapGaugesHtml(slide.gauges);
@@ -21886,7 +21993,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   }
 
   /* V37.5.14 Profile › Data: Excel, PDF report, full backup / restore (all local) ---- */
-  var APP_VERSION = "37.5.185";
+  var APP_VERSION = "37.5.186";
   /* Feedback is a plain mailto: the user's own email app sends it; nothing is tracked or sent by the app. */
   function feedbackMailto() {
     var body = "What were you doing?\n\n\nWhat happened?\n\n\nWhat did you expect?\n\n";
