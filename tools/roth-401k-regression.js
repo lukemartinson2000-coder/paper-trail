@@ -121,10 +121,24 @@ const SEED = `(() => {
     await openCard("dash-roth");
     const head2 = await ev(`(document.getElementById('roth-headline') || {}).innerText || ''`);
     if (!head2 || head2 === head) fail.push("roth headline did not move: " + head2);
+    const spendShown = await ev(`(document.querySelector('[data-roth=spend]') || {}).value || ''`);
+    if (spendShown !== "$150,000") fail.push("roth spend did not format " + spendShown);
+    if (/\$[\d,]+\.\d/.test(head2)) fail.push("cents in roth headline " + head2);
     await shot("roth-spend-150.png");
     await openCard("dash-fi");
     const fiHead = await ev(`document.getElementById('fi-headline').innerText`);
     if (!/FI at|FI now|isn’t reached/.test(fiHead)) fail.push("fi headline " + fiHead);
+    const fiFields = await ev(`(() => {
+      const nw = document.querySelector("[data-fi-num=investable]");
+      const income = document.querySelector("[data-fi-num=income]");
+      const age = document.querySelector("[data-fi-num=ageNow]");
+      const swr = document.querySelector("[data-fi-num=swrPct]");
+      return { nw: nw && nw.value, income: income && income.value, age: age && age.value, swr: swr && swr.value, mode: nw && nw.getAttribute("inputmode") };
+    })()`);
+    console.log("fi-fields", JSON.stringify(fiFields));
+    if (!fiFields || !/^\$\d{1,3}(,\d{3})*$/.test(fiFields.nw) || !/^\$\d{1,3}(,\d{3})*$/.test(fiFields.income)) fail.push("fi money fields " + JSON.stringify(fiFields));
+    if (fiFields && fiFields.mode !== "numeric") fail.push("fi keypad");
+    if (fiFields && (/\$/.test(String(fiFields.age)) || /\$/.test(String(fiFields.swr)))) fail.push("fi age or percent formatted as money");
     await shot("fi-default.png");
     await ev(`(() => { const el = document.querySelector('[data-fi=rate]'); el.value = String(Math.min(60, Number(el.value) + 10)); el.dispatchEvent(new Event('input', { bubbles: true })); })()`);
     await sleep(200);
@@ -136,6 +150,18 @@ const SEED = `(() => {
     const buyText = await ev(`document.getElementById('dash-buy').innerText`);
     if (!/Buying pulls ahead|Renting stays ahead/.test(buyHead)) fail.push("buy headline " + buyHead);
     if (!/monthly cost to own/i.test(buyText) || !/10-year net worth/i.test(buyText)) fail.push("buy sections missing :: " + buyText.slice(0, 400).replace(/\s+/g, " "));
+    if (/\$[\d,]+\.\d/.test(buyText)) fail.push("cents on buy card");
+    const buyFields = await ev(`(() => {
+      const price = document.querySelector("[data-buy=price]");
+      const down = document.querySelector("[data-buy=down]");
+      const rent = document.querySelector("[data-buy=rent]");
+      const rate = document.querySelector("[data-buy=ratePct]");
+      return { price: price && price.value, down: down && down.value, rent: rent && rent.value, rate: rate && rate.value, mode: price && price.getAttribute("inputmode") };
+    })()`);
+    console.log("buy-fields", JSON.stringify(buyFields));
+    if (!buyFields || !/^\$\d{1,3}(,\d{3})*$/.test(buyFields.price) || !/^\$\d{1,3}(,\d{3})*$/.test(buyFields.down) || !/^\$\d{1,3}(,\d{3})*$/.test(buyFields.rent)) fail.push("buy money fields " + JSON.stringify(buyFields));
+    if (buyFields && buyFields.mode !== "numeric") fail.push("buy keypad " + JSON.stringify(buyFields));
+    if (buyFields && /\$/.test(String(buyFields.rate))) fail.push("buy rate formatted as money");
     await shot("buy-default.png");
     await ev(`document.querySelector('#dash-buy .help-q').click()`);
     await sleep(200);

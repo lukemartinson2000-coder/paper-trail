@@ -174,6 +174,20 @@ function seed(theme) {
     await sleep(250);
     await ev(`(() => { const s = document.getElementById("screen"); const c = document.getElementById("dash-ret"); s.scrollTop = Math.max(0, c.offsetTop - 8); })()`);
     await shot("calc-tab-retirement-open.png");
+    const retMoney = await ev(`(() => {
+      const spend = document.querySelector("[data-dashmoney=spend]");
+      const age = document.querySelector("[data-dashnum=retireAge]");
+      const pct = document.querySelector("[data-dashpct]");
+      const card = document.getElementById("dash-ret").innerText;
+      return { spend: spend && spend.value, mode: spend && spend.getAttribute("inputmode"), age: age && age.value, pct: pct && pct.value, cents: /\\$[\\d,]+\\.\\d/.test(card) };
+    })()`);
+    console.log("ret-money", JSON.stringify(retMoney));
+    if (!retMoney || !/^\$\d{1,3}(,\d{3})*$/.test(retMoney.spend)) fail.push("retirement spend format " + JSON.stringify(retMoney));
+    if (!retMoney || retMoney.mode !== "numeric") fail.push("retirement spend keypad " + JSON.stringify(retMoney));
+    if (retMoney && (/\$/.test(retMoney.age) || /\$/.test(retMoney.pct))) fail.push("age or percent formatted as money " + JSON.stringify(retMoney));
+    if (retMoney && retMoney.cents) fail.push("cents on retirement card");
+    await ev(`(() => { const s = document.getElementById("screen"); const el = document.querySelector("[data-dashmoney=spend]"); s.scrollTop += el.getBoundingClientRect().top - 230; })()`);
+    await shot("calc-inputs-retirement.png");
 
     await ev(`document.querySelector('#dash-roth [data-dash="fold"]').click()`);
     await sleep(200);
@@ -190,6 +204,48 @@ function seed(theme) {
     if (!clear || clear.gap < 12) fail.push("roth comparison under the tab bar " + JSON.stringify(clear));
     if (!clear || clear.only.join(",") !== "dash-roth") fail.push("more than one calculator open " + JSON.stringify(clear));
     await shot("calc-tab-roth-open.png");
+    const rothMoney = await ev(`(() => {
+      const spend = document.querySelector("[data-roth=spend]");
+      const age = document.querySelector("[data-roth=ageNow]");
+      const pct = document.querySelector("[data-roth=fed]");
+      const card = document.getElementById("dash-roth").innerText;
+      return { spend: spend && spend.value, mode: spend && spend.getAttribute("inputmode"), age: age && age.value, pct: pct && pct.value, cents: /\\$[\\d,]+\\.\\d/.test(card) };
+    })()`);
+    console.log("roth-money", JSON.stringify(rothMoney));
+    if (!rothMoney || !/^\$\d{1,3}(,\d{3})*$/.test(rothMoney.spend)) fail.push("roth spend format " + JSON.stringify(rothMoney));
+    if (rothMoney && (/\$/.test(String(rothMoney.age)) || /\$/.test(String(rothMoney.pct)))) fail.push("roth age or percent formatted as money " + JSON.stringify(rothMoney));
+    if (rothMoney && rothMoney.cents) fail.push("cents on roth card");
+
+    await ev(`document.querySelector('#dash-buy [data-dash="fold"]').click()`);
+    await sleep(250);
+    const buyMoney = await ev(`(() => {
+      const price = document.querySelector("[data-buy=price]");
+      const rate = document.querySelector("[data-buy=ratePct]");
+      const term = document.querySelector("[data-buy=term]");
+      price.focus();
+      price.value = "$450,000";
+      price.dispatchEvent(new Event("input", { bubbles: true }));
+      const pasted = price.value;
+      price.value = "480000";
+      price.dispatchEvent(new Event("input", { bubbles: true }));
+      const typed = price.value;
+      price.blur();
+      return { pasted, typed, rate: rate && rate.value, term: term && term.value, mode: price.getAttribute("inputmode") };
+    })()`);
+    await sleep(350);
+    const buyAfter = await ev(`(() => {
+      const price = document.querySelector("[data-buy=price]");
+      const card = document.getElementById("dash-buy").innerText;
+      return { price: price && price.value, cents: /\\$[\\d,]+\\.\\d/.test(card), saved: (JSON.parse(localStorage.getItem("PaperTrail.preview.v6")).buyRent || {}).price };
+    })()`);
+    console.log("buy-money", JSON.stringify(buyMoney), JSON.stringify(buyAfter));
+    if (!buyMoney || buyMoney.pasted !== "$450,000" || buyMoney.typed !== "$480,000") fail.push("buy price typing " + JSON.stringify(buyMoney));
+    if (!buyMoney || buyMoney.mode !== "numeric") fail.push("buy price keypad");
+    if (buyMoney && (/\$/.test(String(buyMoney.rate)) || /\$/.test(String(buyMoney.term)))) fail.push("buy rate or term formatted as money " + JSON.stringify(buyMoney));
+    if (!buyAfter || buyAfter.price !== "$480,000" || buyAfter.saved !== 480000) fail.push("buy price did not save " + JSON.stringify(buyAfter));
+    if (buyAfter && buyAfter.cents) fail.push("cents on buy card");
+    await ev(`(() => { const s = document.getElementById("screen"); const el = document.querySelector("[data-buy=price]"); s.scrollTop += el.getBoundingClientRect().top - 220; })()`);
+    await shot("calc-inputs-buy.png");
 
     await send("Page.navigate", { url: "about:blank" });
     await sleep(200);
@@ -210,6 +266,14 @@ function seed(theme) {
     const dark = await ev(`document.body.classList.contains("night") && document.querySelector(".tab.active").getAttribute("data-tab") === "calc" && !!document.getElementById("dash-roth")`);
     if (!dark) fail.push("dark calculators did not open");
     await shot("calc-tab-dark.png");
+    await ev(`document.querySelector('#dash-ret [data-dash="fold"]').click()`);
+    await sleep(150);
+    await ev(`document.querySelector('[data-dash="ret-toggle"]').click()`);
+    await sleep(250);
+    await ev(`(() => { const s = document.getElementById("screen"); const el = document.querySelector("[data-dashmoney=spend]"); s.scrollTop += el.getBoundingClientRect().top - 230; })()`);
+    const darkSpend = await ev(`document.querySelector("[data-dashmoney=spend]").value`);
+    if (!/^\$\d{1,3}(,\d{3})*$/.test(darkSpend || "")) fail.push("dark spend format " + darkSpend);
+    await shot("calc-inputs-dark.png");
     await ev(`document.querySelector('[data-tab="budget"]').click()`);
     await sleep(300);
     const flakeDark = await ev(`(() => {

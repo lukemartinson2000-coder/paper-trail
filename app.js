@@ -6934,9 +6934,11 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       "Required minimum distributions start at 75 (born in 2000, SECURE 2.0) from the IRS Uniform Lifetime table. A required distribution above the spending need is taxed and the rest is added to the side account. Roth has no required distribution.\n\n" +
       "When the retirement tax rate matches the rate saved today, the two paths land in the same place. A higher retirement rate, including tax on required distributions, is what puts Roth ahead. A lower retirement rate puts Traditional ahead. Figures are in today’s dollars. This is a calculator. It is not a recommendation.";
     var be = model.breakEven == null ? "" : Math.round(model.breakEven * 1000) / 10;
-    function field(label, key, value, sample) {
+    function field(label, key, value, sample, moneyField) {
+      var shown = moneyField ? formatMoney(Math.round(Number(value) || 0), 0) : String(value);
+      var extra = moneyField ? ' class="mono" data-calc-money="1" inputmode="numeric" autocomplete="off"' : ' inputmode="decimal"';
       return '<label class="dash-in">' + label + (sample ? ' <span class="caption">Sample</span>' : "") +
-        '<input data-roth="' + key + '" inputmode="decimal" type="text" value="' + esc(String(value)) + '"></label>';
+        '<input data-roth="' + key + '"' + extra + ' type="text" value="' + esc(shown) + '"></label>';
     }
     var chips = [65, 75, 85, 95].map(function (age) {
       var row = (model.rows || []).filter(function (r) { return r.age === age; })[0];
@@ -6949,11 +6951,11 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       '<div class="roth-grid">' +
       field("Age", "ageNow", inp.ageNow, inp.sample.age) +
       field("Retire at", "retireAge", inp.retireAge, false) +
-      field("401k a year", "contribution", Math.round(inp.contribution), inp.sample.contrib) +
+      field("401k a year", "contribution", Math.round(inp.contribution), inp.sample.contrib, true) +
       field("Federal %", "fed", inp.fedPct, inp.sample.fed) +
       field("State %", "state", inp.statePct, inp.sample.state) +
-      field("Spending a year", "spend", Math.round(inp.spend), inp.sample.spend) +
-      field("Social Security", "ss", Math.round(inp.ss), inp.sample.ss) +
+      field("Spending a year", "spend", Math.round(inp.spend), inp.sample.spend, true) +
+      field("Social Security", "ss", Math.round(inp.ss), inp.sample.ss, true) +
       field("Growth %", "growth", inp.growthPct, false) +
       field("Inflation %", "infl", inp.inflPct, false) +
       "</div>" +
@@ -7063,9 +7065,11 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       "Years = the time until investable net worth reaches the target. The age and calendar year use that count. “+1% saved” runs the same formula with the savings rate one point higher and subtracts the two timelines.\n\n" +
       "The chart is both lines in today’s dollars. This is a calculator. It is not a recommendation.";
     var spendMax = Math.max(250000, Math.ceil(inp.spend / 10000) * 10000);
-    function num(label, key, value, sample) {
+    function num(label, key, value, sample, moneyField) {
+      var shown = moneyField ? formatMoney(Math.round(Number(value) || 0), 0) : String(value);
+      var extra = moneyField ? ' class="mono" data-calc-money="1" inputmode="numeric" autocomplete="off"' : ' inputmode="decimal"';
       return '<label class="dash-in">' + label + (sample ? ' <span class="caption">Sample</span>' : "") +
-        '<input data-fi-num="' + key + '" inputmode="decimal" type="text" value="' + esc(String(value)) + '"></label>';
+        '<input data-fi-num="' + key + '"' + extra + ' type="text" value="' + esc(shown) + '"></label>';
     }
     return '<section class="dash-card" id="dash-fi"><p class="dash-k">FI date ' + helpQ(help) + "</p>" +
       '<p class="dash-big" id="fi-headline">' + esc(fiHeadlineText(pack)) + "</p>" +
@@ -7075,8 +7079,8 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       '<label class="fi-slide">Spending a year <b class="fi-val" data-fi-val="spend">' + moneyWhole(inp.spend) + "</b>" +
       '<input type="range" min="20000" max="' + spendMax + '" step="5000" data-fi="spend" value="' + inp.spend + '"></label>' +
       '<div class="roth-grid">' +
-      num("Investable", "investable", Math.round(inp.investable), inp.sample.nw) +
-      num("Take-home a year", "income", Math.round(inp.income), inp.sample.income) +
+      num("Investable", "investable", Math.round(inp.investable), inp.sample.nw, true) +
+      num("Take-home a year", "income", Math.round(inp.income), inp.sample.income, true) +
       num("Age", "ageNow", inp.ageNow, inp.sample.age) +
       num("Withdrawal %", "swrPct", inp.swrPct, false) +
       num("Growth %", "growthPct", inp.growthPct, false) +
@@ -7121,9 +7125,11 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       "The 10-year comparison starts from the same investable balance. Buying moves the down payment into the house. Each year the home appreciates, the loan balance falls, and tax and upkeep follow the home’s value. Selling costs come off the home at the end of the comparison.\n\n" +
       "Rent grows each year. The gap between the year’s cost to own and the year’s rent is invested by the path that spends less, at the investment growth rate. The first year the buy path’s net worth is higher is the year buying pulls ahead.\n\n" +
       "This is a calculator. It is not a recommendation.";
-    function num(label, key, value, sample) {
+    function num(label, key, value, sample, moneyField) {
+      var shown = moneyField ? formatMoney(Math.round(Number(value) || 0), 0) : String(value);
+      var extra = moneyField ? ' class="mono" data-calc-money="1" inputmode="numeric" autocomplete="off"' : ' inputmode="decimal"';
       return '<label class="dash-in">' + label + (sample ? ' <span class="caption">Sample</span>' : "") +
-        '<input data-buy="' + key + '" inputmode="decimal" type="text" value="' + esc(String(value)) + '"></label>';
+        '<input data-buy="' + key + '"' + extra + ' type="text" value="' + esc(shown) + '"></label>';
     }
     var last = m.series[m.series.length - 1] || { buy: 0, rent: 0 };
     var max = 1;
@@ -7151,21 +7157,21 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       '<text x="' + (W - pad) + '" y="' + (H - 6) + '" text-anchor="end" font-size="11" fill="currentColor">10</text></svg>' +
       '<p class="roth-legend"><i class="swatch moss"></i> Buy <i class="swatch berry"></i> Rent and invest</p></div>' +
       '<div class="roth-grid">' +
-      num("Home price", "price", Math.round(inp.price), inp.sample.price) +
-      num("Down payment", "down", Math.round(inp.down), inp.sample.down) +
+      num("Home price", "price", Math.round(inp.price), inp.sample.price, true) +
+      num("Down payment", "down", Math.round(inp.down), inp.sample.down, true) +
       num("Rate %", "ratePct", inp.ratePct, false) +
       num("Term years", "term", inp.term, false) +
       num("Property tax %", "taxPct", inp.taxPct, false) +
-      num("Insurance a year", "insurance", Math.round(inp.insurance), false) +
-      num("HOA a month", "hoa", Math.round(inp.hoa), false) +
+      num("Insurance a year", "insurance", Math.round(inp.insurance), false, true) +
+      num("HOA a month", "hoa", Math.round(inp.hoa), false, true) +
       num("Upkeep %", "maintPct", inp.maintPct, false) +
       num("Home growth %", "appPct", inp.appPct, false) +
-      num("Rent a month", "rent", Math.round(inp.rent), inp.sample.rent) +
+      num("Rent a month", "rent", Math.round(inp.rent), inp.sample.rent, true) +
       num("Rent growth %", "rentG", inp.rentG, false) +
       num("Invest growth %", "investPct", inp.investPct, false) +
       num("Selling costs %", "sellPct", inp.sellPct, false) +
-      num("Investable", "investable", Math.round(inp.investable), false) +
-      num("Take-home a month", "takeHome", Math.round(inp.takeHome), false) +
+      num("Investable", "investable", Math.round(inp.investable), false, true) +
+      num("Take-home a month", "takeHome", Math.round(inp.takeHome), false, true) +
       "</div></section>";
   }
   /* Same inputs Wrapped and FI already read (age, retire age, spending, inflation, return). */
@@ -7769,6 +7775,82 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     dashApplyFolds(document.getElementById("calc"));
     dashCollapseEstDom();
     dashHoldHeader(sum, before);
+  }, true);
+  /* Calculator money fields stay whole dollars: $100,000 while typing, including a pasted $ or commas. */
+  function parseCalcMoney(raw) {
+    var s = String(raw == null ? "" : raw).replace(/[$,\s]/g, "");
+    if (!s) return null;
+    var dot = s.indexOf(".");
+    if (dot >= 0) s = s.slice(0, dot);
+    s = s.replace(/\D/g, "");
+    if (!s) return null;
+    var n = parseInt(s, 10);
+    return isFinite(n) ? Math.min(n, 99999999) : null;
+  }
+  function paintCalcMoney(el) {
+    var raw = String(el.value || "");
+    var start = typeof el.selectionStart === "number" ? el.selectionStart : raw.length;
+    var digitsBefore = raw.slice(0, start).replace(/\D/g, "").length;
+    var n = parseCalcMoney(raw);
+    var next = n == null ? "" : formatMoney(n, 0);
+    if (el.value === next) return n;
+    el.dataset.calcPaint = "1";
+    el.value = next;
+    el.dataset.calcPaint = "";
+    var pos = next.length;
+    if (n != null && digitsBefore > 0) {
+      var seen = 0;
+      for (var i = 0; i < next.length; i++) {
+        if (/\d/.test(next.charAt(i))) {
+          seen++;
+          if (seen >= digitsBefore) { pos = i + 1; break; }
+        }
+      }
+    } else pos = 0;
+    try { if (document.activeElement === el && el.setSelectionRange) el.setSelectionRange(pos, pos); } catch (e) {}
+    return n;
+  }
+  function storeCalcMoney(t) {
+    var n = parseCalcMoney(t.value);
+    if (t.getAttribute("data-buy")) {
+      state.buyRent = state.buyRent || {};
+      state.buyRent[t.getAttribute("data-buy")] = n;
+      return "dash-buy";
+    }
+    if (t.getAttribute("data-fi-num")) {
+      state.fiCalc = state.fiCalc || {};
+      state.fiCalc[t.getAttribute("data-fi-num")] = n;
+      return "dash-fi";
+    }
+    if (t.getAttribute("data-roth")) {
+      state.roth401k = state.roth401k || {};
+      state.roth401k[t.getAttribute("data-roth")] = n;
+      return "dash-roth";
+    }
+    return "";
+  }
+  document.addEventListener("input", function (e) {
+    var t = e.target;
+    if (!t || !t.getAttribute || t.getAttribute("data-calc-money") !== "1" || t.dataset.calcPaint === "1") return;
+    paintCalcMoney(t);
+    storeCalcMoney(t);
+    try { saveState(); } catch (err) {}
+  }, true);
+  document.addEventListener("focusin", function (e) {
+    var t = e.target;
+    if (!t || !t.getAttribute || t.getAttribute("data-calc-money") !== "1") return;
+    t.dataset.calcStart = t.value;
+  }, true);
+  /* Refresh the results when the field loses focus. Typing keeps the $ and commas without a re-render. */
+  document.addEventListener("focusout", function (e) {
+    var t = e.target;
+    if (!t || !t.getAttribute || t.getAttribute("data-calc-money") !== "1") return;
+    paintCalcMoney(t);
+    if (t.dataset.calcStart === t.value) return;
+    var card = storeCalcMoney(t);
+    if (card) dashFoldOpen[card] = true;
+    t.dataset.calcStart = t.value;
+    dashRerender();
   }, true);
   document.addEventListener("input", function (e) {
     var t = e.target;
