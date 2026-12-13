@@ -138,33 +138,91 @@ function seedSrc() {
       console.log("look", JSON.stringify(look));
       if (!look || look.mode !== "Remaining") fail.push("mode " + JSON.stringify(look));
       if (look && parseFloat(look.radius) > 8) fail.push("cards still boxed " + look.radius);
-      await shot("remaining-after-light.png");
-      await openBudget("dark");
-      const night = await ev(`document.body.classList.contains("night")`);
-      if (!night) fail.push("dark mode did not apply");
-      await shot("remaining-after-dark.png");
-      for (const pair of [["grove", "A"], ["earth", "B"], ["slate", "C"]]) {
-        await openBudget("light", pair[0]);
-        const on = await ev(`document.body.classList.contains("palette-${pair[0]}")`);
-        if (!on) fail.push("palette " + pair[0] + " not applied");
-        await shot("palette-" + pair[1] + "-light.png");
-        await openBudget("dark", pair[0]);
-        await shot("palette-" + pair[1] + "-dark.png");
+      const pal = await ev(`document.body.className`);
+      if (/palette-/.test(pal || "")) fail.push("palette switcher still on " + pal);
+      async function waitSanta() {
+        for (let i = 0; i < 20; i++) {
+          if (await ev(`!!document.getElementById("season-santa")`)) return true;
+          await sleep(150);
+        }
+        return false;
       }
+      if (!(await waitSanta())) fail.push("sleigh missing on Budget light");
+      await sleep(2400);
+      const budgetLight = await ev(`(() => {
+        const moss = getComputedStyle(document.body).getPropertyValue("--moss").replace(/\\s/g, "");
+        return { santa: !!document.getElementById("season-santa"), moss, night: document.body.classList.contains("night") };
+      })()`);
+      console.log("budget-light", JSON.stringify(budgetLight));
+      if (!budgetLight || budgetLight.moss.indexOf("46,108,106") < 0) fail.push("light moss " + JSON.stringify(budgetLight));
+      await shot("slate-budget-remaining-light.png");
+      await openBudget("dark");
+      if (!(await waitSanta())) fail.push("sleigh missing on Budget dark");
+      await sleep(2400);
+      const budgetDark = await ev(`(() => {
+        const moss = getComputedStyle(document.body).getPropertyValue("--moss").replace(/\\s/g, "");
+        return { santa: !!document.getElementById("season-santa"), moss, night: document.body.classList.contains("night") };
+      })()`);
+      console.log("budget-dark", JSON.stringify(budgetDark));
+      if (!budgetDark || !budgetDark.night || !budgetDark.santa) fail.push("dark budget " + JSON.stringify(budgetDark));
+      if (!budgetDark || budgetDark.moss.indexOf("130,190,180") < 0) fail.push("dark moss " + JSON.stringify(budgetDark));
+      await shot("slate-budget-remaining-dark.png");
+      async function other(tab, name) {
+        await ev(`document.querySelector('[data-tab="${tab}"]').click()`);
+        await sleep(350);
+        const row = await ev(`({ santa: !!document.getElementById("season-santa"), phoneDec: document.getElementById("phone").classList.contains("season-dec"), snow: (document.getElementById("season-fx") || {}).getAttribute && document.getElementById("season-fx").getAttribute("data-kind") })`);
+        console.log(name, JSON.stringify(row));
+        if (!row || row.santa || row.phoneDec) fail.push("sleigh on " + name + " " + JSON.stringify(row));
+        if (!row || row.snow !== "snow") fail.push("snow missing on " + name);
+        await shot(name);
+      }
+      await other("calc", "slate-calculators-dark.png");
+      await other("stats", "slate-dashboard-dark.png");
+      await other("spend", "slate-transactions-dark.png");
+      async function openSplit() {
+        const opened = await ev(`(() => { const b = document.querySelector(".fab-add") || document.querySelector('[data-act="add-spend"]'); if (b) b.click(); return !!b; })()`);
+        await sleep(400);
+        await ev(`(() => { const b = document.querySelector('[data-ed="picker"]'); if (b) b.click(); })()`);
+        await sleep(300);
+        await ev(`(() => { const b = document.querySelector('[data-ed="item"]:not(.on)'); if (b) b.click(); })()`);
+        await sleep(200);
+        await ev(`(() => { const b = document.querySelector('[data-ed="item"]:not(.on)'); if (b) b.click(); })()`);
+        await sleep(200);
+        const picked = await ev(`(() => {
+          const done = document.querySelector('[data-ed="picker-done"]');
+          if (done) done.click();
+          return { on: document.querySelectorAll('[data-ed="item"].on').length, lines: document.querySelectorAll(".ed-split-line").length, add: !!document.querySelector('[data-ed="add-split"]') };
+        })()`);
+        await sleep(200);
+        return { opened, picked };
+      }
+      const sheet = await openSplit();
+      console.log("sheet-dark", JSON.stringify(sheet));
+      if (!sheet || !sheet.picked || sheet.picked.lines < 2) fail.push("add transaction split did not open " + JSON.stringify(sheet));
+      const sheetSleigh = await ev(`(() => { const el = document.getElementById("season-santa"); return !el || getComputedStyle(el).display === "none"; })()`);
+      if (!sheetSleigh) fail.push("sleigh over the add sheet");
+      await shot("slate-add-transaction-dark.png");
+      await ev(`(() => { const b = document.querySelector('#modal [data-act="close-modal"]'); if (b) b.click(); })()`);
+      await openBudget("light");
+      await other("calc", "slate-calculators-light.png");
+      await other("stats", "slate-dashboard-light.png");
+      await other("spend", "slate-transactions-light.png");
+      const sheetLight = await openSplit();
+      console.log("sheet-light", JSON.stringify(sheetLight));
+      if (!sheetLight || !sheetLight.picked || sheetLight.picked.lines < 2) fail.push("light add sheet missing split " + JSON.stringify(sheetLight));
+      await shot("slate-add-transaction-light.png");
       function contrast(stroke, bg) {
         const num = (c) => (String(c).match(/[\d.]+/g) || ["0", "0", "0"]).slice(0, 3).map(Number);
         const a = num(stroke), b = num(bg);
         return Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]);
       }
-      for (const name of ["grove", "earth", "slate"]) {
-        for (const theme of ["light", "dark"]) {
-          await openBudget(theme, name);
-          const row = await ev(`(() => { const path = document.querySelector(".s-flake path"); const strip = document.querySelector(".season-strip"); return { stroke: path ? getComputedStyle(path).stroke : "", bg: strip ? getComputedStyle(strip).backgroundColor : "", night: document.body.classList.contains("night") }; })()`);
-          const dist = contrast(row.stroke, row.bg);
-          console.log("flake", name, theme, dist, row.night, row.stroke);
-          if (!row.stroke || dist < 70) fail.push("flake " + name + " " + theme + " " + JSON.stringify(row));
-          if (theme === "dark" && !row.night) fail.push("flake night missing " + name);
-        }
+      for (const theme of ["light", "dark"]) {
+        await openBudget(theme);
+        const row = await ev(`(() => { const path = document.querySelector(".s-flake path"); const strip = document.querySelector(".season-strip"); return { stroke: path ? getComputedStyle(path).stroke : "", bg: strip ? getComputedStyle(strip).backgroundColor : "", night: document.body.classList.contains("night") }; })()`);
+        const dist = contrast(row.stroke, row.bg);
+        console.log("flake", theme, dist, row.night, row.stroke);
+        if (!row.stroke || dist < 70) fail.push("flake " + theme + " " + JSON.stringify(row));
+        if (theme === "dark" && !row.night) fail.push("flake night missing");
       }
     }
   } catch (e) {
