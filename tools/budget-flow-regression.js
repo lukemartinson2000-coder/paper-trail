@@ -27,7 +27,8 @@ const state = {
   plan: "premium",
   policyConsent: { version: "1.2", acceptedAt: "2026-01-01T00:00:00.000Z", via: "app" },
   onboarding: { status: "done" },
-  profile: { name: "Preview", payFrequency: "biweekly", documents: [] },
+  profile: { name: "Preview", payFrequency: "biweekly", documents: [], birthday: "1990-04-02", retireAge: 65 },
+  dashboard: { retire: { spend: 60000, ageNow: 36 } },
   compensation: { baseSalary: 0, paychecksPerYear: 26, preTax: [], postTax: [] },
   foo: {}, matters: {},
   months: { "2026-12": {
@@ -149,6 +150,13 @@ function seedSrc() {
       }
       if (!(await waitSanta())) fail.push("sleigh missing on Budget light");
       await sleep(2400);
+      const hit = await ev(`(() => {
+        const santa = document.getElementById("season-santa");
+        const toggle = document.querySelector(".mode-toggle");
+        const a = santa.getBoundingClientRect(), b = toggle.getBoundingClientRect();
+        return a.bottom > b.top + 1 && a.top < b.bottom - 1 && a.right > b.left && a.left < b.right;
+      })()`);
+      if (hit) fail.push("sleigh covers the mode toggle");
       const budgetLight = await ev(`(() => {
         const moss = getComputedStyle(document.body).getPropertyValue("--moss").replace(/\\s/g, "");
         return { santa: !!document.getElementById("season-santa"), moss, night: document.body.classList.contains("night") };
@@ -205,6 +213,22 @@ function seedSrc() {
       await ev(`(() => { const b = document.querySelector('#modal [data-act="close-modal"]'); if (b) b.click(); })()`);
       await openBudget("light");
       await other("calc", "slate-calculators-light.png");
+      const foldedHead = await ev(`(document.getElementById("dash-ret") || {}).innerText || ""`);
+      if (!/My number/.test(foldedHead) || !/\$[\d,]+/.test(foldedHead)) fail.push("folded retirement headline " + foldedHead.slice(0, 160).replace(/\s+/g, " "));
+      const detailsColor = await ev(`getComputedStyle(document.querySelector("#dash-ret .dash-go") || document.body).color`);
+      if (/122,\s*79,\s*208|165,\s*133,\s*240|123,\s*79/.test(detailsColor || "")) fail.push("details link still purple " + detailsColor);
+      await ev(`document.querySelector('#dash-ret [data-dash="fold"]').click()`);
+      await sleep(200);
+      await ev(`document.querySelector('[data-dash="ret-toggle"]').click()`);
+      await sleep(250);
+      await ev(`(() => { const s = document.getElementById("screen"); const el = document.querySelector("[data-dashmoney=spend]") || document.getElementById("dash-ret"); s.scrollTop += el.getBoundingClientRect().top - 160; })()`);
+      await shot("slate-calc-retirement-open-light.png");
+      await ev(`document.querySelector('#dash-fi [data-dash="fold"]').click()`);
+      await sleep(250);
+      const fiText = await ev(`(document.getElementById("dash-fi") || {}).innerText || ""`);
+      if (!/financial independence \(fi\) date/i.test(fiText) || !/work becomes optional/i.test(fiText)) fail.push("fi copy " + fiText.slice(0, 180).replace(/\s+/g, " "));
+      await ev(`(() => { const s = document.getElementById("screen"); const el = document.getElementById("dash-fi"); s.scrollTop = Math.max(0, el.offsetTop - 8); })()`);
+      await shot("slate-calc-fi-open-light.png");
       await other("stats", "slate-dashboard-light.png");
       await other("spend", "slate-transactions-light.png");
       const sheetLight = await openSplit();

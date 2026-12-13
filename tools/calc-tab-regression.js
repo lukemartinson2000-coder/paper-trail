@@ -150,6 +150,16 @@ function seed(theme) {
     const sleighBudget = await ev(`!!document.getElementById("season-santa") && document.getElementById("phone").classList.contains("season-dec")`);
     console.log("sleigh-budget", sleighBudget);
     if (!sleighBudget) fail.push("sleigh missing on Budget");
+    const sleighHit = await ev(`(() => {
+      const santa = document.getElementById("season-santa");
+      const toggle = document.querySelector(".mode-toggle");
+      if (!santa || !toggle) return { missing: true };
+      const a = santa.getBoundingClientRect(), b = toggle.getBoundingClientRect();
+      const overlap = a.bottom > b.top + 1 && a.top < b.bottom - 1 && a.right > b.left && a.left < b.right;
+      return { overlap, santaTop: Math.round(a.top), santaBottom: Math.round(a.bottom), toggleTop: Math.round(b.top) };
+    })()`);
+    console.log("sleigh-hit", JSON.stringify(sleighHit));
+    if (!sleighHit || sleighHit.missing || sleighHit.overlap) fail.push("sleigh covers the mode toggle " + JSON.stringify(sleighHit));
     await ev(`document.querySelector('[data-tab="calc"]').click()`);
     await sleep(400);
     const sleighOff = await ev(`(() => {
@@ -169,6 +179,8 @@ function seed(theme) {
     })()`);
     console.log("calc", JSON.stringify(calc));
     if (!calc || calc.ids.join(",") !== "dash-ret,dash-roth,dash-fi,dash-buy" || !calc.folded) fail.push("calc cards " + JSON.stringify(calc));
+    const retFold = await ev(`(document.getElementById("dash-ret") || {}).innerText || ""`);
+    if (!/My number/.test(retFold) || !/\$[\d,]+/.test(retFold)) fail.push("folded retirement headline " + retFold.slice(0, 160).replace(/\s+/g, " "));
     await shot("calc-tab.png");
 
     await ev(`document.querySelector('[data-tab="stats"]').click()`);
@@ -274,6 +286,8 @@ function seed(theme) {
     })()`);
     console.log("link", JSON.stringify(link));
     if (!link || link.tab !== "calc" || !link.open || link.hash) fail.push("old card link " + JSON.stringify(link));
+    const fiCopy = await ev(`(document.getElementById("dash-fi") || {}).innerText || ""`);
+    if (!/financial independence \(fi\) date/i.test(fiCopy) || !/work becomes optional/i.test(fiCopy)) fail.push("fi title " + fiCopy.slice(0, 220).replace(/\s+/g, " "));
 
     await boot("dark");
     await ev(`document.querySelector('[data-tab="calc"]').click()`);
