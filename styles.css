@@ -1,20 +1,21 @@
 :root{--fs-scale:1.14;--fs-scale-lg:1.07} /* App-wide type +1–2 steps; px sizes scale via these */
 /* Cache bust v37.5.54. */
 :root {
-  --paper: rgb(250, 250, 248);
-  --card: rgb(255, 255, 255);
-  --highlight: rgb(236, 242, 238);
-  --ink: rgb(28, 30, 33);
-  --muted: rgb(92, 96, 102);
-  --moss: rgb(31, 122, 97);
-  --gold: rgb(196, 163, 90);
+  --paper: rgb(236, 240, 239);
+  --card: rgb(247, 249, 248);
+  --highlight: rgb(224, 232, 230);
+  --ink: rgb(26, 38, 42);
+  --muted: rgb(74, 96, 102);
+  --moss: rgb(46, 108, 106);
+  --gold: rgb(108, 132, 96);
+  --flake: #1e4a4c;
   --plum: #7A4FD0;
   /* Light danger is berry. Night --danger switches to rose, not a brighter berry. */
   --berry: rgb(139, 58, 92);
   --danger: var(--berry);
   --rust: var(--danger);
-  --rule: rgb(220, 222, 226);
-  --stamp: rgb(31, 122, 97);
+  --rule: rgb(198, 210, 210);
+  --stamp: rgb(46, 108, 106);
   --split-stamp: var(--berry);
   --shadow: rgba(20, 24, 32, 0.08);
   --serif: "Iowan Old Style", Palatino, "Palatino Linotype", Georgia, serif;
@@ -1132,25 +1133,26 @@ input[type="number"] { -moz-appearance: textfield; }
 }
 
 body.night {
-  --paper: rgb(18, 19, 21);
-  --card: rgb(28, 30, 33);
-  --highlight: rgb(36, 42, 40);
-  --ink: rgb(236, 237, 240);
-  --muted: rgb(158, 162, 168);
-  --moss: rgb(82, 199, 158);
-  --gold: rgb(212, 184, 120);
+  --paper: rgb(14, 18, 22);
+  --card: rgb(24, 32, 36);
+  --highlight: rgb(32, 44, 48);
+  --ink: rgb(228, 236, 238);
+  --muted: rgb(154, 172, 176);
+  --moss: rgb(130, 190, 180);
+  --gold: rgb(176, 196, 150);
+  --flake: #e4f4f2;
   --plum: #A585F0;
   /* Dim rose rgb(161, 77, 106) is ~3:1 on night cards. Readable rose is the dark-mode danger. */
   --rose: rgb(210, 130, 150);
   --berry: rgb(210, 130, 150);
   --danger: var(--rose);
   --rust: var(--danger);
-  --rule: rgb(58, 62, 68);
-  --stamp: rgb(82, 199, 158);
+  --rule: rgb(46, 58, 64);
+  --stamp: rgb(130, 190, 180);
   --split-stamp: var(--rose);
   --shadow: rgba(0, 0, 0, 0.35);
   color-scheme: dark;
-  background: #121316;
+  background: rgb(14, 18, 22);
   color: var(--ink);
 }
 
@@ -1430,7 +1432,7 @@ body.night .phone {
 .fab-add[hidden] { display: none; }
 .fab-nw { background: var(--moss); color: #f7f4ee; border-color: var(--moss); z-index: 6; }
 .fab-nw::before, .fab-nw::after { background: #f7f4ee; }
-body.night .fab-nw::before, body.night .fab-nw::after { background: #10241c; }
+body.night .fab-nw::before, body.night .fab-nw::after { background: rgb(14, 18, 22); }
 .nw-add-choice { display: block; width: 100%; margin: 0 0 8px; min-height: 48px; }
 
 .grade-hero .grade-hero-top,
@@ -2073,8 +2075,8 @@ body.night .vault-review {
 }
 
 .plan-toggle button.on[data-plan="premium"] {
-  color: var(--plum);
-  box-shadow: inset 0 0 0 1px var(--plum);
+  color: var(--moss);
+  box-shadow: inset 0 0 0 1px var(--moss);
 }
 
 .goal-chips {
@@ -2810,7 +2812,7 @@ body.night .savings-rates .plum { color: #CDB4FF; }
     font-family: "Iowan Old Style", Palatino, Georgia, serif;
     font-size: 11pt;
   }
-  #print-report h1 { font-size: 20pt; margin: 0; color: rgb(31, 122, 97); }
+  #print-report h1 { font-size: 20pt; margin: 0; color: rgb(46, 108, 106); }
   #print-report h2 { font-size: 13pt; margin: 16pt 0 6pt; border-bottom: 1px solid #ccc; padding-bottom: 3pt; }
   #print-report .pr-sub { margin: 2pt 0 0; color: #555; }
   #print-report .pr-table { width: 100%; border-collapse: collapse; }
@@ -3006,9 +3008,9 @@ body.night .onboard-primary { color: rgb(18, 19, 21); }
   border-radius: 10px;
   background: var(--card);
 }
-.demo-banner { border-color: var(--plum); }
+.demo-banner { border-color: var(--moss); }
 .demo-banner p { margin: 4px 0 8px; }
-.demo-banner .kicker { color: var(--plum); }
+.demo-banner .kicker { color: var(--moss); }
 
 /* About & Privacy */
 .about-sheet p { line-height: 1.45; }
@@ -3018,9 +3020,8 @@ body.night .onboard-primary { color: rgb(18, 19, 21); }
 .plan-test-label {
   margin: 4px 0 8px;
   font-weight: 600;
-  color: var(--plum);
+  color: var(--moss);
 }
-body.night .plan-test-label { color: #CDB4FF; }
 
 /* Share card */
 .share-stage .wrap-top { display: flex; align-items: center; justify-content: space-between; }
@@ -3263,9 +3264,9 @@ body.night .stats-vault {
   line-height: 1.2;
 }
 .stats-seg > button[role="tab"].on {
-  background: #0F2E26;
-  border-color: #0F2E26;
-  color: #F7F3EA;
+  background: var(--moss);
+  border-color: var(--moss);
+  color: #f4f7f6;
   font-weight: 650;
 }
 body.night .stats-seg > button[role="tab"] {
@@ -3274,9 +3275,9 @@ body.night .stats-seg > button[role="tab"] {
   background: transparent;
 }
 body.night .stats-seg > button[role="tab"].on {
-  background: #1F6B54;
-  border-color: #1F6B54;
-  color: #F7F3EA;
+  background: var(--moss);
+  border-color: var(--moss);
+  color: rgb(14, 18, 22);
 }
 
 /* Calendar year picker (year only). Header uses the icon; the select is the hit target. */
@@ -3374,7 +3375,7 @@ body.night .stats-seg > button[role="tab"].on {
   text-decoration: underline;
   text-decoration-thickness: 2px;
   text-underline-offset: 4px;
-  text-decoration-color: #1F6B54;
+  text-decoration-color: var(--moss);
 }
 
 .stmt-hero-center {
@@ -3583,7 +3584,7 @@ body.night .stmt-rule { border-top-color: rgba(236, 237, 240, 0.28); }
   font-family: var(--serif);
   font-weight: 650;
   font-variant-numeric: tabular-nums;
-  color: #1F6B54;
+  color: var(--moss);
 }
 .stmt-rates .stmt-amt.is-empty {
   font-weight: 500;
@@ -3821,7 +3822,7 @@ body.night .stmt-hero-center .stmt-hero-amount { color: var(--ink); }
   border-top: 1px solid var(--rule);
   padding-top: 12px;
 }
-.annual-table .is-figure { color: #1F6B54; font-weight: 650; }
+.annual-table .is-figure { color: var(--moss); font-weight: 650; }
 .annual-table .is-neg { color: var(--rust); font-weight: 650; }
 .annual-table .is-empty { color: var(--muted); font-weight: 500; }
 .annual-hint { margin: 12px 0 0; }
@@ -4076,7 +4077,7 @@ body.night .annual-pick {
   line-height: 1.15;
   white-space: nowrap;
 }
-.annual-yoy.is-up { color: #1F6B54; }
+.annual-yoy.is-up { color: var(--moss); }
 .annual-yoy.is-down { color: var(--danger); }
 .annual-yoy.is-flat { color: var(--muted); }
 body.night .annual-yoy.is-up { color: var(--moss); }
@@ -4386,13 +4387,13 @@ body.sheet-nav-hide .sheet:not(.ed-add) > .sheet-actions,
 
 /* Smaller, high-contrast add button tucked into the corner just above the tab bar. */
 .fab-add{width:40px;height:40px;right:10px;bottom:calc(var(--tabbar-h, 56px) + 8px);font-size:calc(26px * var(--fs-scale-lg));
-  background:rgb(15,61,48);color:#fff;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.35);opacity:.96}
-body.night .fab-add{background:rgb(82,199,158);color:rgb(12,20,17);border:2px solid rgb(18,19,21);box-shadow:0 2px 6px rgba(0,0,0,.6)}
+  background:var(--moss);color:#f4f7f6;border:2px solid var(--paper);box-shadow:0 2px 6px rgba(0,0,0,.35);opacity:.96}
+body.night .fab-add{background:var(--moss);color:rgb(14,18,22);border:2px solid var(--paper);box-shadow:0 2px 6px rgba(0,0,0,.6)}
 .screen.has-fab{padding-bottom:96px}
 .fab-add{font-size:0!important;position:absolute}
 .fab-add::before,.fab-add::after{content:"";position:absolute;left:50%;top:50%;background:#fff;border-radius:1px;transform:translate(-50%,-50%)}
 .fab-add::before{width:18px;height:3px}.fab-add::after{width:3px;height:18px}
-body.night .fab-add::before,body.night .fab-add::after{background:rgb(12,20,17)}
+body.night .fab-add::before,body.night .fab-add::after{background:rgb(14,18,22)}
 
 /* Welcome splash. 1s hold, 0.5s fade. */
 .welcome-splash{position:absolute;inset:0;z-index:200;display:flex;align-items:center;justify-content:center;background:var(--paper);padding:0 28px;box-sizing:border-box;animation:splash-out .5s ease 1s forwards}
@@ -4490,7 +4491,7 @@ body.night .sheet-delete,.night .sheet-delete{border-color:#ff8a80;color:#ff8a80
 .vehicle-out{display:flex;align-items:center;gap:8px;margin:2px 0 8px 26px;font-size:calc(13px * var(--fs-scale));color:var(--muted)}
 .vehicle-out input{width:18px;height:18px;accent-color:var(--plum)}
 .worth-line.nw-left-out .nw-amt,.vehicle-row.nw-left-out .nw-amt{text-decoration:line-through;color:var(--muted)}
-.worth-line.nw-left-out .name::after,.vehicle-row.nw-left-out .name::after{content:" · left out";font-size:calc(12px * var(--fs-scale));color:var(--plum)}
+.worth-line.nw-left-out .name::after,.vehicle-row.nw-left-out .name::after{content:" · left out";font-size:calc(12px * var(--fs-scale));color:var(--moss)}
 .vault-vehicles{margin:14px 0 6px;padding-top:10px;border-top:1px solid var(--rule)}
 .vehicle-row{padding:8px 0;border-bottom:1px solid var(--rule)}
 .vehicle-main{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
@@ -4506,7 +4507,7 @@ body.night .sheet-delete,.night .sheet-delete{border-color:#ff8a80;color:#ff8a80
 .pc-stub .pc-name{font-size:calc(15px * var(--fs-scale))}
 .pc-stub .link-btn,.pc-stub .pc-note{grid-column:1/-1;justify-self:start;font-size:calc(13px * var(--fs-scale))}
 .pc-stub.is-over .pc-amt{text-decoration:line-through;color:var(--muted)}
-.pc-tag{display:inline-block;margin-left:6px;padding:1px 7px;border:1px solid var(--plum);border-radius:99px;color:var(--plum);font:600 calc(11px * var(--fs-scale)) var(--ui);vertical-align:2px}
+.pc-tag{display:inline-block;margin-left:6px;padding:1px 7px;border:1px solid var(--moss);border-radius:99px;color:var(--moss);font:600 calc(11px * var(--fs-scale)) var(--ui);vertical-align:2px}
 .pc-name-in{min-width:0;padding:8px 10px;border:1px solid var(--rule);border-radius:10px;background:var(--card);color:var(--ink);font-size:calc(15px * var(--fs-scale))}
 .pc-amt-in{width:112px;padding:8px 10px;border:1px solid var(--rule);border-radius:10px;background:var(--card);color:var(--ink);text-align:right;font-size:calc(15px * var(--fs-scale))}
 .pc-row.is-max .pc-amt-in{border-color:var(--moss);color:var(--moss)}
@@ -4630,21 +4631,21 @@ body.night .sheet-delete,.night .sheet-delete{border-color:#ff8a80;color:#ff8a80
 .dash-big{margin:0;font-family:var(--serif);font-size:calc(34px * var(--fs-scale-lg));font-weight:700;line-height:1.1;color:var(--ink)}
 .dash-chg{margin:4px 0 0;font-size:calc(15px * var(--fs-scale));font-weight:650}
 .dash-chg .caption{font-weight:400}
-.dash-go{margin-top:8px;border:0;background:transparent;color:var(--plum);font-weight:650;padding:0;font-size:calc(14px * var(--fs-scale))}
+.dash-go{margin-top:8px;border:0;background:transparent;color:var(--moss);font-weight:650;padding:0;font-size:calc(14px * var(--fs-scale))}
 .dash-two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .dash-two>div{display:flex;flex-direction:column}
 .dash-two strong{font-size:calc(22px * var(--fs-scale));line-height:1.2}
 .dash-pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .dash-pair .dash-card{margin-bottom:12px}
 .dash-mid{margin:2px 0 0;font-size:calc(28px * var(--fs-scale-lg));font-weight:700;line-height:1.1}
-.dash-sub{margin:8px 0 0;font-size:calc(18px * var(--fs-scale));font-weight:650;color:var(--plum)}
+.dash-sub{margin:8px 0 0;font-size:calc(18px * var(--fs-scale));font-weight:650;color:var(--moss)}
 .dash-pair .caption{margin:0}
 .dash-ins{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px;margin:4px 0 8px}
 .dash-in{display:flex;flex-direction:column;font-size:calc(13px * var(--fs-scale));color:var(--muted);gap:4px}
 .dash-in-wide{grid-column:1/-1}
 .dash-in input{font-size:calc(16px * var(--fs-scale));padding:8px 10px;border:1px solid var(--rule);border-radius:10px;background:var(--paper);color:var(--ink);min-width:0}
-.dash-tag{font-size:calc(11px * var(--fs-scale));color:var(--plum);font-weight:650}
-.dash-ask{margin:4px 0 0;font-weight:600;color:var(--plum)}
+.dash-tag{font-size:calc(11px * var(--fs-scale));color:var(--moss);font-weight:650}
+.dash-ask{margin:4px 0 0;font-weight:600;color:var(--moss)}
 .dash-status{margin:2px 0 6px;font-size:calc(18px * var(--fs-scale))}
 .dash-status strong{font-size:calc(20px * var(--fs-scale))}
 .dash-ret .row .caption{font-size:calc(12px * var(--fs-scale))}
@@ -4663,7 +4664,7 @@ body.night .sheet-delete,.night .sheet-delete{border-color:#ff8a80;color:#ff8a80
 .dash-tax-row input{width:18px;height:18px;accent-color:var(--moss)}
 .dash-tax-row.done .check span{color:var(--muted);text-decoration:line-through}
 .dash-tax-edit{font-size:calc(13px * var(--fs-scale));white-space:nowrap}
-.dash-count{margin-left:auto;text-transform:none;letter-spacing:0;color:var(--plum)}
+.dash-count{margin-left:auto;text-transform:none;letter-spacing:0;color:var(--moss)}
 .dash-tax-year{display:flex;justify-content:space-between;margin-top:8px}
 .dash-est{padding:0}
 .dash-est-line{display:flex;justify-content:space-between;width:100%;border:0;background:transparent;padding:12px 14px;font-size:calc(15px * var(--fs-scale));color:var(--ink);gap:8px}
@@ -4677,7 +4678,7 @@ body.night .sheet-delete,.night .sheet-delete{border-color:#ff8a80;color:#ff8a80
 .dash-rrow-top{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:calc(15px * var(--fs-scale))}
 .dash-rrow-top .mono{font-size:calc(20px * var(--fs-scale));font-weight:650}
 .dash-rrow .caption{margin:2px 0 0;text-align:right}
-.dash .dash-go{color:var(--plum)}
+.dash .dash-go{color:var(--moss)}
 .dash .dash-est-line{text-align:left;align-items:center;font-family:inherit}
 .dash .dash-est-line .mono{font-size:calc(15px * var(--fs-scale));font-weight:650;white-space:nowrap}
 .dash .dash-est-line .chev{color:var(--muted);font-size:calc(12px * var(--fs-scale));margin-left:4px}
@@ -4714,13 +4715,13 @@ body.night .sheet-delete,.night .sheet-delete{border-color:#ff8a80;color:#ff8a80
 .wp-track i{display:block;height:100%;background:var(--moss);border-radius:999px}
 .wp-note{margin:4px 0 0;font-size:calc(13px * var(--fs-scale));opacity:.75}
 .wrap-entry-q{margin-top:12px}
-.wrap-preview-tag{align-self:flex-start;margin:0 0 8px;padding:3px 10px;border-radius:999px;background:color-mix(in srgb,var(--plum) 14%,transparent);color:var(--plum);font:700 calc(12px * var(--fs-scale))/1.3 system-ui,sans-serif;letter-spacing:.04em;text-transform:uppercase}
-.wrap-soft-btn{margin-top:18px;align-self:flex-start;padding:10px 16px;border-radius:999px;border:1.5px solid var(--plum);background:transparent;color:var(--plum);font:600 calc(15px * var(--fs-scale))/1.2 var(--serif,serif)}
+.wrap-preview-tag{align-self:flex-start;margin:0 0 8px;padding:3px 10px;border-radius:999px;background:color-mix(in srgb,var(--moss) 14%,transparent);color:var(--moss);font:700 calc(12px * var(--fs-scale))/1.3 system-ui,sans-serif;letter-spacing:.04em;text-transform:uppercase}
+.wrap-soft-btn{margin-top:18px;align-self:flex-start;padding:10px 16px;border-radius:999px;border:1.5px solid var(--moss);background:transparent;color:var(--moss);font:600 calc(15px * var(--fs-scale))/1.2 var(--serif,serif)}
 .dash-trend{margin-top:12px}.dash-trend .card{margin:0}
 [data-nw-scrub] svg{-webkit-user-select:none;user-select:none}
 .trend-chips{display:flex;gap:6px;margin:0 0 8px}
 .trend-chip{padding:4px 12px;border-radius:999px;border:1px solid var(--line,#ccc);background:transparent;color:inherit;font:600 calc(13px * var(--fs-scale))/1.3 system-ui,sans-serif}
-.trend-chip.on{background:var(--plum);border-color:var(--plum);color:#fff}
+.trend-chip.on{background:var(--moss);border-color:var(--moss);color:#fff}
 .trend-cagr{display:flex;align-items:center;gap:8px;margin:0 0 6px;font:600 calc(15px * var(--fs-scale))/1.3 var(--serif,serif)}
 .scrub-readout{white-space:pre-line}
 .trend-cagr{flex-wrap:wrap;row-gap:2px}
@@ -4730,7 +4731,7 @@ body.night .sheet-delete,.night .sheet-delete{border-color:#ff8a80;color:#ff8a80
 .vehicle-dup-acts{display:flex;flex-wrap:wrap;gap:8px}
 .vehicle-dup-acts button{margin:0}
 .vehicle-dup .help-q{flex:0 0 auto}
-.vehicle-dup-acts button{flex:1 1 auto;width:auto;padding:9px 14px;border-radius:999px;font:600 calc(14px * var(--fs-scale))/1.2 inherit;border:1.5px solid var(--plum);background:transparent;color:var(--plum)}
+.vehicle-dup-acts button{flex:1 1 auto;width:auto;padding:9px 14px;border-radius:999px;font:600 calc(14px * var(--fs-scale))/1.2 inherit;border:1.5px solid var(--moss);background:transparent;color:var(--moss)}
 .vehicle-dup-acts button[data-act=vehicle-dup-out]{background:var(--plum);color:#fff}
 /* V37.5.59.60 (QA #3/#4) */
 body.night .trend-chip.on{color:var(--paper)}
@@ -5146,20 +5147,24 @@ button.left-to-budget { display: block; width: calc(100% - 32px); border: 0; bac
 .budget-leaves.fall-fade { opacity: 0; }
 .b-leaf { position: absolute; top: -40px; pointer-events: none; opacity: 0.92; animation: season-fall var(--fx-dur) linear var(--fx-delay) forwards; }
 .b-leaf svg { width: 100%; height: 100%; display: block; }
-.b-card { position: relative; z-index: 1; margin: 0 12px 10px; background: var(--card); border: 1px solid color-mix(in srgb, var(--ink) 34%, var(--rule)); border-radius: 16px; padding: 8px 12px 6px; box-shadow: none; }
-.b-card.envelope { display: block; border-bottom: 1px solid color-mix(in srgb, var(--ink) 34%, var(--rule)); }
+.b-card { position: relative; z-index: 1; margin: 0; background: transparent; border: 0; border-radius: 0; border-bottom: 1px solid color-mix(in srgb, var(--ink) 8%, var(--rule)); padding: 2px 16px 4px; box-shadow: none; }
+.b-card.envelope { display: block; }
+.b-card.open { background: color-mix(in srgb, var(--moss) 6%, transparent); }
 .b-card-top { position: relative; }
 .b-card-top .b-card-head { padding-left: 44px; }
 .b-head-pencil { position: absolute; z-index: 2; left: 0; top: 0; width: 44px; height: 44px; border: 0; border-radius: 12px; background: transparent; color: var(--moss); font-size: calc(18px * var(--fs-scale)); line-height: 1; cursor: pointer; padding: 0; }
 .b-head-pencil.is-on { background: color-mix(in srgb, var(--moss) 14%, transparent); }
 .b-card-head { display: flex; width: 100%; align-items: baseline; justify-content: space-between; gap: 10px; min-height: 44px; border: 0; background: transparent; color: inherit; padding: 4px 2px; cursor: pointer; text-align: left; font: inherit; }
-.b-card-name { font-family: var(--serif); font-size: calc(20px * var(--fs-scale)); font-weight: 650; letter-spacing: -.02em; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.b-card-head .mono { font-size: calc(18px * var(--fs-scale)); font-weight: 650; }
+.b-card-name { font-family: var(--serif); font-size: calc(17px * var(--fs-scale)); font-weight: 500; letter-spacing: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: color-mix(in srgb, var(--ink) 74%, var(--muted)); }
+.b-card-head .mono { font-size: calc(16px * var(--fs-scale)); font-weight: 550; }
 .zero-amt { color: var(--muted) !important; font-weight: 500; }
 .b-prog { height: 6px; margin: 0 2px 6px; border-radius: 99px; background: var(--rule); overflow: hidden; }
 .b-prog > span { display: block; height: 100%; background: var(--moss); border-radius: 99px; }
 .b-card-body { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .22s ease; }
 .b-card.open .b-card-body { grid-template-rows: 1fr; }
+@keyframes budget-mode-in { from { opacity: .4; } to { opacity: 1; } }
+#screen.mode-swap .b-card { animation: budget-mode-in .22s ease; }
+@media (prefers-reduced-motion: reduce) { #screen.mode-swap .b-card { animation: none; } }
 .b-card-inner { overflow: hidden; min-height: 0; }
 .b-card-note { margin: 4px 0 0; color: var(--muted); font-size: calc(13px * var(--fs-scale)); }
 .b-trend-btn { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 44px; margin: 8px 0 4px; border: 1px solid var(--rule); border-radius: 12px; background: transparent; color: var(--ink); font: 650 calc(14px * var(--fs-scale)) var(--ui); cursor: pointer; }
@@ -5179,8 +5184,8 @@ button.left-to-budget { display: block; width: calc(100% - 32px); border: 0; bac
 /* Plan screen: green is only for something you can edit. Group names, totals, and summaries stay black or grey.
    --moss already clears 4.5:1 on white, on the night card, and on the December cream card. */
 .b-card-head,
-.b-card-head .b-card-name,
 .b-card-head .mono { color: var(--ink); }
+.b-card-head .b-card-name { color: color-mix(in srgb, var(--ink) 74%, var(--muted)); font-weight: 500; }
 .b-card-head .mono.zero-amt { color: var(--muted) !important; }
 .b-card-head .mono.rust,
 .b-card .b-line .plan-edit.rust,
@@ -5200,8 +5205,8 @@ body.night .b-card .b-line .line-assigned-btn.plan-edit,
 body.night .b-card .plan-pencil,
 body.night .b-card .line-edit-aff { color: var(--moss) !important; }
 body.night .b-card-head,
-body.night .b-card-head .b-card-name,
 body.night .b-card-head .mono { color: var(--ink) !important; }
+body.night .b-card-head .b-card-name { color: color-mix(in srgb, var(--ink) 78%, var(--muted)) !important; font-weight: 500; }
 body.night .b-card-head .mono.zero-amt { color: var(--muted) !important; }
 body.night .b-card-head .mono.rust,
 body.night .b-card .b-line .plan-edit.rust { color: var(--danger) !important; }
@@ -5293,7 +5298,7 @@ body.night .b-card .b-line .plan-edit.rust { color: var(--danger) !important; }
 .ro-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ro-handle {
   flex: none; width: 40px; height: 40px; display: inline-flex; align-items: center; justify-content: center;
-  color: var(--plum); font-size: calc(20px * var(--fs-scale)); cursor: grab; touch-action: none; -webkit-user-select: none; user-select: none;
+  color: var(--moss); font-size: calc(20px * var(--fs-scale)); cursor: grab; touch-action: none; -webkit-user-select: none; user-select: none;
 }
 .ro-dragging { position: relative; z-index: 5; box-shadow: 0 8px 22px var(--shadow), 0 2px 6px var(--shadow); border-radius: 12px; opacity: 0.96; }
 .ro-item.ro-dragging { padding: 0 8px; margin: 0 -8px; }
@@ -5842,10 +5847,10 @@ body.kb-fit .screen{padding-bottom:0}
 .dash-wrap-door .caption{margin:0}
 .dash-wrap-door .chev{color:var(--ink);opacity:.5;font-size:20px}
 .stats-paystubs.on{background:var(--ink);color:var(--paper)}
-.paystub-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#7c5cff;margin-left:6px;vertical-align:middle}
+.paystub-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--moss);margin-left:6px;vertical-align:middle}
 .it-nostub{margin:10px 16px;padding:14px 16px}
 .it-nostub p{margin:0 0 6px}
-.it-ret{font-style:normal;color:#2f8f5b;font-size:9px;vertical-align:middle}
+.it-ret{font-style:normal;color:var(--moss);font-size:9px;vertical-align:middle}
 .it-src{margin:8px 16px}
 .it-rates{margin:12px 16px;padding:14px 16px}
 .it-rate{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 0;border-top:1px solid rgba(127,127,127,.2)}
@@ -5939,7 +5944,7 @@ body.kb-fit .screen{padding-bottom:0}
 .bar-add-tx::before { content: ""; position: absolute; z-index: -1; left: 50%; top: 50%; width: 32px; height: 32px; transform: translate(-50%, -50%); border-radius: 50%; background: var(--moss); }
 body.night .bar-add-tx { color: rgb(12,20,17) !important; }
 .add-category-btn { display: block; width: 100%; min-height: 48px; margin: 12px 0 8px; border: 1.5px dashed var(--moss); border-radius: 12px; background: transparent; color: var(--moss); font: inherit; font-weight: 600; cursor: pointer; }
-body.night .add-category-btn { border-color: rgb(82,199,158); color: rgb(82,199,158); }
+body.night .add-category-btn { border-color: var(--moss); color: var(--moss); }
 /* January nudge */
 .it-ny { margin-top: 12px; padding: 12px; border-radius: 10px; background: rgba(46,125,90,.08); display: flex; flex-direction: column; gap: 4px; }
 .it-ny-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
@@ -6243,26 +6248,10 @@ body.ed-add-open .modal:not(.wrap-open) { bottom: 0; }
 .dash-year-two>div{min-width:0}
 .dash-year-two strong{font-size:min(calc(22px * var(--fs-scale)), 6.4vw);white-space:nowrap}
 
-/* Seasonal mode: one light palette of its own (warm November off-white); it is a theme choice, never mixed with Night. */
-/* Seasonal is one palette. A Night class or a system dark preference must not restyle it. */
-html.season-bg, html.season-bg body, body.season-bg, body.night.season-bg, html.night.season-bg body {
-  color-scheme: light;
-}
-html.season-bg, body.season-bg, body.night.season-bg {
-  --paper: rgb(250, 245, 236); --card: rgb(255, 252, 246); --highlight: rgb(244, 234, 218);
-  --ink: rgb(43, 30, 20); --muted: rgb(108, 82, 60); --rule: rgb(226, 211, 190);
-  --moss: rgb(52, 108, 50); --stamp: rgb(164, 72, 22); --gold: rgb(132, 90, 12);
-  --plum: rgb(112, 64, 140); --rose: rgb(166, 50, 36); --berry: var(--rose);
-  --danger: var(--rose); --rust: var(--danger); --split-stamp: var(--rose);
-  --shadow: rgba(90, 60, 30, 0.14);
-  color-scheme: light; color: var(--ink);
-  background: radial-gradient(120% 70% at 50% 0%, rgb(252, 240, 222), rgb(243, 233, 218) 70%) fixed rgb(243, 233, 218);
-}
-body.season-bg .phone { background: linear-gradient(180deg, rgb(252, 247, 239), rgb(247, 239, 227)); border-color: var(--rule); box-shadow: 0 18px 36px rgba(90, 60, 30, 0.16); }
-body.season-bg .toast { color: rgb(255, 252, 246); background: var(--ink); }
+/* Seasonal adds decorations. Colors stay the Slate light or dark theme. */
+body.season-bg:not(.night) { color-scheme: light; }
 body.season-bg .screen { position: relative; z-index: 1; }
 body.season-bg .tab-bar { position: relative; z-index: 4; }
-body.season-bg .tab-bar { background: rgba(250, 245, 236, 0.95); }
 .season-fx { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 3; border-radius: inherit; contain: strict; }
 .season-fx-p { position: absolute; top: -40px; opacity: 0.92; will-change: transform; pointer-events: none; animation: season-fall var(--fx-dur) linear var(--fx-delay) forwards; }
 body.fx-paused .season-fx-p { animation-play-state: paused; }
@@ -6274,24 +6263,15 @@ body.fx-paused .season-fx-p { animation-play-state: paused; }
   100% { transform: translate3d(0, 115vh, 0) rotate(var(--fx-spin)); opacity: 0; }
 }
 @media (prefers-reduced-motion: reduce) { .season-fx-p { animation: none; will-change: auto; top: var(--fx-top); } .season-santa { display: none; } }
-html.season-bg.season-dec, body.season-bg.season-dec, body.night.season-bg.season-dec {
-  --paper: rgb(252, 248, 242); --card: rgb(255, 252, 247); --highlight: rgb(236, 242, 236);
-  --ink: rgb(24, 36, 30); --muted: rgb(70, 88, 76); --rule: rgb(214, 210, 200);
-  --moss: rgb(15, 90, 62); --gold: rgb(154, 122, 58);
-  --danger: rgb(142, 28, 36); --rust: rgb(142, 28, 36); --rose: rgb(142, 28, 36); --berry: rgb(142, 28, 36);
-  background: radial-gradient(120% 70% at 50% 0%, rgb(255, 252, 247), rgb(244, 240, 232) 72%) fixed rgb(244, 240, 232);
-}
-body.season-bg.season-dec .phone { background: linear-gradient(180deg, rgb(255, 252, 247), rgb(246, 242, 234)); }
-body.season-bg.season-dec .tab-bar { background: rgba(252, 248, 242, 0.96); }
-.phone.season-dec .month-bar { background-image: linear-gradient(rgba(15, 90, 62, 0.08), rgba(15, 90, 62, 0.08)); border-bottom-color: rgba(15, 90, 62, 0.28); padding-top: 26px; }
-.season-strip-dec { border-top-color: rgba(15, 90, 62, 0.28); background: linear-gradient(180deg, rgba(255,255,255,.4), rgba(15, 90, 62, 0.08)); }
-body.night .season-strip-dec { border-top-color: rgba(180, 210, 190, 0.28); background: linear-gradient(180deg, rgba(255,255,255,.05), rgba(15, 90, 62, 0.35)); }
+.phone.season-dec .month-bar { background-image: linear-gradient(color-mix(in srgb, var(--moss) 10%, transparent), color-mix(in srgb, var(--moss) 10%, transparent)); border-bottom-color: color-mix(in srgb, var(--moss) 35%, var(--rule)); padding-top: 26px; }
+.season-strip-dec { border-top-color: color-mix(in srgb, var(--moss) 35%, var(--rule)); background: linear-gradient(180deg, color-mix(in srgb, var(--paper) 80%, white), color-mix(in srgb, var(--moss) 12%, transparent)); }
+body.night .season-strip-dec { background: color-mix(in srgb, var(--moss) 22%, var(--paper)); border-top-color: color-mix(in srgb, var(--moss) 45%, var(--rule)); }
 .season-sprig { width: 22px; height: 16px; display: inline-block; margin-right: 4px; vertical-align: -2px; }
 .season-sprig svg { width: 100%; height: 100%; display: block; }
 .season-acc.s-holly { width: 26px; height: 20px; } .season-acc.s-flake { width: 16px; height: 16px; }
 /* The flake is drawn light so it reads on a dark bar. On the light December strip, use a quiet spruce so it still shows. */
-.season-acc.s-flake path { stroke: #2f5648; stroke-width: 1.7; }
-body.night .season-acc.s-flake path { stroke: #F4F7F8; stroke-width: 1.3; }
+.season-acc.s-flake path { stroke: var(--flake, #2f5648); stroke-width: 1.7; }
+body.night .season-acc.s-flake path { stroke: var(--flake, #F4F7F8); stroke-width: 1.3; }
 .season-santa { position: absolute; top: 2px; left: 0; width: 58px; height: 22px; pointer-events: none; z-index: 31; opacity: 0.92; animation: santa-cross 8s linear both; }
 .phone:not(.season-dec) .season-santa,
 .phone:has(#modal:not([hidden])) .season-santa { display: none; }
@@ -6379,3 +6359,4 @@ body.night .ed-pad .ed-done { color: rgb(18, 19, 21); }
 .season-fx-p { transition: opacity 1s ease; }
 .season-fx.fx-stop .season-fx-p { opacity: 0; }
 .season-fx.fx-dead .season-fx-p { animation: none; will-change: auto; opacity: 0; }
+

@@ -4751,7 +4751,7 @@
       return;
     }
     ctx.scale(scale, scale);
-    var colors = ["#1f7a61", "#5c8f74", "#c4a35a", "#2c2c2a", "#8fbfa8"];
+    var colors = ["#2e6c6a", "#6a9a96", "#6c8460", "#1a262a", "#82beb4"];
     var pieces = [];
     var i;
     for (i = 0; i < 36; i++) {
@@ -21985,7 +21985,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     canvas.height = SHARE_H;
     var ctx = canvas.getContext("2d");
     var PAPER = "rgb(250, 250, 248)", INK = "rgb(28, 30, 33)", MUTED = "rgb(92, 96, 102)";
-    var MOSS = "rgb(31, 122, 97)", GOLD = "rgb(196, 163, 90)", PLUM = "#7A4FD0", RULE = "rgb(226, 228, 231)";
+    var MOSS = "rgb(46, 108, 106)", GOLD = "rgb(108, 132, 96)", PLUM = "#7A4FD0", RULE = "rgb(198, 210, 210)";
     ctx.fillStyle = PAPER;
     ctx.fillRect(0, 0, SHARE_W, SHARE_H);
     ctx.strokeStyle = RULE;
@@ -22115,7 +22115,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   }
 
   /* V37.5.14 Profile › Data: Excel, PDF report, full backup / restore (all local) ---- */
-  var APP_VERSION = "37.5.188";
+  var APP_VERSION = "37.5.189";
   /* Feedback is a plain mailto: the user's own email app sends it; nothing is tracked or sent by the app. */
   function feedbackMailto() {
     var body = "What were you doing?\n\n\nWhat happened?\n\n\nWhat did you expect?\n\n";
@@ -23296,11 +23296,14 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   }
   function seasonNow() {
     migrateSeasonTheme();
-    if (!state || state.theme !== "seasonal" || !isPremium()) return "";
-    var preview = seasonPreview();
-    if (preview === "november") return "nov";
-    if (preview === "december") return "dec";
-    if (Number(state.month) === 11) return "nov";
+    if (!state || !isPremium()) return "";
+    if (state.theme === "seasonal") {
+      var preview = seasonPreview();
+      if (preview === "november") return "nov";
+      if (preview === "december") return "dec";
+      if (Number(state.month) === 11) return "nov";
+    }
+    /* December decorations ride Slate in light and dark, not only the Seasonal theme. */
     if (Number(state.month) === 12) return "dec";
     return "";
   }
@@ -25875,7 +25878,10 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       state.envelopeMode = actEl.getAttribute("data-mode") || "remaining";
       if (state.envelopeMode !== "planned") budgetCardOpen = "";
       saveState();
+      var modeScreen = document.getElementById("screen");
+      if (modeScreen) modeScreen.classList.remove("mode-swap");
       render();
+      if (modeScreen) { void modeScreen.offsetWidth; modeScreen.classList.add("mode-swap"); }
     } else if (act === "open-envelope") {
       var openCat = month.categories.filter(function (c) { return c.id === actEl.getAttribute("data-id"); })[0];
       if (openCat) openEnvelopeDetail(openCat, month);
