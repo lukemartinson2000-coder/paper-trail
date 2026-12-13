@@ -23545,6 +23545,13 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     if (btn) { btn.setAttribute("aria-expanded", "false"); try { btn.focus(); } catch (err) {} }
   });
   var santaTimer = null, santaArmed = false;
+  /* The sleigh flies on the Budget screen only. Snow and the top-bar flake stay on every December screen. */
+  function seasonSantaHome() {
+    if (!state || state.tab !== "budget" || seasonNow() !== "dec") return false;
+    var modal = document.getElementById("modal");
+    if (modal && !modal.hidden) return false;
+    return true;
+  }
   function seasonSantaStop() {
     santaArmed = false;
     if (santaTimer) { clearInterval(santaTimer); santaTimer = null; }
@@ -23552,6 +23559,11 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     if (el && el.parentNode) el.parentNode.removeChild(el);
   }
   function seasonSantaArm(phone) {
+    if (!seasonSantaHome()) {
+      var gone = document.getElementById("season-santa");
+      if (gone && gone.parentNode) gone.parentNode.removeChild(gone);
+      return;
+    }
     if (santaArmed) return;
     if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     santaArmed = true;
@@ -23559,6 +23571,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       if (!santaArmed || document.hidden || seasonNow() !== "dec") return;
       var prev = document.getElementById("season-santa");
       if (prev && prev.parentNode) prev.parentNode.removeChild(prev);
+      if (!seasonSantaHome()) return;
       var run = document.createElement("div");
       run.id = "season-santa"; run.className = "season-santa"; run.setAttribute("aria-hidden", "true");
       run.innerHTML = SANTA_SVG;

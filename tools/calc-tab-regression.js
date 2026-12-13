@@ -146,8 +146,21 @@ function seed(theme) {
       await shot("topbar-snowflake-light.png", { x: Math.max(0, flake.box.x), y: Math.max(0, flake.box.y - 2), width: Math.min(390, flake.box.w), height: flake.box.h + 6, scale: 2 });
     }
 
+    await sleep(1700);
+    const sleighBudget = await ev(`!!document.getElementById("season-santa") && document.getElementById("phone").classList.contains("season-dec")`);
+    console.log("sleigh-budget", sleighBudget);
+    if (!sleighBudget) fail.push("sleigh missing on Budget");
     await ev(`document.querySelector('[data-tab="calc"]').click()`);
-    await sleep(300);
+    await sleep(400);
+    const sleighOff = await ev(`(() => {
+      const el = document.getElementById("season-santa");
+      const fx = document.getElementById("season-fx");
+      const shown = !!(el && getComputedStyle(el).display !== "none" && el.getBoundingClientRect().width > 0);
+      return { present: !!el, shown, snow: fx && fx.getAttribute("data-kind"), phoneDec: document.getElementById("phone").classList.contains("season-dec") };
+    })()`);
+    console.log("sleigh-calc", JSON.stringify(sleighOff));
+    if (!sleighOff || sleighOff.present || sleighOff.shown || sleighOff.phoneDec) fail.push("sleigh still on Calculators " + JSON.stringify(sleighOff));
+    if (!sleighOff || sleighOff.snow !== "snow") fail.push("falling snow left Calculators");
     const calc = await ev(`(() => {
       const ids = [...document.querySelectorAll("#calc > section")].map((s) => s.id);
       const folded = [...document.querySelectorAll("#calc > section.dash-foldable")].every((s) => s.classList.contains("dash-folded"));
@@ -160,6 +173,8 @@ function seed(theme) {
 
     await ev(`document.querySelector('[data-tab="stats"]').click()`);
     await sleep(250);
+    const sleighDash = await ev(`!!document.getElementById("season-santa") || document.getElementById("phone").classList.contains("season-dec")`);
+    if (sleighDash) fail.push("sleigh on Dashboard");
     const dashGone = await ev(`!!document.getElementById("dash-ret") || !!document.getElementById("dash-roth") || !!document.getElementById("dash-fi") || !!document.getElementById("dash-buy")`);
     if (dashGone) fail.push("calculators still on the dashboard");
     const dashKeep = await ev(`!!document.getElementById("dash-est") || !!document.querySelector(".debt-card") || !!document.getElementById("dash-ret")`);
