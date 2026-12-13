@@ -88,7 +88,7 @@ const SEED = `(() => {
     await send("Page.addScriptToEvaluateOnNewDocument", { source: SEED });
     await send("Page.navigate", { url: BASE });
     for (let i = 0; i < 40; i++) { if (await ev("!!document.querySelector('.tab')")) break; await sleep(150); }
-    await ev(`document.querySelector('.tab[data-tab=stats]').click()`);
+    await ev(`document.querySelector('.tab[data-tab=calc]').click()`);
     for (let i = 0; i < 30 && !(await ev(`!!document.getElementById('dash-roth')`)); i++) await sleep(150);
     if (!(await ev(`!!document.getElementById('dash-roth') && document.getElementById('dash-fi') && document.getElementById('dash-buy')`))) {
       const txt = await ev(`(document.getElementById('screen') || {}).innerText || ''`);
@@ -103,7 +103,7 @@ const SEED = `(() => {
     await openCard("dash-roth");
     const head = await ev(`document.getElementById('roth-headline').innerText`);
     if (!/ahead at 95|spent down by 95|land together/.test(head)) fail.push("roth headline " + head);
-    if (/you should/i.test(await ev(`document.getElementById('dash').innerText`))) fail.push("advice wording");
+    if (/you should/i.test(await ev(`document.getElementById('calc').innerText`))) fail.push("advice wording");
     await shot("roth-default.png");
     await ev(`document.querySelector('#dash-roth .help-q').click()`);
     await sleep(200);
