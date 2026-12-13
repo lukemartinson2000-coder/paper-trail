@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* Narrow checks for the sheet tweaks through 37.5.186. Synthetic demo numbers only.
+/* Narrow checks for the sheet tweaks through 37.5.187. Synthetic demo numbers only.
  * Savings rows line up with other envelopes until the count toggle opens.
  * Transactions has one add control. The transaction sheet puts the budget
  * item above the note and keeps its frame steady.
@@ -161,7 +161,7 @@ function versionLockstep() {
   const a = (app.match(/APP_VERSION = "([^"]+)"/) || [])[1];
   const s = (sw.match(/VERSION = "([^"]+)"/) || [])[1];
   const h = [...new Set(html.match(/(?<![\d.])37\.\d+\.\d+(?:\.\d+)?(?!\d|\.\d)/g) || [])];
-  return { app: a, sw: s, index: h, ok: a === "37.5.186" && a === s && h.length === 1 && h[0] === a };
+  return { app: a, sw: s, index: h, ok: a === "37.5.187" && a === s && h.length === 1 && h[0] === a };
 }
 
 (async () => {
@@ -851,6 +851,7 @@ function versionLockstep() {
         heading: (sh.querySelector(".ed-budget-h") || {}).textContent.trim(),
         ring: !!line.querySelector(".ed-minus-ring"),
         hit: Math.round(Math.min(x.width, x.height)),
+        amtBoxH: Math.round(amt.height),
         nameColor: getComputedStyle(line.querySelector(".ed-split-name")).color,
         remColor: getComputedStyle(remEl).color,
         amtColor: getComputedStyle(amtEl).color,
@@ -867,7 +868,7 @@ function versionLockstep() {
       };
     })()`);
     await snap("09-one-item-add-split.png");
-    if (!out.splitOne || out.splitOne.lines !== 1 || !out.splitOne.name || out.splitOne.name === "Choose budget item" || out.splitOne.add !== "Add Split" || !/Remove /.test(out.splitOne.minus) || !/Remaining:/.test(out.splitOne.rem) || /…/.test(out.splitOne.rem) || out.splitOne.splitBtn || !out.splitOne.noteAfter || out.splitOne.picker || !(out.splitOne.namePx >= out.splitOne.remPx + 3) || Number(out.splitOne.remWeight) >= 600 || out.splitOne.nameColor === out.splitOne.remColor || out.splitOne.amtColor !== out.splitOne.nameColor || out.splitOne.heading !== "Budget Item(s)" || !out.splitOne.ring || out.splitOne.hit < 44 || out.splitOne.addAlign !== "center" || out.splitOne.addH < 52 || out.splitOne.addH > 64 || Number(out.splitOne.addWeight) >= 500 || out.splitOne.checkNo || !out.splitOne.xLeft || out.splitOne.xRight || !out.splitOne.amtRight || !out.splitOne.addInside || !out.splitOne.quiet || out.splitOne.rowAmt !== "$20.00" || out.splitOne.topAmt !== "$20.00" || out.splitOne.oldBoxes) fail.push("one item split " + JSON.stringify(out.splitOne));
+    if (!out.splitOne || out.splitOne.lines !== 1 || !out.splitOne.name || out.splitOne.name === "Choose budget item" || out.splitOne.add !== "Add Split" || !/Remove /.test(out.splitOne.minus) || !/Remaining:/.test(out.splitOne.rem) || /…/.test(out.splitOne.rem) || out.splitOne.splitBtn || !out.splitOne.noteAfter || out.splitOne.picker || !(out.splitOne.namePx >= out.splitOne.remPx + 3) || Number(out.splitOne.remWeight) >= 600 || out.splitOne.nameColor === out.splitOne.remColor || out.splitOne.amtColor !== out.splitOne.nameColor || out.splitOne.heading !== "Budget Item(s)" || !out.splitOne.ring || out.splitOne.hit < 44 || out.splitOne.addAlign !== "center" || out.splitOne.addH < 36 || out.splitOne.addH > 48 || out.splitOne.amtBoxH > 36 || Number(out.splitOne.addWeight) >= 500 || out.splitOne.checkNo || !out.splitOne.xLeft || out.splitOne.xRight || !out.splitOne.amtRight || !out.splitOne.addInside || !out.splitOne.quiet || out.splitOne.rowAmt !== "$20.00" || out.splitOne.topAmt !== "$20.00" || out.splitOne.oldBoxes) fail.push("one item split " + JSON.stringify(out.splitOne));
     await cdp.eval(`document.querySelector(".ed-add-split").click()`);
     await sleep(200);
     await cdp.eval(`(() => { const off = [...document.querySelectorAll(".ed-picker [data-ed='tick']")].find((t) => t.getAttribute("aria-checked") !== "true"); off.click(); })()`);
@@ -918,7 +919,7 @@ function versionLockstep() {
     })()`);
     await sleep(40);
     await snap("10-two-splits.png");
-    if (!out.splitTwo || out.splitTwo.lines !== 2 || out.splitTwo.names.length !== 2 || out.splitTwo.add !== "Add Split" || out.splitTwo.minus !== 2 || !out.splitTwo.noteAfter || out.splitTwo.amounts !== 2 || out.splitTwo.values.join(",") !== "$0.00,$0.00" || out.splitTwo.rem.length !== 2 || out.splitTwo.rem.some((t) => !/Remaining:/.test(t)) || out.splitTwo.rest !== 0 || out.splitTwo.even !== 0 || out.splitTwo.status !== 0 || out.splitTwo.msg !== 0 || out.splitTwo.save !== "$20.00 remaining" || !out.splitTwo.saveDisabled || out.splitTwo.saveAria.indexOf("$20.00 remaining") !== 0 || !(out.splitTwo.saveRadius >= 20) || !out.splitTwo.addInside || !out.splitTwo.xLeft || out.splitTwo.oldBoxes) fail.push("two splits " + JSON.stringify(out.splitTwo));
+    if (!out.splitTwo || out.splitTwo.lines !== 2 || out.splitTwo.names.length !== 2 || out.splitTwo.add !== "Add Split" || out.splitTwo.minus !== 2 || !out.splitTwo.noteAfter || out.splitTwo.amounts !== 2 || out.splitTwo.values.join(",") !== "$0.00,$0.00" || out.splitTwo.rem.length !== 2 || out.splitTwo.rem.some((t) => !/Remaining:/.test(t)) || out.splitTwo.rest !== 0 || out.splitTwo.even !== 0 || out.splitTwo.status !== 0 || out.splitTwo.msg !== 0 || out.splitTwo.save !== "$20.00 remaining" || !out.splitTwo.saveDisabled || out.splitTwo.saveAria.indexOf("$20.00 remaining") !== 0 || !(out.splitTwo.saveRadius >= 6 && out.splitTwo.saveRadius <= 14) || !out.splitTwo.addInside || !out.splitTwo.xLeft || out.splitTwo.oldBoxes) fail.push("two splits " + JSON.stringify(out.splitTwo));
 
     async function closeEd() {
       await cdp.eval(`(() => { const m = document.getElementById("modal"); m.hidden = true; m.innerHTML = ""; document.body.classList.remove("ed-add-open", "tx-editor-open", "ed-typing"); })()`);
@@ -1361,7 +1362,9 @@ function versionLockstep() {
       const pay = document.querySelector('[data-ed-in="payee"]');
       pay.value = "Temp merchant";
       pay.dispatchEvent(new Event("input", { bubbles: true }));
-      document.querySelector(".ed-close").click();
+      const x = document.querySelector(".ed-close");
+      if (!x) return { gone: false, fresh: "no-close", orig: pay.value, kept: ((document.getElementById("modal") || {}).innerText || "").slice(0, 200) };
+      x.click();
       await new Promise((r) => setTimeout(r, 250));
       const gone = document.getElementById("modal").hidden;
       document.querySelector(".bar-add-tx").click();
@@ -1391,7 +1394,7 @@ function versionLockstep() {
     await sleep(300);
     async function openLine(name) {
       return cdp.eval(`(async () => {
-        const btn = [...document.querySelectorAll(".line-name")].find((b) => b.textContent.trim() === ${JSON.stringify(name)});
+        const btn = [...document.querySelectorAll(".line-name")].find((b) => b.textContent.replace(/✎/g, "").trim() === ${JSON.stringify(name)});
         if (!btn) return { missing: true };
         btn.click();
         await new Promise((r) => setTimeout(r, 250));
