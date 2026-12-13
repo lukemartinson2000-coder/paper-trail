@@ -16957,13 +16957,27 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   function edFit() {
     if (edFitting) return;
     var sh = document.querySelector("#modal .sheet.ed-add");
-    if (!sh) return;
+    if (!sh) {
+      document.body.classList.remove("ed-kb");
+      return;
+    }
     edFitting = true;
     try {
       var vv = window.visualViewport;
       var visH = vv ? vv.height : window.innerHeight;
+      var off = vv ? (vv.offsetTop || 0) : 0;
+      /* Keyboard: the layout viewport stays tall and iOS may pan it. Fit the phone to the visible box so the bar sits on top of the keyboard. */
+      var kb = !!(vv && ((window.innerHeight - visH - off) > 72 || off > 8));
+      document.body.classList.toggle("ed-kb", kb);
+      if (kb) {
+        document.documentElement.style.setProperty("--vvh", Math.round(visH) + "px");
+        document.documentElement.style.setProperty("--vv-top", Math.round(off) + "px");
+      } else {
+        document.documentElement.style.removeProperty("--vvh");
+        document.documentElement.style.removeProperty("--vv-top");
+      }
       var host = sh.parentNode && sh.parentNode.getBoundingClientRect ? sh.parentNode.getBoundingClientRect() : { top: 0, height: visH };
-      var room = Math.round(Math.min(visH, host.height || visH));
+      var room = kb ? Math.round(visH) : Math.round(Math.min(visH, host.height || visH));
       var picking = edUi && edUi.picker;
       sh.style.position = "absolute";
       sh.style.top = "auto";
@@ -16975,8 +16989,12 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       sh.style.marginBottom = "0";
       if (picking) {
         /* Fill the visible screen so Done stays in the footer, not at the end of the list. */
-        sh.style.height = room + "px";
-        sh.style.maxHeight = room + "px";
+        sh.style.height = kb ? "100%" : (room + "px");
+        sh.style.maxHeight = kb ? "100%" : (room + "px");
+      } else if (kb) {
+        /* Fill the visible area so the split bar is pinned to the bottom, above the keyboard. */
+        sh.style.height = "100%";
+        sh.style.maxHeight = "100%";
       } else {
         sh.style.height = "auto";
         sh.style.maxHeight = room + "px";
@@ -21886,7 +21904,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   }
 
   /* V37.5.14 Profile › Data: Excel, PDF report, full backup / restore (all local) ---- */
-  var APP_VERSION = "37.5.185";
+  var APP_VERSION = "37.5.187";
   /* Feedback is a plain mailto: the user's own email app sends it; nothing is tracked or sent by the app. */
   function feedbackMailto() {
     var body = "What were you doing?\n\n\nWhat happened?\n\n\nWhat did you expect?\n\n";
@@ -23584,6 +23602,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     document.body.classList.remove("it-kb");
     var itM = document.getElementById("modal"); if (itM) itM.classList.remove("it-fading");
     document.body.classList.remove("ed-typing");
+    document.body.classList.remove("ed-kb");
     document.body.classList.remove("ed-add-open");
     document.body.classList.remove("tx-editor-open");
     document.body.classList.remove("sheet-nav-hide");
@@ -25000,6 +25019,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     } else if (act === "it-true-setup" || act === "it-true-manual") {
       document.body.classList.remove("ed-add-open");
       document.body.classList.remove("tx-editor-open");
+      document.body.classList.remove("ed-kb");
       openGuidedPay();
     } else if (act === "it-true-flat") {
       openItTrueManual();
