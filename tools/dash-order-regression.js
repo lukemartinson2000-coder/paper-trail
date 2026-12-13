@@ -127,7 +127,7 @@ const FETCH_STUB = `(() => {
     })()`);
     const below = out.order.below.join(" | ");
     check(out.order.snap >= 0 && out.order.snap < out.order.grade, "snapshot strip stays above Grade");
-    const want = ["dash-nw", "dash-year", "Debt payoff", "dash-sav", "dash-reserves", "dash-ret", "dash-buys", "dash-proj", "dash-est", "dash-taxes"];
+    const want = ["dash-nw", "dash-year", "Debt payoff", "dash-sav", "dash-reserves", "dash-buys", "dash-proj", "dash-est", "dash-taxes"];
     let at = 0;
     want.forEach((id) => {
       const i = out.order.below.findIndex((x, n) => n >= at && (x === id || x.indexOf(id) === 0));
@@ -155,12 +155,14 @@ const FETCH_STUB = `(() => {
     await cdp.shot("dash-order-lower.png");
     out.folds = await cdp.eval(`(async () => {
       document.getElementById("screen").scrollTop = 0;
-      const folds = () => [...document.querySelectorAll("#dash .dash-fold")].map((b) => ({ id: b.getAttribute("data-id"), open: b.getAttribute("aria-expanded") === "true" }));
-      const by = (id) => document.querySelector('#dash .dash-fold[data-id="' + id + '"]');
+      const folds = () => [...document.querySelectorAll(".dash-fold")].map((b) => ({ id: b.getAttribute("data-id"), open: b.getAttribute("aria-expanded") === "true" }));
+      const by = (id) => document.querySelector('.dash-fold[data-id="' + id + '"]');
       by("dash-nw").click(); await new Promise((r) => setTimeout(r, 40));
       const one = folds().filter((f) => f.open).map((f) => f.id);
       by("dash-year").click(); await new Promise((r) => setTimeout(r, 40));
       const two = folds().filter((f) => f.open).map((f) => f.id);
+      document.querySelector('[data-tab="calc"]').click();
+      await new Promise((r) => setTimeout(r, 80));
       by("dash-ret").click(); await new Promise((r) => setTimeout(r, 40));
       const det = document.querySelector('[data-dash="ret-toggle"]');
       det.click(); await new Promise((r) => setTimeout(r, 200));
@@ -182,7 +184,7 @@ const FETCH_STUB = `(() => {
       const ids = [...document.querySelectorAll("#dash > section, #dash > p.section-label, #dash > details")].map((el) => el.id).filter(Boolean);
       return ids;
     })()`);
-    check(out.nav.indexOf("dash-nw") < out.nav.indexOf("dash-year") && out.nav.indexOf("dash-sav") < out.nav.indexOf("dash-ret") && out.nav.indexOf("dash-proj") < out.nav.indexOf("dash-taxes"), "order survives leaving and coming back");
+    check(out.nav.indexOf("dash-nw") < out.nav.indexOf("dash-year") && out.nav.indexOf("dash-sav") < out.nav.indexOf("dash-buys") && out.nav.indexOf("dash-proj") < out.nav.indexOf("dash-taxes") && out.nav.indexOf("dash-ret") < 0, "order survives leaving and coming back");
     out.fail = fail;
     console.log(JSON.stringify(out));
     if (fail.length) process.exitCode = 1;

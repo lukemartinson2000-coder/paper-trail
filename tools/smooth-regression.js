@@ -277,6 +277,8 @@ function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
       nw.click();
       await new Promise((r) => setTimeout(r, 40));
       const none = folds().filter((f) => f.open).map((f) => f.id);
+      document.querySelector('[data-tab="calc"]').click();
+      await new Promise((r) => setTimeout(r, 80));
       const ret = [...document.querySelectorAll(".dash-fold")].find((b) => /retirement/i.test(b.getAttribute("aria-label") || ""));
       ret.click();
       await new Promise((r) => setTimeout(r, 40));
@@ -297,9 +299,9 @@ function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
       return { one, two, none, beforeDetails, afterDetails, retOpen: !!(retNow && retNow.getAttribute("aria-expanded") === "true"), others: foldsNow.filter((b) => b !== retNow && b.getAttribute("aria-expanded") === "true").length, openNow, inputVal, saved: saved ? saved.value : "" };
     })()`);
     if (SHOTS) {
-      await cdp.eval(`document.getElementById("screen").scrollTop = 0`);
-      const ret = await cdp.eval(`(() => { const b = [...document.querySelectorAll(".dash-fold")].find((x) => /retirement/i.test(x.getAttribute("aria-label") || "")); if (b && b.getAttribute("aria-expanded") !== "true") b.click(); return true; })()`);
+      await cdp.eval(`document.querySelector('[data-tab="stats"]').click()`);
       await sleep(80);
+      await cdp.eval(`document.getElementById("screen").scrollTop = 0`);
       await cdp.eval(`(() => { const b = [...document.querySelectorAll(".dash-fold")].find((x) => /net worth/i.test(x.getAttribute("aria-label") || "")); if (b) b.click(); return true; })()`);
       await sleep(80);
       await cdp.shot(SHOTS + "/" + LABEL + "-dashboard.png");
