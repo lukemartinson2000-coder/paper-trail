@@ -5141,20 +5141,24 @@ button.left-to-budget { display: block; width: calc(100% - 32px); border: 0; bac
 .budget-leaves.fall-fade { opacity: 0; }
 .b-leaf { position: absolute; top: -40px; pointer-events: none; opacity: 0.92; animation: season-fall var(--fx-dur) linear var(--fx-delay) forwards; }
 .b-leaf svg { width: 100%; height: 100%; display: block; }
-.b-card { position: relative; z-index: 1; margin: 0 12px 10px; background: var(--card); border: 1px solid color-mix(in srgb, var(--ink) 34%, var(--rule)); border-radius: 16px; padding: 8px 12px 6px; box-shadow: none; }
-.b-card.envelope { display: block; border-bottom: 1px solid color-mix(in srgb, var(--ink) 34%, var(--rule)); }
+.b-card { position: relative; z-index: 1; margin: 0; background: transparent; border: 0; border-radius: 0; border-bottom: 1px solid color-mix(in srgb, var(--ink) 8%, var(--rule)); padding: 2px 16px 4px; box-shadow: none; }
+.b-card.envelope { display: block; }
+.b-card.open { background: color-mix(in srgb, var(--moss) 6%, transparent); }
 .b-card-top { position: relative; }
 .b-card-top .b-card-head { padding-left: 44px; }
 .b-head-pencil { position: absolute; z-index: 2; left: 0; top: 0; width: 44px; height: 44px; border: 0; border-radius: 12px; background: transparent; color: var(--moss); font-size: calc(18px * var(--fs-scale)); line-height: 1; cursor: pointer; padding: 0; }
 .b-head-pencil.is-on { background: color-mix(in srgb, var(--moss) 14%, transparent); }
 .b-card-head { display: flex; width: 100%; align-items: baseline; justify-content: space-between; gap: 10px; min-height: 44px; border: 0; background: transparent; color: inherit; padding: 4px 2px; cursor: pointer; text-align: left; font: inherit; }
-.b-card-name { font-family: var(--serif); font-size: calc(20px * var(--fs-scale)); font-weight: 650; letter-spacing: -.02em; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.b-card-head .mono { font-size: calc(18px * var(--fs-scale)); font-weight: 650; }
+.b-card-name { font-family: var(--serif); font-size: calc(17px * var(--fs-scale)); font-weight: 500; letter-spacing: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: color-mix(in srgb, var(--ink) 74%, var(--muted)); }
+.b-card-head .mono { font-size: calc(16px * var(--fs-scale)); font-weight: 550; }
 .zero-amt { color: var(--muted) !important; font-weight: 500; }
 .b-prog { height: 6px; margin: 0 2px 6px; border-radius: 99px; background: var(--rule); overflow: hidden; }
 .b-prog > span { display: block; height: 100%; background: var(--moss); border-radius: 99px; }
 .b-card-body { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .22s ease; }
 .b-card.open .b-card-body { grid-template-rows: 1fr; }
+@keyframes budget-mode-in { from { opacity: .4; } to { opacity: 1; } }
+#screen.mode-swap .b-card { animation: budget-mode-in .22s ease; }
+@media (prefers-reduced-motion: reduce) { #screen.mode-swap .b-card { animation: none; } }
 .b-card-inner { overflow: hidden; min-height: 0; }
 .b-card-note { margin: 4px 0 0; color: var(--muted); font-size: calc(13px * var(--fs-scale)); }
 .b-trend-btn { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 44px; margin: 8px 0 4px; border: 1px solid var(--rule); border-radius: 12px; background: transparent; color: var(--ink); font: 650 calc(14px * var(--fs-scale)) var(--ui); cursor: pointer; }
@@ -5174,8 +5178,8 @@ button.left-to-budget { display: block; width: calc(100% - 32px); border: 0; bac
 /* Plan screen: green is only for something you can edit. Group names, totals, and summaries stay black or grey.
    --moss already clears 4.5:1 on white, on the night card, and on the December cream card. */
 .b-card-head,
-.b-card-head .b-card-name,
 .b-card-head .mono { color: var(--ink); }
+.b-card-head .b-card-name { color: color-mix(in srgb, var(--ink) 74%, var(--muted)); font-weight: 500; }
 .b-card-head .mono.zero-amt { color: var(--muted) !important; }
 .b-card-head .mono.rust,
 .b-card .b-line .plan-edit.rust,
@@ -5195,8 +5199,8 @@ body.night .b-card .b-line .line-assigned-btn.plan-edit,
 body.night .b-card .plan-pencil,
 body.night .b-card .line-edit-aff { color: var(--moss) !important; }
 body.night .b-card-head,
-body.night .b-card-head .b-card-name,
 body.night .b-card-head .mono { color: var(--ink) !important; }
+body.night .b-card-head .b-card-name { color: color-mix(in srgb, var(--ink) 78%, var(--muted)) !important; font-weight: 500; }
 body.night .b-card-head .mono.zero-amt { color: var(--muted) !important; }
 body.night .b-card-head .mono.rust,
 body.night .b-card .b-line .plan-edit.rust { color: var(--danger) !important; }
@@ -6283,6 +6287,7 @@ body.season-bg.season-dec .tab-bar { background: rgba(252, 248, 242, 0.96); }
 .season-sprig { width: 22px; height: 16px; display: inline-block; margin-right: 4px; vertical-align: -2px; }
 .season-sprig svg { width: 100%; height: 100%; display: block; }
 .season-acc.s-holly { width: 26px; height: 20px; } .season-acc.s-flake { width: 16px; height: 16px; }
+.season-acc.s-flake path { stroke: var(--flake, #F4F7F8); }
 .season-santa { position: absolute; top: 88px; left: 0; width: 132px; height: 62px; pointer-events: none; z-index: 4; animation: santa-cross 8s linear both; }
 .season-santa svg { width: 100%; height: 100%; display: block; }
 @keyframes santa-cross { from { transform: translateX(-160px); } to { transform: translateX(420px); } }
@@ -6368,3 +6373,51 @@ body.night .ed-pad .ed-done { color: rgb(18, 19, 21); }
 .season-fx-p { transition: opacity 1s ease; }
 .season-fx.fx-stop .season-fx-p { opacity: 0; }
 .season-fx.fx-dead .season-fx-p { animation: none; will-change: auto; opacity: 0; }
+
+/* Mockup palettes. Off unless ?palette= is set. Default tokens stay on :root. */
+body.night .season-strip-dec { background: color-mix(in srgb, var(--moss) 22%, var(--paper)); border-top-color: color-mix(in srgb, var(--moss) 45%, var(--rule)); }
+body.palette-grove,
+body.season-bg.palette-grove {
+  --paper: rgb(246, 243, 234); --card: rgb(255, 252, 246); --highlight: rgb(232, 240, 230);
+  --ink: rgb(24, 42, 32); --muted: rgb(74, 96, 82); --rule: rgb(214, 206, 188);
+  --moss: rgb(16, 90, 60); --gold: rgb(164, 126, 54); --stamp: rgb(16, 90, 60);
+  --shadow: rgba(30, 48, 36, 0.08); --flake: #1c4d3a;
+}
+body.night.palette-grove,
+body.night.season-bg.palette-grove {
+  --paper: rgb(12, 22, 18); --card: rgb(20, 34, 28); --highlight: rgb(28, 46, 38);
+  --ink: rgb(232, 242, 234); --muted: rgb(164, 184, 172); --rule: rgb(46, 64, 54);
+  --moss: rgb(118, 198, 156); --gold: rgb(214, 184, 120); --stamp: rgb(118, 198, 156);
+  --danger: rgb(232, 150, 150); --berry: rgb(232, 150, 150); --rose: rgb(232, 150, 150); --rust: rgb(232, 150, 150);
+  --shadow: rgba(0, 0, 0, 0.4); --flake: #e7f6ee;
+}
+body.palette-earth,
+body.season-bg.palette-earth {
+  --paper: rgb(246, 236, 222); --card: rgb(255, 247, 236); --highlight: rgb(240, 224, 204);
+  --ink: rgb(62, 36, 22); --muted: rgb(122, 84, 60); --rule: rgb(222, 198, 172);
+  --moss: rgb(138, 68, 32); --gold: rgb(168, 112, 42); --stamp: rgb(138, 68, 32);
+  --shadow: rgba(70, 36, 16, 0.08); --flake: #6a3418;
+}
+body.night.palette-earth,
+body.night.season-bg.palette-earth {
+  --paper: rgb(28, 18, 14); --card: rgb(42, 28, 22); --highlight: rgb(54, 36, 28);
+  --ink: rgb(248, 236, 224); --muted: rgb(196, 164, 140); --rule: rgb(74, 52, 40);
+  --moss: rgb(224, 156, 104); --gold: rgb(232, 186, 120); --stamp: rgb(224, 156, 104);
+  --danger: rgb(240, 150, 130); --berry: rgb(240, 150, 130); --rose: rgb(240, 150, 130); --rust: rgb(240, 150, 130);
+  --shadow: rgba(0, 0, 0, 0.42); --flake: #ffe8d4;
+}
+body.palette-slate,
+body.season-bg.palette-slate {
+  --paper: rgb(236, 240, 239); --card: rgb(247, 249, 248); --highlight: rgb(224, 232, 230);
+  --ink: rgb(26, 38, 42); --muted: rgb(74, 96, 102); --rule: rgb(198, 210, 210);
+  --moss: rgb(46, 108, 106); --gold: rgb(108, 132, 96); --stamp: rgb(46, 108, 106);
+  --shadow: rgba(20, 36, 40, 0.08); --flake: #1e4a4c;
+}
+body.night.palette-slate,
+body.night.season-bg.palette-slate {
+  --paper: rgb(14, 18, 22); --card: rgb(24, 32, 36); --highlight: rgb(32, 44, 48);
+  --ink: rgb(228, 236, 238); --muted: rgb(154, 172, 176); --rule: rgb(46, 58, 64);
+  --moss: rgb(130, 190, 180); --gold: rgb(176, 196, 150); --stamp: rgb(130, 190, 180);
+  --danger: rgb(230, 160, 160); --berry: rgb(230, 160, 160); --rose: rgb(230, 160, 160); --rust: rgb(230, 160, 160);
+  --shadow: rgba(0, 0, 0, 0.42); --flake: #e4f4f2;
+}

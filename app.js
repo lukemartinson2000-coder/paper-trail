@@ -5542,6 +5542,8 @@
   }
   function placeSeasonStrip() {
     var s = state && state.tab === "budget" ? seasonNow() : "";
+    var palOn = document.body && (document.body.classList.contains("palette-grove") || document.body.classList.contains("palette-earth") || document.body.classList.contains("palette-slate"));
+    if (!s && palOn && state && state.tab === "budget" && Number(state.month) === 12 && isPremium()) s = "dec";
     var slot = document.getElementById("budget-season-slot");
     var strip = document.getElementById("season-strip");
     if ((s === "nov" || s === "dec") && slot) {
@@ -15578,7 +15580,17 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     state.nightLedger = on;
     document.body.classList.toggle("night", on);
     document.documentElement.classList.toggle("night", on);
+    applyPalette();
     applyTextSize();
+  }
+  /* Mockup-only palettes. ?palette=grove|earth|slate (or a|b|c). The default look is unchanged. */
+  function applyPalette() {
+    var q = "";
+    try { q = String(new URLSearchParams(location.search).get("palette") || "").toLowerCase(); } catch (e) {}
+    var name = q === "a" || q === "grove" ? "grove" : q === "b" || q === "earth" ? "earth" : q === "c" || q === "slate" ? "slate" : "";
+    ["palette-grove", "palette-earth", "palette-slate"].forEach(function (cls) {
+      document.body.classList.toggle(cls, cls === "palette-" + name);
+    });
   }
   if (themeMq) {
     var onScheme = function () { if (state && (state.theme || "auto") === "auto") applyNight(); };
@@ -22011,7 +22023,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   }
 
   /* V37.5.14 Profile › Data: Excel, PDF report, full backup / restore (all local) ---- */
-  var APP_VERSION = "37.5.187";
+  var APP_VERSION = "37.5.189";
   /* Feedback is a plain mailto: the user's own email app sends it; nothing is tracked or sent by the app. */
   function feedbackMailto() {
     var body = "What were you doing?\n\n\nWhat happened?\n\n\nWhat did you expect?\n\n";
@@ -25729,7 +25741,10 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       state.envelopeMode = actEl.getAttribute("data-mode") || "remaining";
       if (state.envelopeMode !== "planned") budgetCardOpen = "";
       saveState();
+      var modeScreen = document.getElementById("screen");
+      if (modeScreen) modeScreen.classList.remove("mode-swap");
       render();
+      if (modeScreen) { void modeScreen.offsetWidth; modeScreen.classList.add("mode-swap"); }
     } else if (act === "open-envelope") {
       var openCat = month.categories.filter(function (c) { return c.id === actEl.getAttribute("data-id"); })[0];
       if (openCat) openEnvelopeDetail(openCat, month);
