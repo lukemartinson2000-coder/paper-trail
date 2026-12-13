@@ -5072,7 +5072,8 @@
     var incOver = envelopeMode() === "remaining" && incShown < -0.004;
     var incOpen = budgetAllOpen() || budgetCardOpen === "income";
     var incRenaming = budgetRenameCard === "income";
-    html += '<section class="b-card' + (incOpen ? " open" : "") + (incRenaming ? " is-renaming" : "") + '" data-card="income">' +
+    var incPencil = budgetCardOpen === "income" || incRenaming;
+    html += '<section class="b-card' + (incOpen ? " open" : "") + (incPencil ? " pencil-on" : "") + (incRenaming ? " is-renaming" : "") + '" data-card="income">' +
       '<div class="b-card-top">' +
       '<button type="button" class="b-card-head" data-act="toggle-budget-card" data-id="income" aria-expanded="' + (incOpen ? "true" : "false") + '" aria-controls="b-body-income">' +
       '<span class="b-card-name">Income</span><span class="b-card-amt mono ' + budgetAmtCls(incShown, incOver ? "rust" : "ink") + '" id="income-remaining">' + money(incShown) + "</span></button>" +
@@ -5101,9 +5102,10 @@
       var savOpen = savGroup && savCountOpen;
       var open = budgetAllOpen() || budgetCardOpen === cat.id;
       var catRenaming = budgetRenameCard === cat.id;
+      var catPencil = budgetCardOpen === cat.id || catRenaming;
       var frac = Math.round(budgetRemainFrac(assigned, spent) * 100);
       var lines = isFlat(cat) ? (cat.lines || []).slice(0, 1) : sortedLines(cat);
-      html += '<section class="b-card envelope' + (open ? " open" : "") + (catRenaming ? " is-renaming" : "") + (savGroup ? " sav-envelope" + (savOpen ? " sav-count-open" : "") : "") + '"' +
+      html += '<section class="b-card envelope' + (open ? " open" : "") + (catPencil ? " pencil-on" : "") + (catRenaming ? " is-renaming" : "") + (savGroup ? " sav-envelope" + (savOpen ? " sav-count-open" : "") : "") + '"' +
         (savGroup ? ' id="sav-count-col"' : "") + ' data-card="' + esc(cat.id) + '">' +
         '<div class="b-card-top">' +
         '<button type="button" class="b-card-head envelope-head envelope-main" data-act="toggle-budget-card" data-hold="edit-envelope" data-id="' + esc(cat.id) + '" aria-expanded="' + (open ? "true" : "false") + '" aria-controls="b-body-' + esc(cat.id) + '">' +
@@ -5161,7 +5163,7 @@
     }
     html += '<button class="add-category-btn" type="button" data-act="add-category">+ Add category</button>';
     html += '<div class="budget-foot"><button class="add-category-btn rearrange-btn" type="button" data-act="open-reorder">Rearrange</button>' +
-      helpQ("The pencil on a group lets you rename its items in place. Tap a line’s name or assigned amount to change it. Hold an envelope’s name to edit it. Rearrange, at the bottom, reorders envelopes and moves lines between them. Stamp rule: income > 0 and leftover exactly $0. On an empty month, copy last month’s assigned dollars and paychecks. Spending never copies.") +
+      helpQ("Tap a group to open it. The pencil there renames its items in place. Tap a line’s name or assigned amount to change it. Hold an envelope’s name to edit it. Rearrange, at the bottom, reorders envelopes and moves lines between them. Stamp rule: income > 0 and leftover exactly $0. On an empty month, copy last month’s assigned dollars and paychecks. Spending never copies.") +
       "</div>";
     html += '<button class="start-fresh" type="button" data-act="start-fresh">Start fresh</button>';
     return html;
@@ -5619,6 +5621,7 @@
       var id = card.getAttribute("data-card") || "";
       var on = budgetAllOpen() || (!!id && id === budgetCardOpen);
       card.classList.toggle("open", on);
+      card.classList.toggle("pencil-on", !!id && (id === budgetCardOpen || id === budgetRenameCard));
       var body = card.querySelector(".b-card-body");
       var btn = card.querySelector(".b-card-head");
       if (btn) btn.setAttribute("aria-expanded", on ? "true" : "false");
@@ -22115,7 +22118,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   }
 
   /* V37.5.14 Profile › Data: Excel, PDF report, full backup / restore (all local) ---- */
-  var APP_VERSION = "37.5.189";
+  var APP_VERSION = "37.5.190";
   /* Feedback is a plain mailto: the user's own email app sends it; nothing is tracked or sent by the app. */
   function feedbackMailto() {
     var body = "What were you doing?\n\n\nWhat happened?\n\n\nWhat did you expect?\n\n";
@@ -25832,7 +25835,13 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
         budgetRenameCard = "";
         if (budgetAllOpen()) { render(); return; }
       }
-      if (budgetAllOpen()) return;
+      if (budgetAllOpen()) {
+        budgetCardOpen = cardId;
+        state.budgetIncomeOpen = cardId === "income";
+        if (budgetRenameCard && budgetRenameCard !== cardId) budgetRenameCard = "";
+        budgetPaintCards();
+        return;
+      }
       budgetCardOpen = budgetCardOpen === cardId ? "" : cardId;
       state.budgetIncomeOpen = budgetCardOpen === "income";
       budgetPaintCards();
@@ -25876,7 +25885,8 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       render();
     } else if (act === "envelope-mode") {
       state.envelopeMode = actEl.getAttribute("data-mode") || "remaining";
-      if (state.envelopeMode !== "planned") budgetCardOpen = "";
+      budgetCardOpen = "";
+      budgetRenameCard = "";
       saveState();
       var modeScreen = document.getElementById("screen");
       if (modeScreen) modeScreen.classList.remove("mode-swap");

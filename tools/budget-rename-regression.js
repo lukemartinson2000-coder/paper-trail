@@ -118,7 +118,14 @@ const SEED = `(() => {
     await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
     await send("Page.addScriptToEvaluateOnNewDocument", { source: SEED });
     await send("Page.navigate", { url: BASE });
-    for (let i = 0; i < 40; i++) { if (await ev("!!document.querySelector('[data-act=budget-rename][data-id=income]')")) break; await sleep(150); }
+    for (let i = 0; i < 40; i++) { if (await ev("!!document.querySelector('[data-card=income] .b-card-head')")) break; await sleep(150); }
+    const listPencils = await ev(`(() => {
+      const visible = (el) => el && getComputedStyle(el).display !== "none" && el.getBoundingClientRect().width > 0;
+      return [...document.querySelectorAll(".b-head-pencil, .plan-pencil")].filter(visible).length;
+    })()`);
+    if (listPencils) fail.push("planned list shows pencils " + listPencils);
+    await ev(`document.querySelector('[data-card=income] .b-card-head').click()`);
+    await sleep(150);
 
     await ev(`document.querySelector('[data-act=budget-rename][data-id=income]').click()`);
     await sleep(200);
@@ -175,6 +182,8 @@ const SEED = `(() => {
     if (named !== "Base pay") fail.push("saved name " + named);
     await crop('[data-card=income]', "rename-paycheck-done.png");
 
+    await ev(`document.querySelector('[data-card=food] .b-card-head').click()`);
+    await sleep(120);
     await ev(`document.querySelector('[data-act=budget-rename][data-id=food]').click()`);
     await sleep(200);
     await ev(`document.querySelector('[data-card=food] .line-name').click()`);
