@@ -139,6 +139,41 @@ function seedSrc() {
       console.log("look", JSON.stringify(look));
       if (!look || look.mode !== "Remaining") fail.push("mode " + JSON.stringify(look));
       if (look && parseFloat(look.radius) > 8) fail.push("cards still boxed " + look.radius);
+      async function visiblePencils() {
+        return ev(`(() => {
+          const visible = (el) => { const cs = getComputedStyle(el); const r = el.getBoundingClientRect(); return cs.display !== "none" && r.width > 1 && r.height > 1; };
+          return { n: [...document.querySelectorAll(".b-head-pencil, .plan-pencil")].filter(visible).length, mode: ((document.querySelector(".mode-toggle .active") || {}).textContent || "").trim() };
+        })()`);
+      }
+      async function pencilShots(theme) {
+        await ev(`document.getElementById("screen").scrollTop = 0`);
+        const rem = await visiblePencils();
+        console.log("pencils-remaining", theme, JSON.stringify(rem));
+        if (!rem || rem.n || rem.mode !== "Remaining") fail.push(theme + " remaining pencils " + JSON.stringify(rem));
+        await shot("pencil-remaining-" + theme + ".png");
+        await ev(`document.querySelector('[data-mode="planned"]').click()`);
+        await sleep(280);
+        await ev(`document.getElementById("screen").scrollTop = 0`);
+        const plan = await visiblePencils();
+        console.log("pencils-planned", theme, JSON.stringify(plan));
+        if (!plan || plan.n || plan.mode !== "Planned") fail.push(theme + " planned pencils " + JSON.stringify(plan));
+        await shot("pencil-planned-" + theme + ".png");
+        await ev(`document.querySelector('[data-card="food"] .b-card-head').click()`);
+        await sleep(220);
+        await ev(`(() => { const s = document.getElementById("screen"); const c = document.querySelector('[data-card="food"]'); s.scrollTop = Math.max(0, c.offsetTop - 70); })()`);
+        const opened = await ev(`(() => {
+          const card = document.querySelector('[data-card="food"]');
+          const pen = card && card.querySelector(".plan-pencil, .b-head-pencil");
+          const cs = pen ? getComputedStyle(pen) : null;
+          return { on: !!(card && card.classList.contains("pencil-on")), shown: !!(cs && cs.display !== "none" && pen.getBoundingClientRect().height > 1) };
+        })()`);
+        console.log("pencils-open", theme, JSON.stringify(opened));
+        if (!opened || !opened.on || !opened.shown) fail.push(theme + " open pencil " + JSON.stringify(opened));
+        await shot("pencil-open-" + theme + ".png");
+        await ev(`document.querySelector('[data-mode="remaining"]').click()`);
+        await sleep(220);
+      }
+      await pencilShots("light");
       const pal = await ev(`document.body.className`);
       if (/palette-/.test(pal || "")) fail.push("palette switcher still on " + pal);
       async function waitSanta() {
@@ -165,6 +200,7 @@ function seedSrc() {
       if (!budgetLight || budgetLight.moss.indexOf("46,108,106") < 0) fail.push("light moss " + JSON.stringify(budgetLight));
       await shot("slate-budget-remaining-light.png");
       await openBudget("dark");
+      await pencilShots("dark");
       if (!(await waitSanta())) fail.push("sleigh missing on Budget dark");
       await sleep(2400);
       const budgetDark = await ev(`(() => {
