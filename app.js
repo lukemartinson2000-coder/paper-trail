@@ -4281,9 +4281,13 @@
       return;
     }
     var leading = '<button class="icon-btn" type="button" data-act="prev-month" aria-label="Previous month">‹</button>';
-    /* The month title opens a month/year jump picker (‹ › stay). Budget adds ⇅ Reorder and a green + (Add transaction). */
+    /* The month title opens a month/year jump picker (‹ › stay). Budget adds a green + (Add transaction). */
+    var nudge = state.tab === "budget" && addSpendNudgeOn();
+    if (nudge) el.classList.add("has-nudge");
     var budgetTools = state.tab === "budget"
-      ? '<button class="icon-btn bar-tool bar-add-tx" type="button" data-act="add-spend" aria-label="Add transaction" title="Add transaction">+</button>'
+      ? '<div class="bar-add-wrap"><button class="icon-btn bar-tool bar-add-tx" type="button" data-act="add-spend" aria-label="Add transaction" title="Add transaction">+</button>' +
+        (nudge ? '<div class="add-nudge" aria-hidden="true"><span class="add-nudge-arrow"></span><span class="add-nudge-bubble">Add a spend</span></div>' : "") +
+        "</div>"
       : "";
     el.innerHTML =
       leading +
@@ -4369,7 +4373,6 @@
     var e = STAMP_EMBLEMS[((Number(m) || 1) - 1 + 12) % 12];
     return '<svg class="stamp-emblem" viewBox="0 0 24 24" aria-hidden="true" data-emblem="' + e[0] + '">' + e[1] + "</svg>";
   }
-  var stampLandKey = "";
   function stampMark(m) {
     return stampEmblemSvg(m) + "<span>TRAIL SET</span>";
   }
@@ -4605,10 +4608,7 @@
     saveState();
     var reduce = stampReduceMotion();
     if (first) seasonCloseRun();
-    /* The wrap sheet already played the landing. Don't start it again underneath. */
-    stampLandKey = first && !reduce && !fromSheet ? key : "";
     render();
-    stampLandKey = "";
     var scr = document.getElementById("screen");
     if (scr) scr.scrollTop = 0;
     if (first && !fromSheet) setTimeout(stampBuzz, reduce ? 0 : 230); /* buzz on impact */
@@ -5041,7 +5041,7 @@
   function renderBudget(month, totals) {
     noteStamp(month, totals);
     if (budgetTrend) return budgetTrendHtml(month);
-    /* Planned/Spent/Remaining, then the one-line left-to-budget. The big Remaining total is gone.
+    /* Planned/Spent/Remaining, then the month total on Spent and Remaining. Planned has no total.
      * Rearrange lives at the bottom; the green + stays in the month bar. */
     var html =
       '<h2 class="sr-only">Budget</h2>' +
@@ -5050,22 +5050,7 @@
       (function () { var n = uncategorizedTxs(month).length; return n ? '<button type="button" class="uncat-banner" data-act="tab" data-tab="spend"><span class="door-badge door-badge-alert">' + n + "</span> " + (n === 1 ? "1 transaction needs" : n + " transactions need") + " a category · Pick envelopes ›</button>" : ""; })() +
       fooBudgetStripHtml(month) +
       "";
-    var ltb = roundCents(totals.leftover); /* float dust (e.g. -0.0000001) read "$0.00 over budget" */
-    /* At $0 the row is only the TRAIL SET stamp, centered. A leftover or over line stays pinned under the mode bar. */
-    var stampBit = monthStampEarned(month, totals) ? stampHtml(month.month, stampLandKey === ymKey(month.year, month.month)) : "";
-    var ltbInner = ltb > 0 ? '<span class="mono">' + money(ltb) + "</span> left to budget."
-      : ltb < 0 ? '<span class="mono rust">' + money(ltb) + "</span> over budget"
-      : "";
-    html += modeToggleHtml() + '<div id="budget-season-slot"></div>';
-    if (stampBit) {
-      html += '<div class="budget-ltb-row has-stamp stamp-only">' + stampBit +
-        '<button type="button" class="stamp-week" data-act="tab" data-tab="stats">This week, tap + each time you spend.</button></div>';
-    } else if (ltbInner) {
-      var ltbPin = ltb !== 0 && !month.closedAt;
-      html += '<div class="budget-ltb-row">';
-      html += '<button type="button" class="left-to-budget' + (ltb < 0 ? " over" : "") + (ltbPin ? " ltb-pin" : "") + '" id="left-to-budget" data-act="budget-assign">' + ltbInner + "</button>";
-      html += "</div>";
-    }
+    html += modeToggleHtml() + '<div id="budget-season-slot"></div>' + budgetMonthTotalHtml(month);
     html += wrapMonthHtml(month, totals);
     html += '<div class="budget-stage budget-hero"><div id="budget-leaves" class="budget-leaves" aria-hidden="true"></div>';
     var incShown = incomeShown(totals.income, totals.received);
@@ -5642,6 +5627,41 @@
   }
 
   /* The 3-month trend stays on Spent and Remaining. Plan is the place to edit lines, not to chart them. */
+  /* Sum of the spending groups on this list. Income is its own card and is not included. */
+  function budgetSpendTotal(month) {
+    var n = 0;
+    sortedCategories(month).forEach(function (cat) {
+      n += roundCents(envelopeAmount(catAssigned(cat), spentFor(month, cat.id)));
+    });
+    return roundCents(n);
+  }
+  function budgetMonthTotalHtml(month) {
+    var mode = envelopeMode();
+    if (mode === "planned") return "";
+    var n = budgetSpendTotal(month);
+    var over = mode === "remaining" && n < -0.004;
+    var words = mode === "spent" ? "spent this month" : (over ? "over this month" : "left this month");
+    return '<p class="budget-month-total' + (over ? " over" : "") + '" id="budget-month-total"><span class="mono">' + money(n) + "</span> " + words + "</p>";
+  }
+  function loggedTransactionCount() {
+    var n = 0, months = (state && state.months) || {};
+    Object.keys(months).forEach(function (k) {
+      var txs = months[k] && months[k].transactions;
+      if (Array.isArray(txs)) n += txs.length;
+    });
+    return n;
+  }
+  /* Stays off after the third logged transaction, even if some are deleted later. */
+  function addSpendNudgeOn() {
+    if (!state || state.tab !== "budget") return false;
+    if (state.addSpendNudgeOff) return false;
+    if (loggedTransactionCount() >= 3) {
+      state.addSpendNudgeOff = true;
+      try { saveState(); } catch (e) {}
+      return false;
+    }
+    return true;
+  }
   function budgetTrendBtn(kind, id) {
     if (envelopeMode() === "planned") return "";
     return '<button type="button" class="b-trend-btn" data-act="open-budget-trend" data-kind="' + kind + '"' +
@@ -22118,7 +22138,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   }
 
   /* V37.5.14 Profile › Data: Excel, PDF report, full backup / restore (all local) ---- */
-  var APP_VERSION = "37.5.190";
+  var APP_VERSION = "37.5.191";
   /* Feedback is a plain mailto: the user's own email app sends it; nothing is tracked or sent by the app. */
   function feedbackMailto() {
     var body = "What were you doing?\n\n\nWhat happened?\n\n\nWhat did you expect?\n\n";

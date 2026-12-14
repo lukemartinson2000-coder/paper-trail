@@ -5131,6 +5131,9 @@ body.night .launch-splash .ls-trail circle { fill: #A585F0; }
  * flow with the balance (a static box after a sticky bar can stay stuck with that bar on iPhone). */
 .left-to-budget.zero { position: relative; top: auto; z-index: 1; color: var(--ink); }
 button.left-to-budget { display: block; width: calc(100% - 32px); border: 0; background: transparent; color: inherit; cursor: pointer; font: inherit; }
+.budget-month-total { margin: 2px 16px 12px; text-align: center; font-family: var(--serif); font-size: calc(16px * var(--fs-scale)); color: var(--ink); }
+.budget-month-total .mono { font-weight: 650; font-size: calc(18px * var(--fs-scale)); }
+.budget-month-total.over { color: var(--danger); }
 .budget-ltb-row { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0 12px 10px; min-height: 56px; position: relative; }
 .budget-ltb-row .left-to-budget { margin: 0; flex: 1; }
 .budget-ltb-row button.left-to-budget { width: auto; }
@@ -5943,6 +5946,12 @@ body.kb-fit .screen{padding-bottom:0}
 .it-key .it-sv > span:not(.it-sv-txt) { width: 11px; height: 11px; border-width: 1.5px; box-shadow: none; }
 /* Budget: green + adds a transaction; "+ Add category" after the last envelope */
 /* A true 32px circle drawn inside a 44px-tall hit area that never shrinks, so it can't stretch into an oval. */
+.month-bar.has-nudge { align-items: flex-start; padding-bottom: 38px; }
+.bar-add-wrap { position: relative; flex: 0 0 auto; }
+.add-nudge { position: absolute; top: calc(100% - 4px); right: 0; display: flex; flex-direction: column; align-items: flex-end; pointer-events: none; z-index: 5; }
+.add-nudge-arrow { width: 0; height: 0; margin-right: 13px; border-left: 5px solid transparent; border-right: 5px solid transparent; border-bottom: 6px solid var(--moss); }
+.add-nudge-bubble { background: var(--moss); color: #f4f7f6; font: 650 calc(11px * var(--fs-scale)) var(--ui); padding: 3px 8px; border-radius: 999px; white-space: nowrap; box-shadow: 0 2px 6px rgba(0,0,0,.16); }
+body.night .add-nudge-bubble { color: rgb(14, 18, 22); }
 .month-bar .bar-tool.bar-add-tx, .bar-add-tx { position: relative; isolation: isolate; flex: 0 0 36px; width: 36px; min-width: 36px; height: 44px; padding: 0; background: transparent !important; color: #fff !important; font-weight: 700; line-height: 44px; border-radius: 0; }
 .bar-add-tx::before { content: ""; position: absolute; z-index: -1; left: 50%; top: 50%; width: 32px; height: 32px; transform: translate(-50%, -50%); border-radius: 50%; background: var(--moss); }
 body.night .bar-add-tx { color: rgb(12,20,17) !important; }
