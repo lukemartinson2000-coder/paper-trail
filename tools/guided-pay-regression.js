@@ -283,7 +283,7 @@ const FETCH_STUB = `(() => {
     out.smoke = await cdp.eval(`(async () => {
       document.querySelector('[data-tab="budget"]').click();
       await new Promise((r) => setTimeout(r, 250));
-      const row = document.querySelector('.budget-ltb-row');
+      const row = document.querySelector('.budget-month-total');
       const hero = document.querySelector('.budget-hero');
       const screen = document.getElementById('screen');
       const b0 = row.getBoundingClientRect().top, h0 = hero.getBoundingClientRect().top;
@@ -305,7 +305,7 @@ const FETCH_STUB = `(() => {
       const two = folds();
       return { slogan: row.innerText.replace(/\\s+/g, " ").trim(), sticky: getComputedStyle(row).position, lineDelta, heroDelta, one, two };
     })()`);
-    check(out.smoke.slogan === "TRAIL SET" && out.smoke.sticky !== "sticky" && Math.abs(out.smoke.lineDelta - out.smoke.heroDelta) <= 2, "stamp still scrolls with the balance");
+    check(out.smoke && !/TRAIL SET|tap \+ each time/.test(out.smoke.slogan) && /left this month|spent this month/.test(out.smoke.slogan) && out.smoke.sticky !== "sticky" && Math.abs(out.smoke.lineDelta - out.smoke.heroDelta) <= 2, "month total still scrolls with the balance");
     check(out.smoke.one.length === 1 && out.smoke.two.length === 1 && out.smoke.one[0] !== out.smoke.two[0], "one dashboard section at a time");
 
     out.fail = fail;

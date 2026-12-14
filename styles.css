@@ -5131,6 +5131,11 @@ body.night .launch-splash .ls-trail circle { fill: #A585F0; }
  * flow with the balance (a static box after a sticky bar can stay stuck with that bar on iPhone). */
 .left-to-budget.zero { position: relative; top: auto; z-index: 1; color: var(--ink); }
 button.left-to-budget { display: block; width: calc(100% - 32px); border: 0; background: transparent; color: inherit; cursor: pointer; font: inherit; }
+.budget-month-total { margin: 2px 16px 12px; text-align: center; font-family: var(--serif); font-size: calc(16px * var(--fs-scale)); color: var(--ink); }
+.budget-month-total .mono { font-weight: 650; font-size: calc(18px * var(--fs-scale)); }
+.budget-month-total.over { color: var(--danger); }
+.budget-month-total.plan-over { color: rgb(122, 92, 48); }
+body.night .budget-month-total.plan-over { color: rgb(214, 186, 140); }
 .budget-ltb-row { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0 12px 10px; min-height: 56px; position: relative; }
 .budget-ltb-row .left-to-budget { margin: 0; flex: 1; }
 .budget-ltb-row button.left-to-budget { width: auto; }
@@ -5158,6 +5163,19 @@ button.left-to-budget { display: block; width: calc(100% - 32px); border: 0; bac
 .b-head-pencil { position: absolute; z-index: 2; left: 0; top: 0; width: 44px; height: 44px; border: 0; border-radius: 12px; background: transparent; color: var(--moss); font-size: calc(18px * var(--fs-scale)); line-height: 1; cursor: pointer; padding: 0; }
 .b-head-pencil.is-on { background: color-mix(in srgb, var(--moss) 14%, transparent); }
 .b-card-head { display: flex; width: 100%; align-items: baseline; justify-content: space-between; gap: 10px; min-height: 44px; border: 0; background: transparent; color: inherit; padding: 4px 2px; cursor: pointer; text-align: left; font: inherit; }
+.b-chev { display: none; }
+.b-card.is-plan .b-card-top { display: flex; align-items: center; gap: 2px; }
+.b-card.is-plan .b-card-head { align-items: center; width: auto; }
+.b-card.is-plan .b-plan-name { flex: 1 1 auto; min-width: 0; padding-left: 0; padding-right: 0; }
+.b-card.is-plan .b-plan-amt { flex: 0 0 auto; margin-left: 0; padding: 4px 0; min-height: 36px; }
+.b-card.is-plan.pencil-on .b-card-top .b-card-head { padding-left: 0; }
+.b-card.is-plan .b-head-pencil { position: static; left: auto; top: auto; width: 28px; min-width: 28px; height: 32px; flex: 0 0 28px; font-size: calc(14px * var(--fs-scale)); color: var(--muted); }
+.b-card.is-plan .b-card-name { display: inline-flex; align-items: center; gap: 6px; }
+.b-card.is-plan .b-card-head .mono,
+.b-card.is-plan .b-plan-amt .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; font-size: calc(16px * var(--fs-scale)); font-weight: 550; }
+.b-card.is-plan .b-chev { display: inline-block; flex: 0 0 14px; width: 14px; text-align: center; color: var(--muted); font-size: 0.85em; line-height: 1; transform-origin: 50% 55%; transition: transform .22s ease; }
+.b-card.is-plan.open .b-chev { transform: rotate(90deg); }
+@media (prefers-reduced-motion: reduce) { .b-card.is-plan .b-chev { transition: none; } }
 .b-card-name { font-family: var(--serif); font-size: calc(17px * var(--fs-scale)); font-weight: 500; letter-spacing: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: color-mix(in srgb, var(--ink) 74%, var(--muted)); }
 .b-card-head .mono { font-size: calc(16px * var(--fs-scale)); font-weight: 550; }
 .zero-amt { color: var(--muted) !important; font-weight: 500; }
@@ -5213,6 +5231,41 @@ body.night .b-card-head .b-card-name { color: color-mix(in srgb, var(--ink) 78%,
 body.night .b-card-head .mono.zero-amt { color: var(--muted) !important; }
 body.night .b-card-head .mono.rust,
 body.night .b-card .b-line .plan-edit.rust { color: var(--danger) !important; }
+/* Planned lines follow the group: serif names, number-font amounts, pencils off the chevron. */
+.b-card.is-plan .b-line .line-name,
+.b-card.is-plan .b-line .line-name-ink,
+.b-card.is-plan .b-line button.line-name,
+.b-card.is-plan .b-line button.line-name span {
+  font-family: var(--serif) !important;
+  font-size: calc(15px * var(--fs-scale)) !important;
+  font-weight: 500 !important;
+  color: color-mix(in srgb, var(--ink) 68%, var(--muted)) !important;
+}
+.b-card.is-plan .b-line .plan-pencil { width: 14px; flex: 0 0 14px; text-align: center; color: var(--muted) !important; }
+.b-card.is-plan .b-line .line-assigned-btn {
+  padding-right: 0;
+  font-family: var(--mono);
+  font-size: calc(15px * var(--fs-scale));
+  font-weight: 500;
+  color: color-mix(in srgb, var(--ink) 72%, var(--muted));
+}
+.b-card.is-plan .add-line.add-line-quiet {
+  font-family: var(--serif);
+  font-size: calc(15px * var(--fs-scale));
+  font-weight: 500;
+  color: color-mix(in srgb, var(--ink) 68%, var(--muted));
+  padding-left: 20px;
+}
+body.night .b-card.is-plan .b-line .line-name,
+body.night .b-card.is-plan .b-line .line-name-ink,
+body.night .b-card.is-plan .b-line button.line-name,
+body.night .b-card.is-plan .b-line button.line-name span,
+body.night .b-card.is-plan .add-line.add-line-quiet {
+  color: color-mix(in srgb, var(--ink) 72%, var(--muted)) !important;
+}
+body.night .b-card.is-plan .b-line .line-assigned-btn {
+  color: color-mix(in srgb, var(--ink) 78%, var(--muted)) !important;
+}
 .line-inline { width: 100%; min-width: 0; border: 0; background: transparent; color: var(--ink); font: 400 calc(16px * var(--fs-scale)) var(--ui); padding: 4px 0; }
 .line-edit-amt .line-inline { width: 5.5em; text-align: right; font-variant-numeric: tabular-nums; font-size: calc(15px * var(--fs-scale)); }
 .line-inline:focus { outline: none; }
@@ -5943,6 +5996,12 @@ body.kb-fit .screen{padding-bottom:0}
 .it-key .it-sv > span:not(.it-sv-txt) { width: 11px; height: 11px; border-width: 1.5px; box-shadow: none; }
 /* Budget: green + adds a transaction; "+ Add category" after the last envelope */
 /* A true 32px circle drawn inside a 44px-tall hit area that never shrinks, so it can't stretch into an oval. */
+.month-bar.has-nudge { align-items: flex-start; padding-bottom: 38px; }
+.bar-add-wrap { position: relative; flex: 0 0 auto; }
+.add-nudge { position: absolute; top: calc(100% - 4px); right: 0; display: flex; flex-direction: column; align-items: flex-end; pointer-events: none; z-index: 5; }
+.add-nudge-arrow { width: 0; height: 0; margin-right: 13px; border-left: 5px solid transparent; border-right: 5px solid transparent; border-bottom: 6px solid var(--moss); }
+.add-nudge-bubble { background: var(--moss); color: #f4f7f6; font: 650 calc(11px * var(--fs-scale)) var(--ui); padding: 3px 8px; border-radius: 999px; white-space: nowrap; box-shadow: 0 2px 6px rgba(0,0,0,.16); }
+body.night .add-nudge-bubble { color: rgb(14, 18, 22); }
 .month-bar .bar-tool.bar-add-tx, .bar-add-tx { position: relative; isolation: isolate; flex: 0 0 36px; width: 36px; min-width: 36px; height: 44px; padding: 0; background: transparent !important; color: #fff !important; font-weight: 700; line-height: 44px; border-radius: 0; }
 .bar-add-tx::before { content: ""; position: absolute; z-index: -1; left: 50%; top: 50%; width: 32px; height: 32px; transform: translate(-50%, -50%); border-radius: 50%; background: var(--moss); }
 body.night .bar-add-tx { color: rgb(12,20,17) !important; }
