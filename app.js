@@ -5087,9 +5087,16 @@
     var incPencil = budgetCardPencil("income");
     html += '<section class="b-card' + (plannedView ? " is-plan" : "") + (incOpen ? " open" : "") + (incPencil ? " pencil-on" : "") + (incRenaming ? " is-renaming" : "") + '" data-card="income">' +
       '<div class="b-card-top">' +
-      '<button type="button" class="b-card-head" data-act="toggle-budget-card" data-id="income" aria-expanded="' + (incOpen ? "true" : "false") + '" aria-controls="b-body-income">' +
-      '<span class="b-card-name">' + planChev + 'Income</span><span class="b-card-amt mono ' + budgetAmtCls(incShown, incOver ? "rust" : "ink") + '" id="income-remaining">' + money(incShown) + "</span></button>" +
-      '<button type="button" class="b-head-pencil' + (incRenaming ? " is-on" : "") + '" data-act="budget-rename" data-id="income" aria-pressed="' + (incRenaming ? "true" : "false") + '" aria-label="Rename income items">✎</button></div>' +
+      (plannedView
+        ? '<button type="button" class="b-card-head b-plan-name" data-act="toggle-budget-card" data-id="income" aria-expanded="' + (incOpen ? "true" : "false") + '" aria-controls="b-body-income">' +
+          '<span class="b-card-name">' + planChev + "Income</span></button>" +
+          '<button type="button" class="b-head-pencil' + (incRenaming ? " is-on" : "") + '" data-act="budget-rename" data-id="income" aria-pressed="' + (incRenaming ? "true" : "false") + '" aria-label="Rename income items">✎</button>' +
+          '<button type="button" class="b-card-head b-plan-amt" data-act="toggle-budget-card" data-id="income" aria-label="' + esc("Income, " + money(incShown)) + '">' +
+          '<span class="mono ' + budgetAmtCls(incShown, incOver ? "rust" : "ink") + '" id="income-remaining">' + money(incShown) + "</span></button>"
+        : '<button type="button" class="b-card-head" data-act="toggle-budget-card" data-id="income" aria-expanded="' + (incOpen ? "true" : "false") + '" aria-controls="b-body-income">' +
+          '<span class="b-card-name">Income</span><span class="b-card-amt mono ' + budgetAmtCls(incShown, incOver ? "rust" : "ink") + '" id="income-remaining">' + money(incShown) + "</span></button>" +
+          '<button type="button" class="b-head-pencil' + (incRenaming ? " is-on" : "") + '" data-act="budget-rename" data-id="income" aria-pressed="' + (incRenaming ? "true" : "false") + '" aria-label="Rename income items">✎</button>') +
+      "</div>" +
       '<div class="b-card-body" id="b-body-income"' + (incOpen ? "" : ' aria-hidden="true" inert') + '><div class="b-card-inner">';
     html += (incRenaming ? '<p class="line-edit-note">Tap a name to rename it.</p>' : "") + budgetTrendBtn("income") +
       (incOver ? '<button type="button" class="b-trend-btn" data-act="income-mismatch">What came in</button>' : "") +
@@ -5122,9 +5129,16 @@
       html += '<section class="b-card envelope' + (plannedView ? " is-plan" : "") + (open ? " open" : "") + (catPencil ? " pencil-on" : "") + (catRenaming ? " is-renaming" : "") + (savGroup ? " sav-envelope" + (savOpen ? " sav-count-open" : "") : "") + '"' +
         (savGroup ? ' id="sav-count-col"' : "") + ' data-card="' + esc(cat.id) + '">' +
         '<div class="b-card-top">' +
-        '<button type="button" class="b-card-head envelope-head envelope-main" data-act="toggle-budget-card" data-hold="edit-envelope" data-id="' + esc(cat.id) + '" aria-expanded="' + (open ? "true" : "false") + '" aria-controls="b-body-' + esc(cat.id) + '">' +
-        '<span class="b-card-name">' + planChev + esc(cat.name) + '</span><span class="mono ' + budgetAmtCls(shown, amountClass) + '">' + money(shown) + "</span></button>" +
-        '<button type="button" class="b-head-pencil' + (catRenaming ? " is-on" : "") + '" data-act="budget-rename" data-id="' + esc(cat.id) + '" aria-pressed="' + (catRenaming ? "true" : "false") + '" aria-label="' + esc("Rename items in " + cat.name) + '">✎</button></div>' +
+        (plannedView
+          ? '<button type="button" class="b-card-head b-plan-name envelope-head envelope-main" data-act="toggle-budget-card" data-hold="edit-envelope" data-id="' + esc(cat.id) + '" aria-expanded="' + (open ? "true" : "false") + '" aria-controls="b-body-' + esc(cat.id) + '">' +
+            '<span class="b-card-name">' + planChev + esc(cat.name) + "</span></button>" +
+            '<button type="button" class="b-head-pencil' + (catRenaming ? " is-on" : "") + '" data-act="budget-rename" data-id="' + esc(cat.id) + '" aria-pressed="' + (catRenaming ? "true" : "false") + '" aria-label="' + esc("Rename items in " + cat.name) + '">✎</button>' +
+            '<button type="button" class="b-card-head b-plan-amt" data-act="toggle-budget-card" data-id="' + esc(cat.id) + '" aria-label="' + esc(cat.name + ", " + money(shown)) + '">' +
+            '<span class="mono ' + budgetAmtCls(shown, amountClass) + '">' + money(shown) + "</span></button>"
+          : '<button type="button" class="b-card-head envelope-head envelope-main" data-act="toggle-budget-card" data-hold="edit-envelope" data-id="' + esc(cat.id) + '" aria-expanded="' + (open ? "true" : "false") + '" aria-controls="b-body-' + esc(cat.id) + '">' +
+            '<span class="b-card-name">' + esc(cat.name) + '</span><span class="mono ' + budgetAmtCls(shown, amountClass) + '">' + money(shown) + "</span></button>" +
+            '<button type="button" class="b-head-pencil' + (catRenaming ? " is-on" : "") + '" data-act="budget-rename" data-id="' + esc(cat.id) + '" aria-pressed="' + (catRenaming ? "true" : "false") + '" aria-label="' + esc("Rename items in " + cat.name) + '">✎</button>') +
+        "</div>" +
         (plannedView ? "" : '<div class="b-prog" aria-hidden="true"><span style="width:' + frac + '%"></span></div>') +
         '<div class="b-card-body" id="b-body-' + esc(cat.id) + '"' + (open ? "" : ' aria-hidden="true" inert') + '><div class="b-card-inner">' +
         (catRenaming ? '<p class="line-edit-note">Tap a name to rename it.</p>' : "") +
@@ -22179,7 +22193,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   }
 
   /* V37.5.14 Profile › Data: Excel, PDF report, full backup / restore (all local) ---- */
-  var APP_VERSION = "37.5.192";
+  var APP_VERSION = "37.5.193";
   /* Feedback is a plain mailto: the user's own email app sends it; nothing is tracked or sent by the app. */
   function feedbackMailto() {
     var body = "What were you doing?\n\n\nWhat happened?\n\n\nWhat did you expect?\n\n";

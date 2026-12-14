@@ -5164,10 +5164,16 @@ body.night .budget-month-total.plan-over { color: rgb(214, 186, 140); }
 .b-head-pencil.is-on { background: color-mix(in srgb, var(--moss) 14%, transparent); }
 .b-card-head { display: flex; width: 100%; align-items: baseline; justify-content: space-between; gap: 10px; min-height: 44px; border: 0; background: transparent; color: inherit; padding: 4px 2px; cursor: pointer; text-align: left; font: inherit; }
 .b-chev { display: none; }
-.b-card.is-plan .b-card-head { align-items: center; }
+.b-card.is-plan .b-card-top { display: flex; align-items: center; gap: 2px; }
+.b-card.is-plan .b-card-head { align-items: center; width: auto; }
+.b-card.is-plan .b-plan-name { flex: 1 1 auto; min-width: 0; padding-left: 0; padding-right: 0; }
+.b-card.is-plan .b-plan-amt { flex: 0 0 auto; margin-left: 0; padding: 4px 0; min-height: 36px; }
+.b-card.is-plan.pencil-on .b-card-top .b-card-head { padding-left: 0; }
+.b-card.is-plan .b-head-pencil { position: static; left: auto; top: auto; width: 28px; min-width: 28px; height: 32px; flex: 0 0 28px; font-size: calc(14px * var(--fs-scale)); color: var(--muted); }
 .b-card.is-plan .b-card-name { display: inline-flex; align-items: center; gap: 6px; }
-.b-card.is-plan .b-card-head .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
-.b-card.is-plan .b-chev { display: inline-block; flex: 0 0 auto; color: var(--muted); font-size: 0.85em; line-height: 1; transform-origin: 50% 55%; transition: transform .22s ease; }
+.b-card.is-plan .b-card-head .mono,
+.b-card.is-plan .b-plan-amt .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; font-size: calc(16px * var(--fs-scale)); font-weight: 550; }
+.b-card.is-plan .b-chev { display: inline-block; flex: 0 0 14px; width: 14px; text-align: center; color: var(--muted); font-size: 0.85em; line-height: 1; transform-origin: 50% 55%; transition: transform .22s ease; }
 .b-card.is-plan.open .b-chev { transform: rotate(90deg); }
 @media (prefers-reduced-motion: reduce) { .b-card.is-plan .b-chev { transition: none; } }
 .b-card-name { font-family: var(--serif); font-size: calc(17px * var(--fs-scale)); font-weight: 500; letter-spacing: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: color-mix(in srgb, var(--ink) 74%, var(--muted)); }
@@ -5225,6 +5231,41 @@ body.night .b-card-head .b-card-name { color: color-mix(in srgb, var(--ink) 78%,
 body.night .b-card-head .mono.zero-amt { color: var(--muted) !important; }
 body.night .b-card-head .mono.rust,
 body.night .b-card .b-line .plan-edit.rust { color: var(--danger) !important; }
+/* Planned lines follow the group: serif names, number-font amounts, pencils off the chevron. */
+.b-card.is-plan .b-line .line-name,
+.b-card.is-plan .b-line .line-name-ink,
+.b-card.is-plan .b-line button.line-name,
+.b-card.is-plan .b-line button.line-name span {
+  font-family: var(--serif) !important;
+  font-size: calc(15px * var(--fs-scale)) !important;
+  font-weight: 500 !important;
+  color: color-mix(in srgb, var(--ink) 68%, var(--muted)) !important;
+}
+.b-card.is-plan .b-line .plan-pencil { width: 14px; flex: 0 0 14px; text-align: center; color: var(--muted) !important; }
+.b-card.is-plan .b-line .line-assigned-btn {
+  padding-right: 0;
+  font-family: var(--mono);
+  font-size: calc(15px * var(--fs-scale));
+  font-weight: 500;
+  color: color-mix(in srgb, var(--ink) 72%, var(--muted));
+}
+.b-card.is-plan .add-line.add-line-quiet {
+  font-family: var(--serif);
+  font-size: calc(15px * var(--fs-scale));
+  font-weight: 500;
+  color: color-mix(in srgb, var(--ink) 68%, var(--muted));
+  padding-left: 20px;
+}
+body.night .b-card.is-plan .b-line .line-name,
+body.night .b-card.is-plan .b-line .line-name-ink,
+body.night .b-card.is-plan .b-line button.line-name,
+body.night .b-card.is-plan .b-line button.line-name span,
+body.night .b-card.is-plan .add-line.add-line-quiet {
+  color: color-mix(in srgb, var(--ink) 72%, var(--muted)) !important;
+}
+body.night .b-card.is-plan .b-line .line-assigned-btn {
+  color: color-mix(in srgb, var(--ink) 78%, var(--muted)) !important;
+}
 .line-inline { width: 100%; min-width: 0; border: 0; background: transparent; color: var(--ink); font: 400 calc(16px * var(--fs-scale)) var(--ui); padding: 4px 0; }
 .line-edit-amt .line-inline { width: 5.5em; text-align: right; font-variant-numeric: tabular-nums; font-size: calc(15px * var(--fs-scale)); }
 .line-inline:focus { outline: none; }

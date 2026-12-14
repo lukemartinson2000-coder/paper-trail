@@ -180,6 +180,35 @@ function seed(data) {
     console.log("opened", JSON.stringify(opened));
     if (!opened || !opened.open || opened.lines.join(",") !== "Groceries,Restaurants" || opened.amts.join(",") !== "$300.00,$200.00") fail.push("food lines " + JSON.stringify(opened));
     if (!opened || opened.add !== "+ Add a line" || !opened.addLast || opened.bars) fail.push("add a line " + JSON.stringify(opened));
+    const align = await ev(`(() => {
+      const right = (el) => el ? Math.round(el.getBoundingClientRect().right) : null;
+      const left = (el) => el ? Math.round(el.getBoundingClientRect().left) : null;
+      const food = document.querySelector('[data-card="food"]');
+      const give = document.querySelector('[data-card="give"]');
+      const inc = document.querySelector('[data-card="income"]');
+      const amounts = [inc, give, food].map((card) => right(card && card.querySelector(".b-plan-amt .mono"))).concat([...food.querySelectorAll(".line-assigned-btn")].map(right));
+      const chevs = [...document.querySelectorAll(".b-chev")].map(left);
+      const linePens = [...food.querySelectorAll(".plan-pencil")].map(left);
+      const name = food.querySelector(".b-card-name");
+      const pen = food.querySelector(".b-head-pencil");
+      const lineName = food.querySelector(".line-name-ink");
+      const add = food.querySelector("[data-act=add-line]");
+      const font = (el) => el ? getComputedStyle(el).fontFamily : "";
+      return {
+        amounts, chevs, linePens,
+        penAfterName: pen && name ? pen.getBoundingClientRect().left > name.getBoundingClientRect().left + 8 : false,
+        nameFont: font(lineName),
+        addFont: font(add),
+        nameColor: lineName ? getComputedStyle(lineName).color : ""
+      };
+    })()`);
+    console.log("align", JSON.stringify(align));
+    if (!align || Math.max.apply(null, align.amounts) - Math.min.apply(null, align.amounts) > 1) fail.push("amount edges " + JSON.stringify(align && align.amounts));
+    if (!align || Math.max.apply(null, align.chevs) - Math.min.apply(null, align.chevs) > 1) fail.push("chevrons shifted " + JSON.stringify(align && align.chevs));
+    if (!align || align.linePens.length < 2 || Math.max.apply(null, align.linePens) - Math.min.apply(null, align.linePens) > 1) fail.push("line pencils " + JSON.stringify(align && align.linePens));
+    if (!align || !align.penAfterName) fail.push("group pencil still in front of the name");
+    if (!align || !/serif|Iowan|Palatino|Georgia/i.test(align.nameFont + " " + align.addFont)) fail.push("line font " + JSON.stringify(align));
+    if (align && align.nameColor === "rgb(46, 108, 106)") fail.push("line name still teal");
     if (!opened || opened.rot === "none") fail.push("chevron did not turn " + JSON.stringify(opened));
     await crop('[data-card="food"]', "plan-expanded-light.png", 8);
     await theme("dark");
