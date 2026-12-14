@@ -4796,11 +4796,36 @@
     requestAnimationFrame(tick);
   }
 
-  /* Planned opens every card. Spent and Remaining start closed; one card open at a time. */
+  /* Planned groups start collapsed and remember which ones are open this session.
+   * Spent and Remaining keep one card open at a time. */
   var budgetCardOpen = "";
   /* Which group header pencil is on. Session only. Line renames still save on the line's id. */
   var budgetRenameCard = "";
+  /* Planned groups the owner has opened. Session only, per month, so a reload starts collapsed. */
+  var plannedOpen = {};
   var plannedAutoFor = "";
+  function planOpenKey(id) {
+    return String(state && state.year) + "-" + String(state && state.month) + ":" + id;
+  }
+  function plannedGroupOpen(id) {
+    return !!plannedOpen[planOpenKey(id)];
+  }
+  function setPlannedGroup(id, on) {
+    var key = planOpenKey(id);
+    if (on) plannedOpen[key] = 1;
+    else delete plannedOpen[key];
+  }
+  function budgetCardIsOpen(id) {
+    if (!id) return false;
+    if (envelopeMode() === "planned") return plannedGroupOpen(id) || budgetRenameCard === id;
+    return id === budgetCardOpen;
+  }
+  function budgetCardPencil(id) {
+    if (!id) return false;
+    if (budgetRenameCard === id) return true;
+    if (envelopeMode() === "planned") return plannedGroupOpen(id);
+    return id === budgetCardOpen;
+  }
   function maybeOpenPlanned(month) {
     if (!month) return;
     var key = ymKey(month.year, month.month);
@@ -4810,7 +4835,6 @@
     (month.incomes || []).forEach(function (i) { income += Number(i.amount) || 0; });
     if (!(income > 0)) state.envelopeMode = "planned";
   }
-  function budgetAllOpen() { return envelopeMode() === "planned"; }
   var budgetTrend = null;
   /* Bar width is the share of the plan still left. Nothing spent is a full bar; spending shrinks it. */
   function budgetRemainFrac(assigned, spent) {
@@ -5053,20 +5077,23 @@
     html += modeToggleHtml() + '<div id="budget-season-slot"></div>' + budgetMonthTotalHtml(month);
     html += wrapMonthHtml(month, totals);
     html += '<div class="budget-stage budget-hero"><div id="budget-leaves" class="budget-leaves" aria-hidden="true"></div>';
+    var plannedView = envelopeMode() === "planned";
+    var addLineLabel = plannedView ? "+ Add a line" : "+ Add item";
+    var planChev = plannedView ? '<span class="b-chev" aria-hidden="true">›</span>' : "";
     var incShown = incomeShown(totals.income, totals.received);
     var incOver = envelopeMode() === "remaining" && incShown < -0.004;
-    var incOpen = budgetAllOpen() || budgetCardOpen === "income";
+    var incOpen = budgetCardIsOpen("income");
     var incRenaming = budgetRenameCard === "income";
-    var incPencil = budgetCardOpen === "income" || incRenaming;
-    html += '<section class="b-card' + (incOpen ? " open" : "") + (incPencil ? " pencil-on" : "") + (incRenaming ? " is-renaming" : "") + '" data-card="income">' +
+    var incPencil = budgetCardPencil("income");
+    html += '<section class="b-card' + (plannedView ? " is-plan" : "") + (incOpen ? " open" : "") + (incPencil ? " pencil-on" : "") + (incRenaming ? " is-renaming" : "") + '" data-card="income">' +
       '<div class="b-card-top">' +
       '<button type="button" class="b-card-head" data-act="toggle-budget-card" data-id="income" aria-expanded="' + (incOpen ? "true" : "false") + '" aria-controls="b-body-income">' +
-      '<span class="b-card-name">Income</span><span class="b-card-amt mono ' + budgetAmtCls(incShown, incOver ? "rust" : "ink") + '" id="income-remaining">' + money(incShown) + "</span></button>" +
+      '<span class="b-card-name">' + planChev + 'Income</span><span class="b-card-amt mono ' + budgetAmtCls(incShown, incOver ? "rust" : "ink") + '" id="income-remaining">' + money(incShown) + "</span></button>" +
       '<button type="button" class="b-head-pencil' + (incRenaming ? " is-on" : "") + '" data-act="budget-rename" data-id="income" aria-pressed="' + (incRenaming ? "true" : "false") + '" aria-label="Rename income items">✎</button></div>' +
       '<div class="b-card-body" id="b-body-income"' + (incOpen ? "" : ' aria-hidden="true" inert') + '><div class="b-card-inner">';
     html += (incRenaming ? '<p class="line-edit-note">Tap a name to rename it.</p>' : "") + budgetTrendBtn("income") +
       (incOver ? '<button type="button" class="b-trend-btn" data-act="income-mismatch">What came in</button>' : "") +
-      '<p class="b-card-note">Take-home paychecks ' + helpQ("What lands in your account after tax. Gross pay lives on your Income statement. Remaining is planned minus the income you’ve logged.") + "</p>";
+      (plannedView ? "" : '<p class="b-card-note">Take-home paychecks ' + helpQ("What lands in your account after tax. Gross pay lives on your Income statement. Remaining is planned minus the income you’ve logged.") + "</p>");
     (month.incomes || []).forEach(function (item) {
       var lineShown = incomeShown(item.amount, receivedFor(month, item.id));
       var lineOver = envelopeMode() === "remaining" && lineShown < -0.004;
@@ -5075,8 +5102,10 @@
         '<button class="line-assigned-btn mono plan-edit' + (lineOver ? " rust" : "") + '" type="button" data-act="income-item" data-id="' + esc(item.id) +
         '" aria-label="' + esc("Edit amount for " + (item.name || "Paycheck 1")) + '">' + money(lineShown) + "</button></div>";
     });
-    html += '<button class="add-line add-line-quiet" type="button" data-act="add-income" aria-label="Add an income item">+ Add item</button>' +
-      '<button type="button" class="income-pay-link" data-act="it-true-manual">Enter pay manually</button></div></div></section>';
+    if (plannedView) html += '<button type="button" class="income-pay-link" data-act="it-true-manual">Enter pay manually</button>';
+    html += '<button class="add-line add-line-quiet" type="button" data-act="add-income" aria-label="Add an income item">' + addLineLabel + "</button>";
+    if (!plannedView) html += '<button type="button" class="income-pay-link" data-act="it-true-manual">Enter pay manually</button>';
+    html += "</div></div></section>";
     var ordered = sortedCategories(month);
     ordered.forEach(function (cat) {
       var assigned = catAssigned(cat);
@@ -5085,18 +5114,18 @@
       var amountClass = envelopeMode() === "remaining" ? tone(roundCents(shown)) : "ink";
       var savGroup = cat.system === "savings";
       var savOpen = savGroup && savCountOpen;
-      var open = budgetAllOpen() || budgetCardOpen === cat.id;
+      var open = budgetCardIsOpen(cat.id);
       var catRenaming = budgetRenameCard === cat.id;
-      var catPencil = budgetCardOpen === cat.id || catRenaming;
+      var catPencil = budgetCardPencil(cat.id);
       var frac = Math.round(budgetRemainFrac(assigned, spent) * 100);
       var lines = isFlat(cat) ? (cat.lines || []).slice(0, 1) : sortedLines(cat);
-      html += '<section class="b-card envelope' + (open ? " open" : "") + (catPencil ? " pencil-on" : "") + (catRenaming ? " is-renaming" : "") + (savGroup ? " sav-envelope" + (savOpen ? " sav-count-open" : "") : "") + '"' +
+      html += '<section class="b-card envelope' + (plannedView ? " is-plan" : "") + (open ? " open" : "") + (catPencil ? " pencil-on" : "") + (catRenaming ? " is-renaming" : "") + (savGroup ? " sav-envelope" + (savOpen ? " sav-count-open" : "") : "") + '"' +
         (savGroup ? ' id="sav-count-col"' : "") + ' data-card="' + esc(cat.id) + '">' +
         '<div class="b-card-top">' +
         '<button type="button" class="b-card-head envelope-head envelope-main" data-act="toggle-budget-card" data-hold="edit-envelope" data-id="' + esc(cat.id) + '" aria-expanded="' + (open ? "true" : "false") + '" aria-controls="b-body-' + esc(cat.id) + '">' +
-        '<span class="b-card-name">' + esc(cat.name) + '</span><span class="mono ' + budgetAmtCls(shown, amountClass) + '">' + money(shown) + "</span></button>" +
+        '<span class="b-card-name">' + planChev + esc(cat.name) + '</span><span class="mono ' + budgetAmtCls(shown, amountClass) + '">' + money(shown) + "</span></button>" +
         '<button type="button" class="b-head-pencil' + (catRenaming ? " is-on" : "") + '" data-act="budget-rename" data-id="' + esc(cat.id) + '" aria-pressed="' + (catRenaming ? "true" : "false") + '" aria-label="' + esc("Rename items in " + cat.name) + '">✎</button></div>' +
-        '<div class="b-prog" aria-hidden="true"><span style="width:' + frac + '%"></span></div>' +
+        (plannedView ? "" : '<div class="b-prog" aria-hidden="true"><span style="width:' + frac + '%"></span></div>') +
         '<div class="b-card-body" id="b-body-' + esc(cat.id) + '"' + (open ? "" : ' aria-hidden="true" inert') + '><div class="b-card-inner">' +
         (catRenaming ? '<p class="line-edit-note">Tap a name to rename it.</p>' : "") +
         budgetTrendBtn("env", cat.id);
@@ -5115,7 +5144,7 @@
           : /401/.test(String(line.name || "").toLowerCase()) ? "k401"
           : "";
         var hint = lineIsStarterHint(month, cat, line);
-        if (hint && !hinted && !catRenaming) {
+        if (hint && !hinted && !catRenaming && !plannedView) {
           html += '<p class="line-edit-note">Tap a name or amount to edit it.</p>';
           hinted = true;
         }
@@ -5135,11 +5164,12 @@
           html += '<button class="line-assigned-btn mono plan-edit' + (roundCents(lineShown) < 0 ? " rust" : "") + '" type="button" data-act="edit-line-item" data-focus="assigned" data-id="' +
             esc(line.id) + '" aria-label="' + esc("Edit amount for " + line.name) + '">' + money(lineShown) + "</button>";
         }
-        html += '<div class="b-prog thin" aria-hidden="true"><span style="width:' + lineFrac + '%"></span></div></div>';
+        html += (plannedView ? "" : '<div class="b-prog thin" aria-hidden="true"><span style="width:' + lineFrac + '%"></span></div>') + "</div>";
       });
+      if (plannedView && savGroup) html += savPayLinkHtml();
       html += '<button class="add-line add-line-quiet" type="button" data-act="add-line" data-id="' + esc(cat.id) +
-        '" aria-label="Add ' + (isFlat(cat) ? "a subcategory" : "subsection") + " to " + esc(cat.name) + '">+ Add item</button>';
-      if (savGroup) html += savPayLinkHtml();
+        '" aria-label="Add a line to ' + esc(cat.name) + '">' + addLineLabel + "</button>";
+      if (!plannedView && savGroup) html += savPayLinkHtml();
       html += "</div></div></section>";
     });
     html += "</div>";
@@ -5602,11 +5632,13 @@
     spawnBudgetFall(layer, 24, season);
   }
   function budgetPaintCards() {
+    var planned = envelopeMode() === "planned";
     Array.prototype.forEach.call(document.querySelectorAll(".b-card"), function (card) {
       var id = card.getAttribute("data-card") || "";
-      var on = budgetAllOpen() || (!!id && id === budgetCardOpen);
+      var on = budgetCardIsOpen(id);
       card.classList.toggle("open", on);
-      card.classList.toggle("pencil-on", !!id && (id === budgetCardOpen || id === budgetRenameCard));
+      card.classList.toggle("is-plan", planned);
+      card.classList.toggle("pencil-on", budgetCardPencil(id));
       var body = card.querySelector(".b-card-body");
       var btn = card.querySelector(".b-card-head");
       if (btn) btn.setAttribute("aria-expanded", on ? "true" : "false");
@@ -5635,9 +5667,18 @@
     });
     return roundCents(n);
   }
+  /* Income planned minus every spending group's planned amount. $0 stays quiet. */
+  function budgetPlanGapHtml(month) {
+    var n = roundCents(sums(month).leftover);
+    if (n === 0) return "";
+    var over = n < 0;
+    var shown = over ? roundCents(-n) : n;
+    return '<p class="budget-month-total' + (over ? " plan-over" : "") + '" id="budget-plan-gap"><span class="mono">' + money(shown) + "</span> " +
+      (over ? "over planned" : "left to plan") + "</p>";
+  }
   function budgetMonthTotalHtml(month) {
     var mode = envelopeMode();
-    if (mode === "planned") return "";
+    if (mode === "planned") return budgetPlanGapHtml(month);
     var n = budgetSpendTotal(month);
     var over = mode === "remaining" && n < -0.004;
     var words = mode === "spent" ? "spent this month" : (over ? "over this month" : "left this month");
@@ -22138,7 +22179,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   }
 
   /* V37.5.14 Profile › Data: Excel, PDF report, full backup / restore (all local) ---- */
-  var APP_VERSION = "37.5.191";
+  var APP_VERSION = "37.5.192";
   /* Feedback is a plain mailto: the user's own email app sends it; nothing is tracked or sent by the app. */
   function feedbackMailto() {
     var body = "What were you doing?\n\n\nWhat happened?\n\n\nWhat did you expect?\n\n";
@@ -25845,23 +25886,25 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       var openField = document.querySelector("[data-act='budget-rename-input']");
       if (openField && openField.dataset.renameDone !== "1") commitBudgetRename(openField, openField.dataset.revert === "1" ? "revert" : "save");
       budgetRenameCard = budgetRenameCard === renameId ? "" : renameId;
-      if (budgetRenameCard && !budgetAllOpen()) budgetCardOpen = renameId;
+      if (budgetRenameCard) {
+        if (envelopeMode() === "planned") setPlannedGroup(budgetRenameCard, true);
+        else budgetCardOpen = renameId;
+      }
       if (budgetRenameCard === "income") state.budgetIncomeOpen = true;
       render();
       return;
     } else if (act === "toggle-budget-card") {
       var cardId = actEl.getAttribute("data-id") || "";
-      if (budgetRenameCard === cardId) {
-        budgetRenameCard = "";
-        if (budgetAllOpen()) { render(); return; }
-      }
-      if (budgetAllOpen()) {
-        budgetCardOpen = cardId;
-        state.budgetIncomeOpen = cardId === "income";
-        if (budgetRenameCard && budgetRenameCard !== cardId) budgetRenameCard = "";
+      if (envelopeMode() === "planned") {
+        var opening = !plannedGroupOpen(cardId);
+        if (!opening && budgetRenameCard === cardId) budgetRenameCard = "";
+        else if (budgetRenameCard && budgetRenameCard !== cardId) budgetRenameCard = "";
+        setPlannedGroup(cardId, opening);
+        if (cardId === "income") state.budgetIncomeOpen = opening;
         budgetPaintCards();
         return;
       }
+      if (budgetRenameCard === cardId) budgetRenameCard = "";
       budgetCardOpen = budgetCardOpen === cardId ? "" : cardId;
       state.budgetIncomeOpen = budgetCardOpen === "income";
       budgetPaintCards();

@@ -293,7 +293,7 @@ function bookFrom(raw) {
       };
     })()`);
     console.log("income card", JSON.stringify(incomeCard));
-    if (!incomeCard || incomeCard.takeHome || incomeCard.add !== "+ Add item" || !incomeCard.manual || incomeCard.trend || incomeCard.pay !== "Paycheck 1") fail.push("income card " + JSON.stringify(incomeCard));
+    if (!incomeCard || incomeCard.takeHome || incomeCard.add !== "+ Add a line" || !incomeCard.manual || incomeCard.trend || incomeCard.pay !== "Paycheck 1") fail.push("income card " + JSON.stringify(incomeCard));
     const planTrends = await ev(`document.querySelectorAll('.b-trend-btn').length`);
     if (planTrends) fail.push("plan view still has a trend button");
     await shot("plan-no-trend.png");
@@ -315,8 +315,8 @@ function bookFrom(raw) {
       };
     })()`);
     console.log("starter", JSON.stringify(starter));
-    if (!starter || starter.inputs < 4 || !starter.note) fail.push("starter affordance " + JSON.stringify(starter));
-    if (!starter.add || starter.add.indexOf("Add item") < 0) fail.push("add item missing");
+    if (!starter || starter.inputs < 4) fail.push("starter affordance " + JSON.stringify(starter));
+    if (!starter.add || starter.add.indexOf("Add a line") < 0) fail.push("add line missing");
     const colors = await ev(`(() => {
       const rgb = (el) => el ? getComputedStyle(el).color : "";
       const food = [...document.querySelectorAll('.b-card')].find((c) => ((c.querySelector('.b-card-name') || {}).textContent || '').trim() === 'Food');

@@ -5134,6 +5134,8 @@ button.left-to-budget { display: block; width: calc(100% - 32px); border: 0; bac
 .budget-month-total { margin: 2px 16px 12px; text-align: center; font-family: var(--serif); font-size: calc(16px * var(--fs-scale)); color: var(--ink); }
 .budget-month-total .mono { font-weight: 650; font-size: calc(18px * var(--fs-scale)); }
 .budget-month-total.over { color: var(--danger); }
+.budget-month-total.plan-over { color: rgb(122, 92, 48); }
+body.night .budget-month-total.plan-over { color: rgb(214, 186, 140); }
 .budget-ltb-row { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0 12px 10px; min-height: 56px; position: relative; }
 .budget-ltb-row .left-to-budget { margin: 0; flex: 1; }
 .budget-ltb-row button.left-to-budget { width: auto; }
@@ -5161,6 +5163,13 @@ button.left-to-budget { display: block; width: calc(100% - 32px); border: 0; bac
 .b-head-pencil { position: absolute; z-index: 2; left: 0; top: 0; width: 44px; height: 44px; border: 0; border-radius: 12px; background: transparent; color: var(--moss); font-size: calc(18px * var(--fs-scale)); line-height: 1; cursor: pointer; padding: 0; }
 .b-head-pencil.is-on { background: color-mix(in srgb, var(--moss) 14%, transparent); }
 .b-card-head { display: flex; width: 100%; align-items: baseline; justify-content: space-between; gap: 10px; min-height: 44px; border: 0; background: transparent; color: inherit; padding: 4px 2px; cursor: pointer; text-align: left; font: inherit; }
+.b-chev { display: none; }
+.b-card.is-plan .b-card-head { align-items: center; }
+.b-card.is-plan .b-card-name { display: inline-flex; align-items: center; gap: 6px; }
+.b-card.is-plan .b-card-head .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.b-card.is-plan .b-chev { display: inline-block; flex: 0 0 auto; color: var(--muted); font-size: 0.85em; line-height: 1; transform-origin: 50% 55%; transition: transform .22s ease; }
+.b-card.is-plan.open .b-chev { transform: rotate(90deg); }
+@media (prefers-reduced-motion: reduce) { .b-card.is-plan .b-chev { transition: none; } }
 .b-card-name { font-family: var(--serif); font-size: calc(17px * var(--fs-scale)); font-weight: 500; letter-spacing: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: color-mix(in srgb, var(--ink) 74%, var(--muted)); }
 .b-card-head .mono { font-size: calc(16px * var(--fs-scale)); font-weight: 550; }
 .zero-amt { color: var(--muted) !important; font-weight: 500; }
