@@ -89,14 +89,24 @@ const SEED = `(() => {
     await send("Page.navigate", { url: BASE });
     for (let i = 0; i < 40; i++) { if (await ev("!!document.querySelector('.tab')")) break; await sleep(150); }
     await ev(`document.querySelector('.tab[data-tab=calc]').click()`);
-    for (let i = 0; i < 30 && !(await ev(`!!document.getElementById('dash-roth')`)); i++) await sleep(150);
-    if (!(await ev(`!!document.getElementById('dash-roth') && document.getElementById('dash-fi') && document.getElementById('dash-buy')`))) {
+    for (let i = 0; i < 30 && !(await ev(`document.querySelectorAll(".calc-tile").length === 4`)); i++) await sleep(150);
+    if (!(await ev(`document.querySelectorAll(".calc-tile").length === 4`))) {
       const txt = await ev(`(document.getElementById('screen') || {}).innerText || ''`);
       throw new Error("calculators missing\n" + String(txt).slice(0, 500));
     }
     async function openCard(id) {
-      const folded = await ev(`document.getElementById(${JSON.stringify(id)}).classList.contains('dash-folded')`);
-      if (folded) await ev(`document.querySelector(${JSON.stringify("#" + id + " [data-dash=fold]")}).click()`);
+      let there = await ev(`!!document.getElementById(${JSON.stringify(id)})`);
+      if (!there) {
+        if (!(await ev(`!!document.querySelector(".calc-tile")`))) {
+          await ev(`document.querySelector('[data-dash="calc-back"]').click()`);
+          await sleep(150);
+        }
+        await ev(`document.querySelector('[data-dash="calc-open"][data-id="${id}"]').click()`);
+        await sleep(200);
+      } else {
+        const folded = await ev(`document.getElementById(${JSON.stringify(id)}).classList.contains('dash-folded')`);
+        if (folded) await ev(`document.querySelector(${JSON.stringify("#" + id + " [data-dash=fold]")}).click()`);
+      }
       await sleep(150);
       await ev(`(() => { const s = document.getElementById('screen'); const c = document.getElementById(${JSON.stringify(id)}); s.scrollTop = c.offsetTop - 8; })()`);
     }
