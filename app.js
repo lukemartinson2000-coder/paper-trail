@@ -4339,7 +4339,7 @@
 
   /* Seasonal TRAIL SET emblems (Jan–Dec): 24×24 folded-paper (origami) art — flat facets, fold lines, soft shadow. Inline, no assets. */
   var STAMP_EMBLEMS = [
-    ["Paper crane", '<ellipse cx="12" cy="22.3" rx="7" ry="1.2" class="shadow"/><path d="M2,9 L9,13 L12,20z" fill="#5b8fd1"/><path d="M12,20 L9,13 L15,12z" fill="#3c6fb3"/><path d="M15,12 L22,4 L17,15z" fill="#7fb0ea"/><path d="M15,12 L17,15 L12,20z" fill="#2f5b96"/><path d="M9,13 L5,6 L7,13z" fill="#9cc2f0"/><path d="M9 13L12 20M15 12L12 20" class="fold"/>'],
+    ["Paper crane", '<ellipse cx="12" cy="22.3" rx="6.6" ry="1.15" class="shadow"/><path d="M14.1,13.1 L22.6,10.2 L16.6,15.4z" fill="#2f5b96"/><path d="M14.1,13.1 L22.6,10.2 L18.2,12.2z" fill="#3c6fb3"/><path d="M12.4,12.4 L15.8,2.2 L18.6,12.2z" fill="#7fb0ea"/><path d="M12.4,12.4 L15.8,2.2 L14.6,12.2z" fill="#9cc2f0"/><path d="M10.8,13.6 L3.2,16.8 L12.2,18.8z" fill="#5b8fd1"/><path d="M10.8,13.6 L3.2,16.8 L8.4,16.2z" fill="#9cc2f0"/><path d="M10.2,12.8 L14.4,12.2 L15.4,17.6 L10.6,18.4z" fill="#3c6fb3"/><path d="M10.2,12.8 L14.4,12.2 L12.6,16.2z" fill="#5b8fd1"/><path d="M10.6,12.6 L6.4,5.4 L8.6,4.8 L12.2,12.4z" fill="#7fb0ea"/><path d="M6.4,5.4 L5.2,3.6 L8.2,4.2 L8.6,4.8z" fill="#5b8fd1"/><path d="M5.2,3.6 L2.2,3.2 L5.6,5.2z" fill="#2f5b96"/><circle cx="6.6" cy="4.6" r=".42" fill="#1a262a"/><path d="M10.6 12.6L6.4 5.4M12.4 12.4L15.8 2.2M10.8 13.6L3.2 16.8M14.1 13.1L22.6 10.2M10.2 12.8L15.4 17.6" class="fold"/>'],
     ["Heart", '<ellipse cx="12" cy="22.3" rx="7" ry="1.2" class="shadow"/><path d="M12,7 L8,3.5 L3,6 L3,11 L12,20z" fill="#e0566b"/><path d="M12,7 L16,3.5 L21,6 L21,11 L12,20z" fill="#b83a50"/><path d="M3,11 L12,20 L7,11z" fill="#f07a8c"/><path d="M12 7L12 20M3 11L7 11L12 20" class="fold"/>'],
     ["Clover", '<ellipse cx="12" cy="22.3" rx="7" ry="1.2" class="shadow"/><path d="M12,11 L8.5,4 L12,2 L15.5,4z" fill="#4fae6a"/><path d="M12,11 L15.5,4 L12,2z" fill="#3a8f53"/><path d="M12,11 L3,9 L3,13.5 L7,15z" fill="#4fae6a"/><path d="M12,11 L3,13.5 L7,15z" fill="#3a8f53"/><path d="M12,11 L21,9 L21,13.5 L17,15z" fill="#62c27d"/><path d="M12,11 L21,13.5 L17,15z" fill="#3a8f53"/><path d="M11.4,11 L12.6,11 L14.5,21 L13.3,21z" fill="#2f7a46"/><path d="M12 11L12 2M12 11L3 13.5M12 11L21 13.5" class="fold"/>'],
     ["Umbrella", '<ellipse cx="12" cy="22.3" rx="7" ry="1.2" class="shadow"/><path d="M2,12 L7,5.5 L7,12z" fill="#4e86d6"/><path d="M7,12 L7,5.5 L12,3.5z" fill="#7aa9ec"/><path d="M7,12 L12,3.5 L12,12z" fill="#3c70bf"/><path d="M12,12 L12,3.5 L17,5.5z" fill="#7aa9ec"/><path d="M12,12 L17,5.5 L17,12z" fill="#3c70bf"/><path d="M17,12 L17,5.5 L22,12z" fill="#4e86d6"/><path d="M12 12v7.5a2 2 0 0 1-4 0" fill="none" stroke="#7a5a3a" stroke-width="1.4" stroke-linecap="round"/><path d="M7 5.5L7 12M12 3.5L12 12M17 5.5L17 12" class="fold"/>'],
@@ -22263,7 +22263,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   }
 
   /* V37.5.14 Profile › Data: Excel, PDF report, full backup / restore (all local) ---- */
-  var APP_VERSION = "37.5.197";
+  var APP_VERSION = "37.5.198";
   /* Feedback is a plain mailto: the user's own email app sends it; nothing is tracked or sent by the app. */
   function feedbackMailto() {
     var body = "What were you doing?\n\n\nWhat happened?\n\n\nWhat did you expect?\n\n";
@@ -23518,7 +23518,20 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   };
   var HOLLY_SVG = '<svg viewBox="0 0 28 22" aria-hidden="true"><path d="M6 14c-4-2-5-8-2-10 3 1 5 5 6 8-2 1-3 2-4 2z" fill="#1F6B4A"/><path d="M22 14c4-2 5-8 2-10-3 1-5 5-6 8 2 1 3 2 4 2z" fill="#174E36"/><circle cx="11" cy="15" r="2.1" fill="#A33B45"/><circle cx="15.2" cy="13.4" r="2.1" fill="#A33B45"/><circle cx="13.2" cy="17.2" r="1.8" fill="#C4A15A"/></svg>';
   var FLAKE_SVG = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2v16M3 5.5l14 9M17 5.5L3 14.5" stroke="#F4F7F8" stroke-width="1.3" stroke-linecap="round"/></svg>';
-  var JAN_CRANE_SVG = '<svg class="season-crane" viewBox="0 0 24 24" aria-hidden="true">' + STAMP_EMBLEMS[0][1] + "</svg>";
+  var JAN_SNOWMAN_SVG = '<svg class="season-snowman" viewBox="0 0 24 24" aria-hidden="true">' +
+    '<ellipse cx="12" cy="22.2" rx="6.2" ry="1.1" fill="#000" opacity=".12"/>' +
+    '<circle cx="12" cy="16.4" r="5.1" fill="#f7fbfd" stroke="#6d8ea3" stroke-width=".7"/>' +
+    '<circle cx="12" cy="10.2" r="3.7" fill="#f4f9fc" stroke="#6d8ea3" stroke-width=".7"/>' +
+    '<circle cx="12" cy="5.3" r="2.7" fill="#f7fbfd" stroke="#6d8ea3" stroke-width=".7"/>' +
+    '<path d="M8.6,7.4 h6.8 v1.5 h-6.8z" fill="#b84a55"/>' +
+    '<path d="M14.6,8.2 l2.4,2.2 -.2,1.3 -2.6,-2.2z" fill="#9a3b46"/>' +
+    '<circle cx="11.1" cy="4.9" r=".38" fill="#1a262a"/>' +
+    '<circle cx="12.9" cy="4.9" r=".38" fill="#1a262a"/>' +
+    '<path d="M12,5.5 L14.3,6.1 L12,6.5z" fill="#e08a3a"/>' +
+    '<circle cx="12" cy="10.1" r=".38" fill="#2c4a5c"/>' +
+    '<circle cx="12" cy="12.1" r=".38" fill="#2c4a5c"/>' +
+    '<circle cx="12" cy="15.6" r=".42" fill="#2c4a5c"/>' +
+    '<circle cx="12" cy="17.6" r=".42" fill="#2c4a5c"/></svg>';
   var JAN_SNOW_GLYPH = '<svg viewBox="0 0 20 20" width="100%" height="100%"><path d="M10 2.2v15.6M3.1 6.1l13.8 7.8M16.9 6.1L3.1 13.9" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/><circle cx="10" cy="10" r="1.15" fill="currentColor"/></svg>';
   /* Finished cranberry silhouette. Path data is the supplied vector, verbatim. */
   var SANTA_SVG = '<span class="sleigh-spark"></span><span class="sleigh-spark b"></span><span class="sleigh-spark c"></span>' +
@@ -23791,6 +23804,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     }
     if (s === "nov" || s === "dec") {
       dropSeasonBit("#month-bar .season-crane");
+      dropSeasonBit("#month-bar .season-snowman");
       dropSeasonBit("#month-bar .season-spark");
       var h1 = document.querySelector("#month-bar .month-jump");
       if (h1) {
@@ -23802,13 +23816,15 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     } else if (jan) {
       dropSeasonBit("#month-bar .season-hat");
       dropSeasonBit("#month-bar .season-sprig");
+      dropSeasonBit("#month-bar .season-crane");
       dropSeasonBit("#month-bar .season-spark");
       var title = document.querySelector("#month-bar .month-jump") || document.querySelector("#month-bar h1");
-      if (title && !title.querySelector(".season-crane")) title.insertAdjacentHTML("afterbegin", JAN_CRANE_SVG);
+      if (title && !title.querySelector(".season-snowman")) title.insertAdjacentHTML("afterbegin", JAN_SNOWMAN_SVG);
     } else {
       dropSeasonBit("#month-bar .season-hat");
       dropSeasonBit("#month-bar .season-sprig");
       dropSeasonBit("#month-bar .season-crane");
+      dropSeasonBit("#month-bar .season-snowman");
       dropSeasonBit("#month-bar .season-spark");
     }
     /* Lights ride the Budget month bar only. Snow still falls on every tab. */

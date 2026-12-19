@@ -6396,9 +6396,7 @@ body.season-jan .month-bar {
   background-image: linear-gradient(rgba(74, 128, 176, 0.16), rgba(74, 128, 176, 0.16));
   border-bottom-color: rgba(74, 128, 176, 0.4);
 }
-.season-crane { width: 24px; height: 24px; display: inline-block; margin-right: 5px; vertical-align: -6px; }
-.season-crane .fold { fill: none; stroke: rgba(255, 255, 255, 0.7); stroke-width: 0.5; stroke-linejoin: round; }
-.season-crane .shadow { fill: rgba(40, 70, 110, 0.2); }
+.season-snowman { width: 22px; height: 22px; display: inline-block; margin-right: 5px; vertical-align: -5px; }
 .season-fx[data-kind="snow-jan"] { color: #3d6f96; }
 .season-fx[data-kind="snow-jan"] .season-fx-p { opacity: 0.9; }
 .sav-count-h { margin: 2px 0 0; display: flex; align-items: center; gap: 0; font: 600 calc(13px * var(--fs-scale)) var(--ui); color: var(--muted); }
