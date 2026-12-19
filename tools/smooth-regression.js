@@ -147,7 +147,7 @@ function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
     await boot(844);
 
     out.budget = await cdp.eval(`(() => {
-      const row = document.querySelector(".budget-month-total");
+      const row = document.querySelector(".budget-left-spend");
       const hero = document.querySelector(".budget-hero");
       const bar = document.querySelector(".mode-toggle");
       const screen = document.getElementById("screen");
@@ -160,7 +160,7 @@ function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
       };
     })()`);
     if (SHOTS) { await cdp.eval(`document.getElementById("screen").scrollTop = 0`); await cdp.shot(SHOTS + "/" + LABEL + "-budget-top.png"); await cdp.eval(`document.getElementById("screen").scrollTop = 240`); await cdp.shot(SHOTS + "/" + LABEL + "-budget-scrolled.png"); }
-    if (!out.budget || /TRAIL SET|tap \+ each time/.test(out.budget.text) || !/left this month|spent this month/.test(out.budget.text)) fail.push("budget text " + (out.budget && out.budget.text));
+    if (!out.budget || /tap \+ each time/.test(out.budget.text) || !/left to spend|over budget/.test(out.budget.text)) fail.push("budget text " + (out.budget && out.budget.text));
     if (out.budget.pos === "sticky") fail.push("stamp row is sticky");
     if (Math.abs(out.budget.lineDelta - out.budget.heroDelta) > 2) fail.push("slogan did not scroll with the balance");
     if (Math.abs(out.budget.lineDelta) < 100) fail.push("slogan barely moved " + out.budget.lineDelta);

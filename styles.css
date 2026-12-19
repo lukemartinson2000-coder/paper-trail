@@ -4625,7 +4625,14 @@ body.night .sheet-delete,.night .sheet-delete{border-color:#ff8a80;color:#ff8a80
 .spend-break .spend-sum li:first-child{border-top:0}
 .spend-sum li.on{background:color-mix(in srgb, var(--moss) 18%, transparent);border-radius:8px;padding:7px 8px;font-weight:650}
 .spend-sum-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.spend-sum-amt{flex:0 0 auto;color:var(--muted);font-size:calc(13px * var(--fs-scale))}
+.spend-sum-amt{flex:0 0 auto;display:inline-flex;align-items:baseline;gap:8px;color:var(--muted);font-size:calc(13px * var(--fs-scale));white-space:nowrap}
+.spend-sum-pct{color:var(--muted);font-size:calc(12px * var(--fs-scale));font-weight:550;min-width:2.6em;text-align:right}
+.calc-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:4px 0 14px}
+.calc-tile{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:8px;min-height:112px;margin:0;padding:12px;border:1px solid var(--rule);border-radius:14px;background:var(--card);color:var(--ink);text-align:left;cursor:pointer}
+.calc-tile-k{font-size:calc(11px * var(--fs-scale));letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:650;line-height:1.3}
+.calc-tile-v{font-family:var(--serif);font-size:calc(16px * var(--fs-scale));font-weight:600;line-height:1.25;color:var(--ink)}
+.calc-back-row{margin:0 0 8px}
+.calc-back{min-height:44px;padding:0 2px;font-weight:650;color:var(--moss)}
 .spend-sum li.on .spend-sum-amt{color:var(--ink)}
 .dash-k{margin:0 0 4px;font-size:calc(12px * var(--fs-scale));letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:650;display:flex;align-items:center;gap:6px}
 .dash-big{margin:0;font-family:var(--serif);font-size:calc(34px * var(--fs-scale-lg));font-weight:700;line-height:1.1;color:var(--ink)}
@@ -5134,8 +5141,11 @@ button.left-to-budget { display: block; width: calc(100% - 32px); border: 0; bac
 .budget-month-total { margin: 2px 16px 12px; text-align: center; font-family: var(--serif); font-size: calc(16px * var(--fs-scale)); color: var(--ink); }
 .budget-month-total .mono { font-weight: 650; font-size: calc(18px * var(--fs-scale)); }
 .budget-month-total.over { color: var(--danger); }
-.budget-month-total.plan-over { color: rgb(122, 92, 48); }
-body.night .budget-month-total.plan-over { color: rgb(214, 186, 140); }
+.budget-assign-head { display: flex; flex-direction: column; align-items: center; gap: 8px; margin: 6px 16px 12px; }
+.budget-assign-head .stamp { position: relative; top: auto; right: auto; }
+.budget-left-spend { margin: 0; text-align: center; font-family: var(--serif); font-size: calc(13px * var(--fs-scale)); color: var(--muted); }
+.budget-left-spend .mono { font-family: var(--mono); font-weight: 600; font-size: calc(14px * var(--fs-scale)); font-variant-numeric: tabular-nums; color: var(--ink); }
+.budget-left-spend.over, .budget-left-spend.over .mono { color: var(--danger); }
 .budget-ltb-row { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0 12px 10px; min-height: 56px; position: relative; }
 .budget-ltb-row .left-to-budget { margin: 0; flex: 1; }
 .budget-ltb-row button.left-to-budget { width: auto; }
