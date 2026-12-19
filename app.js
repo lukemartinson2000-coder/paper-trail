@@ -5673,30 +5673,24 @@
   }
 
   /* The 3-month trend stays on Spent and Remaining. Plan is the place to edit lines, not to chart them. */
-  /* Sum of the spending groups on this list. Income is its own card and is not included. */
-  function budgetSpendTotal(month) {
+  /* Remaining of the spending groups. Income is its own card and is not included.
+   * Same number on Planned, Spent, and Remaining. */
+  function budgetLeftToSpend(month) {
     var n = 0;
     sortedCategories(month).forEach(function (cat) {
-      n += roundCents(envelopeAmount(catAssigned(cat), spentFor(month, cat.id)));
+      n += roundCents(catAssigned(cat) - spentFor(month, cat.id));
     });
     return roundCents(n);
   }
-  /* Income planned minus every spending group's planned amount. $0 stays quiet. */
-  function budgetPlanGapHtml(month) {
-    var n = roundCents(sums(month).leftover);
-    if (n === 0) return "";
-    var over = n < 0;
-    var shown = over ? roundCents(-n) : n;
-    return '<p class="budget-month-total' + (over ? " plan-over" : "") + '" id="budget-plan-gap"><span class="mono">' + money(shown) + "</span> " +
-      (over ? "over planned" : "left to plan") + "</p>";
-  }
   function budgetMonthTotalHtml(month) {
-    var mode = envelopeMode();
-    if (mode === "planned") return budgetPlanGapHtml(month);
-    var n = budgetSpendTotal(month);
-    var over = mode === "remaining" && n < -0.004;
-    var words = mode === "spent" ? "spent this month" : (over ? "over this month" : "left this month");
-    return '<p class="budget-month-total' + (over ? " over" : "") + '" id="budget-month-total"><span class="mono">' + money(n) + "</span> " + words + "</p>";
+    var totals = sums(month);
+    var stamp = monthStampEarned(month, totals) ? stampHtml(month.month, false) : "";
+    var n = budgetLeftToSpend(month);
+    var over = n < -0.004;
+    var shown = over ? roundCents(-n) : n;
+    return '<div class="budget-assign-head' + (stamp ? " has-stamp" : "") + '">' + stamp +
+      '<p class="budget-left-spend' + (over ? " over" : "") + '" id="budget-left-spend"><span class="mono">' + money(shown) + "</span> " +
+      (over ? "over this month" : "left this month") + "</p></div>";
   }
   function loggedTransactionCount() {
     var n = 0, months = (state && state.months) || {};
@@ -22306,7 +22300,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   }
 
   /* V37.5.14 Profile › Data: Excel, PDF report, full backup / restore (all local) ---- */
-  var APP_VERSION = "37.5.194";
+  var APP_VERSION = "37.5.195";
   /* Feedback is a plain mailto: the user's own email app sends it; nothing is tracked or sent by the app. */
   function feedbackMailto() {
     var body = "What were you doing?\n\n\nWhat happened?\n\n\nWhat did you expect?\n\n";

@@ -130,7 +130,7 @@ function seed(data) {
         const money = (t) => Number(String(t || "").replace(/[^0-9.-]/g, "")) || 0;
         const groups = [...document.querySelectorAll(".b-card.envelope .b-card-head .mono")].map((el) => el.textContent.trim());
         const sum = Math.round(groups.reduce((n, t) => n + money(t), 0) * 100) / 100;
-        const row = document.getElementById("budget-month-total");
+        const row = document.getElementById("budget-left-spend");
         const text = row ? row.textContent.replace(/\\s+/g, " ").trim() : "";
         const body = document.body.innerText;
         return {
@@ -157,14 +157,14 @@ function seed(data) {
     if (!rem || rem.stamp || rem.week || rem.mode !== "Remaining") fail.push("remaining chrome " + JSON.stringify(rem));
     if (!rem || Math.abs(rem.sum - Number(String(rem.text).replace(/[^0-9.-]/g, ""))) > 0.001) fail.push("remaining sum " + JSON.stringify(rem));
     if (!/left this month/.test(rem.text)) fail.push("remaining words " + rem.text);
-    await crop(".budget-month-total", "month-total-remaining-light.png", 80);
+    await crop(".budget-assign-head", "month-total-remaining-light.png", 80);
     await ev(`document.querySelector('[data-mode="spent"]').click()`);
     await sleep(250);
     const spent = await totals();
     console.log("spent", JSON.stringify(spent));
-    if (!spent || spent.mode !== "Spent" || !/spent this month/.test(spent.text)) fail.push("spent words " + JSON.stringify(spent));
-    if (Math.abs(spent.sum - Number(String(spent.text).replace(/[^0-9.-]/g, ""))) > 0.001) fail.push("spent sum " + JSON.stringify(spent));
-    await crop(".budget-month-total", "month-total-spent-light.png", 80);
+    if (!spent || spent.mode !== "Spent" || !/left this month/.test(spent.text)) fail.push("spent words " + JSON.stringify(spent));
+    if (Math.abs(rem.sum - Number(String(spent.text).replace(/[^0-9.-]/g, ""))) > 0.001) fail.push("spent kept the left-to-spend total " + JSON.stringify(spent));
+    await crop(".budget-assign-head", "month-total-spent-light.png", 80);
     await ev(`document.querySelector('[data-mode="planned"]').click()`);
     await sleep(250);
     const planned = await ev(`({ row: !!document.getElementById("budget-month-total"), stamp: /TRAIL SET/.test(document.body.innerText), mode: document.querySelector(".mode-toggle .active").textContent.trim() })`);
@@ -177,9 +177,9 @@ function seed(data) {
     const remD = await totals();
     if (!remD || !/left this month/.test(remD.text)) fail.push("dark remaining " + JSON.stringify(remD));
     if (Math.abs(remD.sum - Number(String(remD.text).replace(/[^0-9.-]/g, ""))) > 0.001) fail.push("dark remaining sum " + JSON.stringify(remD));
-    await crop(".budget-month-total", "month-total-remaining-dark.png", 80);
+    await crop(".budget-assign-head", "month-total-remaining-dark.png", 80);
     await ev(`document.querySelector('[data-mode="spent"]').click()`); await sleep(200);
-    await crop(".budget-month-total", "month-total-spent-dark.png", 80);
+    await crop(".budget-assign-head", "month-total-spent-dark.png", 80);
     await ev(`document.querySelector('[data-mode="planned"]').click()`); await sleep(200);
     const planD = await ev(`!!document.getElementById("budget-month-total")`);
     if (planD) fail.push("dark planned still has a total");
@@ -195,9 +195,9 @@ function seed(data) {
     const july = await totals();
     console.log("july-over", JSON.stringify(july));
     if (!july || july.mode !== "Remaining" || !/over this month/.test(july.text)) fail.push("over words " + JSON.stringify(july));
-    if (!july || Math.abs(july.sum - Number(String(july.text).replace(/[^0-9.-]/g, ""))) > 0.001) fail.push("over sum " + JSON.stringify(july));
+    if (!july || Math.abs(Math.abs(july.sum) - Number(String(july.text).replace(/[^0-9.-]/g, ""))) > 0.001) fail.push("over sum " + JSON.stringify(july));
     if (!july || Math.abs(july.sum - (-20)) > 0.001) fail.push("july expected -20 " + JSON.stringify(july));
-    await crop(".budget-month-total", "month-total-over-light.png", 40);
+    await crop(".budget-assign-head", "month-total-over-light.png", 40);
     await ev(`document.querySelector('[data-act="prev-month"]').click()`);
     await sleep(250);
     const juneAgain = await totals();
