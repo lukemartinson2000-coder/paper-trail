@@ -6388,6 +6388,22 @@ body.fx-paused .season-santa { animation-play-state: paused; }
 @media (prefers-reduced-motion: reduce) {
   .season-bulb { animation: none; opacity: 1; }
 }
+/* January Seasonal. Preview only: ?season=january with the Seasonal theme. One look, never Night. */
+body.season-jan {
+  --paper: rgb(228, 236, 243);
+  --card: rgb(242, 247, 250);
+  --rule: rgb(186, 206, 220);
+  --highlight: rgb(214, 228, 238);
+}
+body.season-jan .month-bar {
+  background-image: linear-gradient(rgba(74, 128, 176, 0.16), rgba(74, 128, 176, 0.16));
+  border-bottom-color: rgba(74, 128, 176, 0.4);
+}
+.season-crane { width: 24px; height: 24px; display: inline-block; margin-right: 5px; vertical-align: -6px; }
+.season-crane .fold { fill: none; stroke: rgba(255, 255, 255, 0.7); stroke-width: 0.5; stroke-linejoin: round; }
+.season-crane .shadow { fill: rgba(40, 70, 110, 0.2); }
+.season-fx[data-kind="snow-jan"] { color: #3d6f96; }
+.season-fx[data-kind="snow-jan"] .season-fx-p { opacity: 0.9; }
 .sav-count-h { margin: 2px 0 0; display: flex; align-items: center; gap: 0; font: 600 calc(13px * var(--fs-scale)) var(--ui); color: var(--muted); }
 .reserve-count .line-name { flex: 1; min-width: 0; text-align: left; background: transparent; color: var(--ink); }
 .reserve-count .line-assigned-btn { flex: none; margin-left: 12px; }
