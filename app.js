@@ -22300,7 +22300,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   }
 
   /* V37.5.14 Profile › Data: Excel, PDF report, full backup / restore (all local) ---- */
-  var APP_VERSION = "37.5.196";
+  var APP_VERSION = "37.5.197";
   /* Feedback is a plain mailto: the user's own email app sends it; nothing is tracked or sent by the app. */
   function feedbackMailto() {
     var body = "What were you doing?\n\n\nWhat happened?\n\n\nWhat did you expect?\n\n";
@@ -23469,21 +23469,13 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
    * Follows the month being viewed: in November, turkeys walk a short strip above the
    * tab bar, the month title wears a pilgrim hat, and the top bar gets a warm tint. Preview overrides:
    * ?season=november or the PaperTrail.seasonPreview localStorage key ("november") force it any day.
-   * January mockups stay behind ?season=january&look=a or look=b. A real January month stays undressed. */
+   * January stays behind ?season=january for now. A real January month stays undressed.
+   * January Seasonal is one look, and only the Seasonal theme shows it. */
   function seasonPreview() {
     try {
       var q = /[?&]season=([a-z]+)/.exec(location.search || "");
       return (q && q[1]) || localStorage.getItem("PaperTrail.seasonPreview") || "";
     } catch (e) { return ""; }
-  }
-  function seasonJanLook() {
-    try {
-      var q = /[?&]look=([ab])/i.exec(location.search || "");
-      if (q) return q[1].toLowerCase();
-      var stored = String(localStorage.getItem("PaperTrail.seasonLook") || "").toLowerCase();
-      if (stored === "a" || stored === "b") return stored;
-    } catch (e) {}
-    return "a";
   }
   /* Seasonal used to be its own on/off switch; it is now one of the theme choices. */
   function migrateSeasonTheme() {
@@ -23493,9 +23485,9 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     migrateSeasonTheme();
     if (!state || !isPremium()) return "";
     var preview = seasonPreview();
-    /* Preview only. January does not dress itself for real users. */
-    if (preview === "january") return seasonJanLook() === "b" ? "jan-b" : "jan-a";
     if (state.theme === "seasonal") {
+      /* Preview only. January does not dress itself for real users. Light and Dark stay plain. */
+      if (preview === "january") return "jan";
       if (preview === "november") return "nov";
       if (preview === "december") return "dec";
       if (Number(state.month) === 11) return "nov";
@@ -23564,11 +23556,6 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   var HOLLY_SVG = '<svg viewBox="0 0 28 22" aria-hidden="true"><path d="M6 14c-4-2-5-8-2-10 3 1 5 5 6 8-2 1-3 2-4 2z" fill="#1F6B4A"/><path d="M22 14c4-2 5-8 2-10-3 1-5 5-6 8 2 1 3 2 4 2z" fill="#174E36"/><circle cx="11" cy="15" r="2.1" fill="#A33B45"/><circle cx="15.2" cy="13.4" r="2.1" fill="#A33B45"/><circle cx="13.2" cy="17.2" r="1.8" fill="#C4A15A"/></svg>';
   var FLAKE_SVG = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2v16M3 5.5l14 9M17 5.5L3 14.5" stroke="#F4F7F8" stroke-width="1.3" stroke-linecap="round"/></svg>';
   var JAN_CRANE_SVG = '<svg class="season-crane" viewBox="0 0 24 24" aria-hidden="true">' + STAMP_EMBLEMS[0][1] + "</svg>";
-  var JAN_SPARK_SVG = '<svg class="season-spark" viewBox="0 0 24 24" aria-hidden="true">' +
-    '<path d="M12 1.6l1.55 6.35L20.4 12l-6.85 1.55L12 22.4l-1.55-8.85L3.6 12l6.85-4.05z" fill="#D4A84A"/>' +
-    '<path d="M12 5.2l.7 3.1L16 12l-3.3.7L12 18.8l-.7-6.1L8 12l3.3-3.7z" fill="#F3D48A"/>' +
-    '<circle cx="18.6" cy="5.4" r="1.15" fill="#E8C36A"/>' +
-    '<circle cx="5.6" cy="17.8" r="0.95" fill="#C9963A"/></svg>';
   var JAN_SNOW_GLYPH = '<svg viewBox="0 0 20 20" width="100%" height="100%"><path d="M10 2.2v15.6M3.1 6.1l13.8 7.8M16.9 6.1L3.1 13.9" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/><circle cx="10" cy="10" r="1.15" fill="currentColor"/></svg>';
   /* Finished cranberry silhouette. Path data is the supplied vector, verbatim. */
   var SANTA_SVG = '<span class="sleigh-spark"></span><span class="sleigh-spark b"></span><span class="sleigh-spark c"></span>' +
@@ -23811,31 +23798,30 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     if (!phone) return;
     /* Seasonal background tint follows the viewed month on every tab; the strip stays on Budget. */
     var sAll = seasonNow();
-    var janA = sAll === "jan-a", janB = sAll === "jan-b", jan = janA || janB;
+    var jan = sAll === "jan";
     var on = sAll === "nov" || sAll === "dec" || jan;
     if (document.body) {
       document.body.classList.toggle("season-bg", on);
       document.body.classList.toggle("season-dec", sAll === "dec");
-      document.body.classList.toggle("season-jan-a", janA);
-      document.body.classList.toggle("season-jan-b", janB);
+      document.body.classList.toggle("season-jan", jan);
+      document.body.classList.remove("season-jan-a", "season-jan-b");
     }
     document.documentElement.classList.toggle("season-bg", on);
     document.documentElement.classList.toggle("season-dec", sAll === "dec");
-    document.documentElement.classList.toggle("season-jan-a", janA);
-    document.documentElement.classList.toggle("season-jan-b", janB);
-    seasonFx(phone, sAll === "nov" ? "leaves" : sAll === "dec" ? "snow" : janA ? "snow-jan" : "");
+    document.documentElement.classList.toggle("season-jan", jan);
+    document.documentElement.classList.remove("season-jan-a", "season-jan-b");
+    seasonFx(phone, sAll === "nov" ? "leaves" : sAll === "dec" ? "snow" : jan ? "snow-jan" : "");
     if (sAll === "dec") seasonSantaArm(phone); else seasonSantaStop();
-    /* November and December seasonal stay on that one palette even if Night or the system is dark. */
-    /* Seasonal December/November stays on its light palette. Night keeps its own dark bar, and the white flake. */
-    /* January mockups keep Night when that theme is on, so the small icons can be checked in both looks. */
-    var nightOn = (state && state.theme === "dark") ? true : ((on && !jan) ? false : isNightNow());
+    /* November, December, and January Seasonal stay on that one palette even if Night or the system is dark. */
+    /* Seasonal stays on its one palette. Night keeps its own dark bar, and the white flake. */
+    var nightOn = (state && state.theme === "dark") ? true : (on ? false : isNightNow());
     if (document.body) document.body.classList.toggle("night", nightOn);
     document.documentElement.classList.toggle("night", nightOn);
     var s = state.tab === "budget" ? sAll : "";
     phone.classList.toggle("season-nov", s === "nov");
     phone.classList.toggle("season-dec", s === "dec");
-    phone.classList.toggle("season-jan-a", janA);
-    phone.classList.toggle("season-jan-b", janB);
+    phone.classList.toggle("season-jan", jan);
+    phone.classList.remove("season-jan-a", "season-jan-b");
     function dropSeasonBit(sel) {
       var el = document.querySelector(sel);
       if (el && el.parentNode) el.parentNode.removeChild(el);
@@ -23853,16 +23839,9 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     } else if (jan) {
       dropSeasonBit("#month-bar .season-hat");
       dropSeasonBit("#month-bar .season-sprig");
+      dropSeasonBit("#month-bar .season-spark");
       var title = document.querySelector("#month-bar .month-jump") || document.querySelector("#month-bar h1");
-      if (title) {
-        if (janA) {
-          dropSeasonBit("#month-bar .season-spark");
-          if (!title.querySelector(".season-crane")) title.insertAdjacentHTML("afterbegin", JAN_CRANE_SVG);
-        } else {
-          dropSeasonBit("#month-bar .season-crane");
-          if (!title.querySelector(".season-spark")) title.insertAdjacentHTML("afterbegin", JAN_SPARK_SVG);
-        }
-      }
+      if (title && !title.querySelector(".season-crane")) title.insertAdjacentHTML("afterbegin", JAN_CRANE_SVG);
     } else {
       dropSeasonBit("#month-bar .season-hat");
       dropSeasonBit("#month-bar .season-sprig");
