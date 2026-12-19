@@ -5690,7 +5690,7 @@
     var shown = over ? roundCents(-n) : n;
     return '<div class="budget-assign-head' + (stamp ? " has-stamp" : "") + '">' + stamp +
       '<p class="budget-left-spend' + (over ? " over" : "") + '" id="budget-left-spend"><span class="mono">' + money(shown) + "</span> " +
-      (over ? "over this month" : "left this month") + "</p></div>";
+      (over ? "over budget" : "left to spend") + "</p></div>";
   }
   function loggedTransactionCount() {
     var n = 0, months = (state && state.months) || {};
@@ -22300,7 +22300,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   }
 
   /* V37.5.14 Profile › Data: Excel, PDF report, full backup / restore (all local) ---- */
-  var APP_VERSION = "37.5.195";
+  var APP_VERSION = "37.5.196";
   /* Feedback is a plain mailto: the user's own email app sends it; nothing is tracked or sent by the app. */
   function feedbackMailto() {
     var body = "What were you doing?\n\n\nWhat happened?\n\n\nWhat did you expect?\n\n";

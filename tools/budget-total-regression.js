@@ -156,13 +156,13 @@ function seed(data) {
     console.log("remaining", JSON.stringify(rem));
     if (!rem || rem.stamp || rem.week || rem.mode !== "Remaining") fail.push("remaining chrome " + JSON.stringify(rem));
     if (!rem || Math.abs(rem.sum - Number(String(rem.text).replace(/[^0-9.-]/g, ""))) > 0.001) fail.push("remaining sum " + JSON.stringify(rem));
-    if (!/left this month/.test(rem.text)) fail.push("remaining words " + rem.text);
+    if (!/left to spend/.test(rem.text)) fail.push("remaining words " + rem.text);
     await crop(".budget-assign-head", "month-total-remaining-light.png", 80);
     await ev(`document.querySelector('[data-mode="spent"]').click()`);
     await sleep(250);
     const spent = await totals();
     console.log("spent", JSON.stringify(spent));
-    if (!spent || spent.mode !== "Spent" || !/left this month/.test(spent.text)) fail.push("spent words " + JSON.stringify(spent));
+    if (!spent || spent.mode !== "Spent" || !/left to spend/.test(spent.text)) fail.push("spent words " + JSON.stringify(spent));
     if (Math.abs(rem.sum - Number(String(spent.text).replace(/[^0-9.-]/g, ""))) > 0.001) fail.push("spent kept the left-to-spend total " + JSON.stringify(spent));
     await crop(".budget-assign-head", "month-total-spent-light.png", 80);
     await ev(`document.querySelector('[data-mode="planned"]').click()`);
@@ -175,7 +175,7 @@ function seed(data) {
     await sleep(200);
     await theme("dark");
     const remD = await totals();
-    if (!remD || !/left this month/.test(remD.text)) fail.push("dark remaining " + JSON.stringify(remD));
+    if (!remD || !/left to spend/.test(remD.text)) fail.push("dark remaining " + JSON.stringify(remD));
     if (Math.abs(remD.sum - Number(String(remD.text).replace(/[^0-9.-]/g, ""))) > 0.001) fail.push("dark remaining sum " + JSON.stringify(remD));
     await crop(".budget-assign-head", "month-total-remaining-dark.png", 80);
     await ev(`document.querySelector('[data-mode="spent"]').click()`); await sleep(200);
@@ -194,14 +194,14 @@ function seed(data) {
     await sleep(300);
     const july = await totals();
     console.log("july-over", JSON.stringify(july));
-    if (!july || july.mode !== "Remaining" || !/over this month/.test(july.text)) fail.push("over words " + JSON.stringify(july));
+    if (!july || july.mode !== "Remaining" || !/over budget/.test(july.text)) fail.push("over words " + JSON.stringify(july));
     if (!july || Math.abs(Math.abs(july.sum) - Number(String(july.text).replace(/[^0-9.-]/g, ""))) > 0.001) fail.push("over sum " + JSON.stringify(july));
     if (!july || Math.abs(july.sum - (-20)) > 0.001) fail.push("july expected -20 " + JSON.stringify(july));
     await crop(".budget-assign-head", "month-total-over-light.png", 40);
     await ev(`document.querySelector('[data-act="prev-month"]').click()`);
     await sleep(250);
     const juneAgain = await totals();
-    if (!juneAgain || Math.abs(juneAgain.sum - rem.sum) > 0.001 || !/left this month/.test(juneAgain.text)) fail.push("month switch did not restore june " + JSON.stringify(juneAgain));
+    if (!juneAgain || Math.abs(juneAgain.sum - rem.sum) > 0.001 || !/left to spend/.test(juneAgain.text)) fail.push("month switch did not restore june " + JSON.stringify(juneAgain));
 
     await boot(freshBook(0));
     const nudge0 = await ev(`(() => {

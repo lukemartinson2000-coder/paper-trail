@@ -305,7 +305,7 @@ const FETCH_STUB = `(() => {
       const two = folds();
       return { slogan: row.innerText.replace(/\\s+/g, " ").trim(), sticky: getComputedStyle(row).position, lineDelta, heroDelta, one, two };
     })()`);
-    check(out.smoke && !/tap \+ each time/.test(out.smoke.slogan) && /left this month|over this month/.test(out.smoke.slogan) && out.smoke.sticky !== "sticky" && Math.abs(out.smoke.lineDelta - out.smoke.heroDelta) <= 2, "left to spend still scrolls with the balance");
+    check(out.smoke && !/tap \+ each time/.test(out.smoke.slogan) && /left to spend|over budget/.test(out.smoke.slogan) && out.smoke.sticky !== "sticky" && Math.abs(out.smoke.lineDelta - out.smoke.heroDelta) <= 2, "left to spend still scrolls with the balance");
     check(out.smoke.one.length === 1 && out.smoke.two.length === 1 && out.smoke.one[0] !== out.smoke.two[0], "one dashboard section at a time");
 
     out.fail = fail;
