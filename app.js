@@ -4962,36 +4962,6 @@
     saveState();
   }
 
-  /* Empty starter rows (Groceries, Rent, …) read as labels. A field with a pencil is obviously editable. */
-  function lineIsStarterHint(month, cat, line) {
-    /* Paycheck rows stay plain buttons. The pencil fields are only for expense lines. */
-    if (!line || line.system === "checking" || !cat || /^income$/i.test(cat.name)) return false;
-    if ((Number(line.assigned) || 0) > 0 || spentOnLine(month, line.id) > 0) return false;
-    if (line.starter) return true;
-    return defaultLineNames(cat.name).indexOf(line.name) >= 0;
-  }
-  function commitLineInline(el) {
-    if (!el || el.dataset.lineSaved === "1") return;
-    var month = ensureMonth(state.year, state.month);
-    var found = findLine(month, el.getAttribute("data-id"));
-    if (!found || found.line.system === "checking") return;
-    var fieldName = el.getAttribute("data-field");
-    if (fieldName === "name") {
-      var name = String(el.value || "").replace(/^\s+|\s+$/g, "");
-      if (!name || name === found.line.name) return;
-      found.line.name = name;
-    } else {
-      var raw = String(el.value || "").replace(/[^0-9.]/g, "");
-      var amt = roundCents(Number(raw) || 0);
-      if (amt === roundCents(Number(found.line.assigned) || 0)) return;
-      found.line.assigned = amt;
-    }
-    if ((Number(found.line.assigned) || 0) > 0) delete found.line.starter;
-    delete found.line.autoCopy;
-    el.dataset.lineSaved = "1";
-    saveState();
-    render();
-  }
   /* Group-pencil rename. The line's id stays put, so transactions, splits, and next month's copy keep their link. */
   function beginLineRename(btn) {
     var id = btn.getAttribute("data-id");
@@ -5147,7 +5117,6 @@
         html += '<p class="sav-count-h"><button type="button" class="sav-count-toggle" data-act="sav-count-toggle" aria-expanded="' + (savOpen ? "true" : "false") + '" aria-controls="sav-count-col" aria-label="' + esc(savCountLabel(savOpen)) + '"><span class="sav-count-chev" aria-hidden="true">›</span></button>Count towards retirement savings ' +
           helpQ("Want to track how much you’re saving for retirement? Include money set aside for retirement, and leave out funds intended for future spending, like a car or vacation. You choose which items count.") + "</p>";
       }
-      var hinted = false;
       lines.forEach(function (line) {
         var lineSpent = spentOnLine(month, line.id);
         var lineAssigned = Number(line.assigned) || 0;
@@ -5157,27 +5126,13 @@
           : /^insurance$/i.test(cat.name) ? "insurance"
           : /401/.test(String(line.name || "").toLowerCase()) ? "k401"
           : "";
-        var hint = lineIsStarterHint(month, cat, line);
-        if (hint && !hinted && !catRenaming && !plannedView) {
-          html += '<p class="line-edit-note">Tap a name or amount to edit it.</p>';
-          hinted = true;
-        }
-        html += '<div class="b-line' + (hint ? " is-starter" : "") + '">';
+        html += '<div class="b-line">';
         if (savShowMarker(cat, line)) html += savMarkHtml(cat, line);
         else if (savGroup) html += '<span class="sav-mark-slot" aria-hidden="true"></span>';
-        if (hint) {
-          html += '<label class="line-edit line-edit-name"><span class="plan-pencil" aria-hidden="true">✎</span>' +
-            '<input class="line-inline plan-edit" data-act="line-inline" data-field="name" data-id="' + esc(line.id) + '" value="' + esc(line.name) + '" aria-label="' + esc("Edit " + line.name) + '"></label>';
-        } else {
-          html += '<button class="line-name plan-edit" type="button" data-act="edit-line-item" data-id="' + esc(line.id) + '" aria-label="' + esc("Edit " + line.name) + '"><span class="plan-pencil" aria-hidden="true">✎</span><span class="line-name-ink">' + esc(line.name) + "</span></button>";
-        }
+        html += '<button class="line-name plan-edit" type="button" data-act="edit-line-item" data-id="' + esc(line.id) + '" aria-label="' + esc("Edit " + line.name) + '"><span class="plan-pencil" aria-hidden="true">✎</span><span class="line-name-ink">' + esc(line.name) + "</span></button>";
         if (cueKind) html += docCueHtml(cueKind, line.id, line.name);
-        if (hint) {
-          html += '<label class="line-edit line-edit-amt"><input class="line-inline mono plan-edit" data-act="line-inline" data-field="assigned" data-id="' + esc(line.id) + '" inputmode="decimal" value="' + esc(money(lineAssigned)) + '" aria-label="' + esc("Edit amount for " + line.name) + '"></label>';
-        } else {
-          html += '<button class="line-assigned-btn mono plan-edit' + (roundCents(lineShown) < 0 ? " rust" : "") + '" type="button" data-act="edit-line-item" data-focus="assigned" data-id="' +
-            esc(line.id) + '" aria-label="' + esc("Edit amount for " + line.name) + '">' + money(lineShown) + "</button>";
-        }
+        html += '<button class="line-assigned-btn mono plan-edit' + (roundCents(lineShown) < 0 ? " rust" : "") + '" type="button" data-act="edit-line-item" data-focus="assigned" data-id="' +
+          esc(line.id) + '" aria-label="' + esc("Edit amount for " + line.name) + '">' + money(lineShown) + "</button>";
         html += (plannedView ? "" : '<div class="b-prog thin" aria-hidden="true"><span style="width:' + lineFrac + '%"></span></div>') + "</div>";
       });
       if (plannedView && savGroup) html += savPayLinkHtml();
@@ -22193,7 +22148,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   }
 
   /* V37.5.14 Profile › Data: Excel, PDF report, full backup / restore (all local) ---- */
-  var APP_VERSION = "37.5.193";
+  var APP_VERSION = "37.5.194";
   /* Feedback is a plain mailto: the user's own email app sends it; nothing is tracked or sent by the app. */
   function feedbackMailto() {
     var body = "What were you doing?\n\n\nWhat happened?\n\n\nWhat did you expect?\n\n";
@@ -25171,7 +25126,6 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       return;
     }
     var act = actEl.getAttribute("data-act");
-    if (act === "line-inline") return;
     if (act.indexOf("acct-") === 0) { handleCloudAct(act, actEl); return; }
     if (act.indexOf("ob-") === 0 || act.indexOf("recover-") === 0 || act === "snap-restore" || act === "snap-download") { handleOnboardAct(act, actEl); return; }
     if (act === "open-about") { openAbout(); return; }
@@ -26513,10 +26467,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     if (!el || !el.getAttribute) return;
     if (el.getAttribute("data-act") === "budget-rename-input") {
       commitBudgetRename(el, el.dataset.revert === "1" ? "revert" : "save");
-      return;
     }
-    if (el.getAttribute("data-act") !== "line-inline") return;
-    commitLineInline(el);
   });
   document.addEventListener("keydown", function (e) {
     var el = e.target;
