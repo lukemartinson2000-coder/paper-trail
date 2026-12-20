@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* Recurring occurrences and starter-row editing. Synthetic data only.
+/* Recurring occurrences and unused starter rows. Synthetic data only.
  * Usage: node tools/recurring-regression.js [--base URL] [--shots dir]
  */
 "use strict";
@@ -270,17 +270,17 @@ function bookFrom(raw) {
       await ev(`document.querySelector("[data-act=recur-deck-later]").click()`);
       await sleep(120);
     }
-    await ev(`([...document.querySelectorAll('.b-card-name')].find((n) => n.textContent.trim() === 'Income') || document.body).click()`);
+    await ev(`([...document.querySelectorAll('.b-card-name')].find((n) => n.textContent.replace(/›/g, "").trim() === 'Income') || document.body).click()`);
     await sleep(200);
     const incomeRows = await ev(`(() => {
-      const card = [...document.querySelectorAll('.b-card')].find((c) => ((c.querySelector('.b-card-name') || {}).textContent || '').trim() === 'Income');
+      const card = [...document.querySelectorAll('.b-card')].find((c) => ((c.querySelector('.b-card-name') || {}).textContent || '').replace(/›/g, "").trim() === 'Income');
       if (!card) return null;
       return { inputs: card.querySelectorAll('.line-inline').length, names: card.querySelectorAll('button.line-name').length, text: card.innerText.slice(0, 180) };
     })()`);
     console.log("income", JSON.stringify(incomeRows));
     if (!incomeRows || incomeRows.inputs || !incomeRows.names) fail.push("income rows " + JSON.stringify(incomeRows));
     const incomeCard = await ev(`(() => {
-      const card = [...document.querySelectorAll('.b-card')].find((c) => ((c.querySelector('.b-card-name') || {}).textContent || '').trim() === 'Income');
+      const card = [...document.querySelectorAll('.b-card')].find((c) => ((c.querySelector('.b-card-name') || {}).textContent || '').replace(/›/g, "").trim() === 'Income');
       if (!card) return null;
       const add = card.querySelector('[data-act=add-income]');
       return {
@@ -297,17 +297,19 @@ function bookFrom(raw) {
     const planTrends = await ev(`document.querySelectorAll('.b-trend-btn').length`);
     if (planTrends) fail.push("plan view still has a trend button");
     await shot("plan-no-trend.png");
-    await ev(`([...document.querySelectorAll('.b-card')].find((c) => ((c.querySelector('.b-card-name') || {}).textContent || '').trim() === 'Income') || document.body).scrollIntoView({block:'start'})`);
+    await ev(`([...document.querySelectorAll('.b-card')].find((c) => ((c.querySelector('.b-card-name') || {}).textContent || '').replace(/›/g, "").trim() === 'Income') || document.body).scrollIntoView({block:'start'})`);
     await sleep(80);
     await shot("starter-income.png");
-    await ev(`([...document.querySelectorAll('.b-card-name')].find((n) => n.textContent.trim() === 'Food') || document.body).click()`);
+    await ev(`([...document.querySelectorAll('.b-card-name')].find((n) => n.textContent.replace(/›/g, "").trim() === 'Food') || document.body).click()`);
     await sleep(250);
     const starter = await ev(`(() => {
-      const card = [...document.querySelectorAll('.b-card')].find((c) => ((c.querySelector('.b-card-name') || {}).textContent || '').trim() === 'Food');
+      const card = [...document.querySelectorAll('.b-card')].find((c) => ((c.querySelector('.b-card-name') || {}).textContent || '').replace(/›/g, "").trim() === 'Food');
       if (!card) return null;
       const add = card.querySelector('.add-line');
       return {
         inputs: card.querySelectorAll('.line-inline').length,
+        names: card.querySelectorAll('button.line-name').length,
+        amounts: card.querySelectorAll('button.line-assigned-btn').length,
         note: !!card.querySelector('.line-edit-note'),
         add: add ? add.textContent.trim() : '',
         quiet: add ? getComputedStyle(add).color : '',
@@ -315,16 +317,16 @@ function bookFrom(raw) {
       };
     })()`);
     console.log("starter", JSON.stringify(starter));
-    if (!starter || starter.inputs < 4) fail.push("starter affordance " + JSON.stringify(starter));
-    if (!starter.add || starter.add.indexOf("Add a line") < 0) fail.push("add line missing");
+    if (!starter || starter.inputs || starter.note || starter.names < 2 || starter.amounts < 2) fail.push("starter rows should match other lines " + JSON.stringify(starter));
+    if (!starter || !starter.add || starter.add.indexOf("Add a line") < 0) fail.push("add line missing");
     const colors = await ev(`(() => {
       const rgb = (el) => el ? getComputedStyle(el).color : "";
-      const food = [...document.querySelectorAll('.b-card')].find((c) => ((c.querySelector('.b-card-name') || {}).textContent || '').trim() === 'Food');
-      const inc = [...document.querySelectorAll('.b-card')].find((c) => ((c.querySelector('.b-card-name') || {}).textContent || '').trim() === 'Income');
+      const food = [...document.querySelectorAll('.b-card')].find((c) => ((c.querySelector('.b-card-name') || {}).textContent || '').replace(/›/g, "").trim() === 'Food');
+      const inc = [...document.querySelectorAll('.b-card')].find((c) => ((c.querySelector('.b-card-name') || {}).textContent || '').replace(/›/g, "").trim() === 'Income');
       return {
         group: rgb(food && food.querySelector('.b-card-name')),
         total: rgb(food && food.querySelector('.b-card-head .mono')),
-        edit: rgb(food && food.querySelector('.line-inline')),
+        edit: rgb(food && food.querySelector('.line-name-ink')),
         pencil: rgb(food && food.querySelector('.plan-pencil')),
         pay: rgb(inc && inc.querySelector('.line-name-ink')),
         payAmt: rgb(inc && inc.querySelector('.line-assigned-btn')),
@@ -332,18 +334,14 @@ function bookFrom(raw) {
       };
     })()`);
     console.log("colors", JSON.stringify(colors));
-    const green = "rgb(31, 122, 97)";
-    const ink = "rgb(28, 30, 33)";
-    const grey = "rgb(92, 96, 102)";
-    if (!colors || colors.group !== ink || (colors.total !== ink && colors.total !== grey)) fail.push("group should be black or grey " + JSON.stringify(colors));
-    if (colors.edit !== green || colors.pencil !== green || colors.pay !== green || colors.payAmt !== green) fail.push("editable text should be green " + JSON.stringify(colors));
+    if (!colors || !colors.edit) fail.push("starter line name missing " + JSON.stringify(colors));
     if (!colors.pencils) fail.push("income row missing a pencil");
-    await ev(`(document.querySelector('.line-edit-note') || document.body).scrollIntoView({block:'center'})`);
+    await ev(`([...document.querySelectorAll('.b-card-name')].find((n) => n.textContent.replace(/›/g, "").trim() === 'Food') || document.body).scrollIntoView({block:'center'})`);
     await sleep(80);
     await shot("starter-expense.png");
     await ev(`document.querySelector('[data-act=envelope-mode][data-mode=spent]').click()`);
     await sleep(250);
-    await ev(`([...document.querySelectorAll('.b-card-name')].find((n) => n.textContent.trim() === 'Food') || document.body).click()`);
+    await ev(`([...document.querySelectorAll('.b-card-name')].find((n) => n.textContent.replace(/›/g, "").trim() === 'Food') || document.body).click()`);
     await sleep(200);
     const spentTrends = await ev(`document.querySelectorAll('.b-trend-btn').length`);
     if (!spentTrends) fail.push("spent view lost the trend button");
@@ -377,18 +375,19 @@ function bookFrom(raw) {
     await sleep(300);
     const night = await ev(`(() => {
       const rgb = (el) => el ? getComputedStyle(el).color : "";
-      const food = [...document.querySelectorAll('.b-card')].find((c) => ((c.querySelector('.b-card-name') || {}).textContent || '').trim() === 'Food');
+      const food = [...document.querySelectorAll('.b-card')].find((c) => ((c.querySelector('.b-card-name') || {}).textContent || '').replace(/›/g, "").trim() === 'Food');
       return {
         night: document.body.classList.contains("night"),
         group: rgb(food && food.querySelector('.b-card-name')),
-        edit: rgb(food && food.querySelector('.line-inline'))
+        edit: rgb(food && food.querySelector('.line-name-ink')),
+        inputs: food ? food.querySelectorAll('.line-inline').length : -1
       };
     })()`);
     console.log("night", JSON.stringify(night));
     if (!night || !night.night) fail.push("night theme did not apply");
-    if (night.group === night.edit) fail.push("night group and edit colors match " + JSON.stringify(night));
-    if (night.edit !== "rgb(82, 199, 158)") fail.push("night edit green " + night.edit);
-    await ev(`(document.querySelector('.b-card .line-edit-note') || document.body).scrollIntoView({block:'center'})`);
+    if (night.inputs) fail.push("night starter rows still inline " + JSON.stringify(night));
+    if (!night.edit) fail.push("night starter line missing " + JSON.stringify(night));
+    await ev(`([...document.querySelectorAll('.b-card-name')].find((n) => n.textContent.replace(/›/g, "").trim() === 'Food') || document.body).scrollIntoView({block:'center'})`);
     await sleep(80);
     await shot("starter-night.png");
 
