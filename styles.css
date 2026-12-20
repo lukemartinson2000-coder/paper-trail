@@ -5207,10 +5207,8 @@ button.left-to-budget { display: block; width: calc(100% - 32px); border: 0; bac
 .b-card .add-line, .b-card .income-add { display: flex; width: 100%; height: auto; min-height: 44px; margin: 4px 0 2px; justify-content: flex-start; padding: 0 2px; font-size: calc(15px * var(--fs-scale)); font-weight: 650; color: var(--moss); }
 .b-card .add-line.add-line-quiet { color: var(--muted); font-weight: 500; font-size: calc(14px * var(--fs-scale)); min-height: 36px; margin-top: 6px; }
 .line-edit-note { margin: 6px 2px 0; color: var(--muted); font-size: calc(13px * var(--fs-scale)); }
-.b-line.is-starter { align-items: center; }
 .line-edit { display: flex; align-items: center; gap: 6px; min-width: 0; border: 1px dashed color-mix(in srgb, var(--ink) 28%, var(--rule)); border-radius: 8px; background: color-mix(in srgb, var(--moss) 6%, var(--card)); }
 .line-edit-name { flex: 1 1 auto; min-height: 44px; padding: 4px 8px; }
-.line-edit-amt { flex: 0 0 auto; margin-left: auto; padding: 4px 8px; }
 .line-edit-aff { color: var(--moss); font-size: calc(14px * var(--fs-scale)); line-height: 1; }
 /* Plan screen: green is only for something you can edit. Group names, totals, and summaries stay black or grey.
    --moss already clears 4.5:1 on white, on the night card, and on the December cream card. */
@@ -5277,7 +5275,6 @@ body.night .b-card.is-plan .b-line .line-assigned-btn {
   color: color-mix(in srgb, var(--ink) 78%, var(--muted)) !important;
 }
 .line-inline { width: 100%; min-width: 0; border: 0; background: transparent; color: var(--ink); font: 400 calc(16px * var(--fs-scale)) var(--ui); padding: 4px 0; }
-.line-edit-amt .line-inline { width: 5.5em; text-align: right; font-variant-numeric: tabular-nums; font-size: calc(15px * var(--fs-scale)); }
 .line-inline:focus { outline: none; }
 .line-edit:focus-within { border-style: solid; border-color: var(--moss); }
 .budget-foot { display: flex; align-items: center; gap: 8px; margin: 0 16px 8px; }
