@@ -6385,7 +6385,7 @@ body.fx-paused .season-santa { animation-play-state: paused; }
 @media (prefers-reduced-motion: reduce) {
   .season-bulb { animation: none; opacity: 1; }
 }
-/* January Seasonal. Preview only: ?season=january with the Seasonal theme. One look, never Night. */
+/* January Seasonal. Real January months, or ?season=january, with the Seasonal theme. One look, never Night. */
 body.season-jan {
   --paper: rgb(228, 236, 243);
   --card: rgb(242, 247, 250);

@@ -22263,7 +22263,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   }
 
   /* V37.5.14 Profile › Data: Excel, PDF report, full backup / restore (all local) ---- */
-  var APP_VERSION = "37.5.198";
+  var APP_VERSION = "37.5.199";
   /* Feedback is a plain mailto: the user's own email app sends it; nothing is tracked or sent by the app. */
   function feedbackMailto() {
     var body = "What were you doing?\n\n\nWhat happened?\n\n\nWhat did you expect?\n\n";
@@ -23432,7 +23432,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
    * Follows the month being viewed: in November, turkeys walk a short strip above the
    * tab bar, the month title wears a pilgrim hat, and the top bar gets a warm tint. Preview overrides:
    * ?season=november or the PaperTrail.seasonPreview localStorage key ("november") force it any day.
-   * January stays behind ?season=january for now. A real January month stays undressed.
+   * January Seasonal dresses a real January month. ?season=january still previews it in other months.
    * January Seasonal is one look, and only the Seasonal theme shows it. */
   function seasonPreview() {
     try {
@@ -23449,8 +23449,8 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     if (!state || !isPremium()) return "";
     var preview = seasonPreview();
     if (state.theme === "seasonal") {
-      /* Preview only. January does not dress itself for real users. Light and Dark stay plain. */
-      if (preview === "january") return "jan";
+      /* Light and Dark stay plain. January Seasonal follows the viewed month, or the preview flag. */
+      if (preview === "january" || Number(state.month) === 1) return "jan";
       if (preview === "november") return "nov";
       if (preview === "december") return "dec";
       if (Number(state.month) === 11) return "nov";
