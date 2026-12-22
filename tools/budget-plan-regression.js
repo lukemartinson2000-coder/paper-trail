@@ -238,11 +238,13 @@ function seed(data) {
     await boot(oneGroup(1000, 1800));
     const over = await gap();
     console.log("over", JSON.stringify(over));
-    if (!over || over.text !== "$1,800.00 left to spend" || over.stamp) fail.push("unassigned still has a stamp " + JSON.stringify(over));
+    if (!over || over.text !== "Based on your categories, $1,800.00 left to spend" || over.stamp) fail.push("unassigned still has a stamp " + JSON.stringify(over));
+    const planOver = await ev(`((document.getElementById("budget-plan-gap") || {}).textContent || "").replace(/\\s+/g, " ").trim()`);
+    if (planOver !== "Over planned income by $800.00") fail.push("over planned income " + planOver);
     await crop("#budget-left-spend", "plan-over-light.png", 36);
     await theme("dark");
     const overD = await gap();
-    if (!overD || overD.text !== "$1,800.00 left to spend" || overD.stamp) fail.push("dark unassigned " + JSON.stringify(overD));
+    if (!overD || overD.text !== "Based on your categories, $1,800.00 left to spend" || overD.stamp) fail.push("dark unassigned " + JSON.stringify(overD));
     await crop("#budget-left-spend", "plan-over-dark.png", 36);
 
     await boot(oneGroup(500, 500));
