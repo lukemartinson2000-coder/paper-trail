@@ -172,14 +172,13 @@ function seed(theme) {
     if (!sleighOff || sleighOff.present || sleighOff.shown || sleighOff.phoneDec) fail.push("sleigh still on Calculators " + JSON.stringify(sleighOff));
     if (!sleighOff || sleighOff.snow !== "snow") fail.push("falling snow left Calculators");
     const calc = await ev(`(() => {
-      const ids = [...document.querySelectorAll("#calc > section")].map((s) => s.id);
-      const folded = [...document.querySelectorAll("#calc > section.dash-foldable")].every((s) => s.classList.contains("dash-folded"));
+      const ids = [...document.querySelectorAll(".calc-tile")].map((s) => s.getAttribute("data-id"));
       const dash = document.getElementById("dash");
-      return { ids, folded, dashHas: dash ? ["dash-ret", "dash-roth", "dash-fi", "dash-buy"].filter((id) => dash.querySelector("#" + id)).length : 0 };
+      return { ids, sections: document.querySelectorAll("#calc > section").length, dashHas: dash ? ["dash-ret", "dash-roth", "dash-fi", "dash-buy"].filter((id) => dash.querySelector("#" + id)).length : 0 };
     })()`);
     console.log("calc", JSON.stringify(calc));
-    if (!calc || calc.ids.join(",") !== "dash-ret,dash-roth,dash-fi,dash-buy" || !calc.folded) fail.push("calc cards " + JSON.stringify(calc));
-    const retFold = await ev(`(document.getElementById("dash-ret") || {}).innerText || ""`);
+    if (!calc || calc.ids.join(",") !== "dash-ret,dash-roth,dash-fi,dash-buy" || calc.sections) fail.push("calc tiles " + JSON.stringify(calc));
+    const retFold = await ev(`(document.querySelector('[data-dash="calc-open"][data-id="dash-ret"]') || {}).innerText || ""`);
     if (!/My number/.test(retFold) || !/\$[\d,]+/.test(retFold)) fail.push("folded retirement headline " + retFold.slice(0, 160).replace(/\s+/g, " "));
     await shot("calc-tab.png");
 
@@ -195,7 +194,7 @@ function seed(theme) {
 
     await ev(`document.querySelector('[data-tab="calc"]').click()`);
     await sleep(200);
-    await ev(`document.querySelector('#dash-ret [data-dash="fold"]').click()`);
+    await ev(`document.querySelector('[data-dash="calc-open"][data-id="dash-ret"]').click()`);
     await sleep(150);
     await ev(`document.querySelector('[data-dash="ret-toggle"]').click()`);
     await sleep(250);
@@ -216,7 +215,9 @@ function seed(theme) {
     await ev(`(() => { const s = document.getElementById("screen"); const el = document.querySelector("[data-dashmoney=spend]"); s.scrollTop += el.getBoundingClientRect().top - 230; })()`);
     await shot("calc-inputs-retirement.png");
 
-    await ev(`document.querySelector('#dash-roth [data-dash="fold"]').click()`);
+    await ev(`document.querySelector('[data-dash="calc-back"]').click()`);
+    await sleep(150);
+    await ev(`document.querySelector('[data-dash="calc-open"][data-id="dash-roth"]').click()`);
     await sleep(200);
     const clear = await ev(`(() => {
       const s = document.getElementById("screen");
@@ -224,7 +225,7 @@ function seed(theme) {
       const bar = document.getElementById("tab-bar").getBoundingClientRect();
       s.scrollTop += pair.getBoundingClientRect().bottom - (bar.top - 28);
       const bottom = pair.getBoundingClientRect().bottom;
-      const only = [...document.querySelectorAll("#calc .dash-fold")].filter((b) => b.getAttribute("aria-expanded") === "true").map((b) => b.getAttribute("data-id"));
+      const only = [...document.querySelectorAll("#calc > section")].map((s) => s.id);
       return { bottom: Math.round(bottom), bar: Math.round(bar.top), gap: Math.round(bar.top - bottom), only };
     })()`);
     console.log("roth-clear", JSON.stringify(clear));
@@ -243,7 +244,9 @@ function seed(theme) {
     if (rothMoney && (/\$/.test(String(rothMoney.age)) || /\$/.test(String(rothMoney.pct)))) fail.push("roth age or percent formatted as money " + JSON.stringify(rothMoney));
     if (rothMoney && rothMoney.cents) fail.push("cents on roth card");
 
-    await ev(`document.querySelector('#dash-buy [data-dash="fold"]').click()`);
+    await ev(`document.querySelector('[data-dash="calc-back"]').click()`);
+    await sleep(150);
+    await ev(`document.querySelector('[data-dash="calc-open"][data-id="dash-buy"]').click()`);
     await sleep(250);
     const buyMoney = await ev(`(() => {
       const price = document.querySelector("[data-buy=price]");
@@ -282,7 +285,7 @@ function seed(theme) {
     const link = await ev(`(() => {
       const tab = document.querySelector(".tab.active");
       const fi = document.getElementById("dash-fi");
-      return { tab: tab && tab.getAttribute("data-tab"), open: !!(fi && !fi.classList.contains("dash-folded")), hash: location.hash };
+      return { tab: tab && tab.getAttribute("data-tab"), open: !!(fi && !document.querySelector(".calc-tile")), hash: location.hash };
     })()`);
     console.log("link", JSON.stringify(link));
     if (!link || link.tab !== "calc" || !link.open || link.hash) fail.push("old card link " + JSON.stringify(link));
@@ -292,10 +295,10 @@ function seed(theme) {
     await boot("dark");
     await ev(`document.querySelector('[data-tab="calc"]').click()`);
     await sleep(250);
-    const dark = await ev(`document.body.classList.contains("night") && document.querySelector(".tab.active").getAttribute("data-tab") === "calc" && !!document.getElementById("dash-roth")`);
+    const dark = await ev(`document.body.classList.contains("night") && document.querySelector(".tab.active").getAttribute("data-tab") === "calc" && document.querySelectorAll(".calc-tile").length === 4`);
     if (!dark) fail.push("dark calculators did not open");
     await shot("calc-tab-dark.png");
-    await ev(`document.querySelector('#dash-ret [data-dash="fold"]').click()`);
+    await ev(`document.querySelector('[data-dash="calc-open"][data-id="dash-ret"]').click()`);
     await sleep(150);
     await ev(`document.querySelector('[data-dash="ret-toggle"]').click()`);
     await sleep(250);

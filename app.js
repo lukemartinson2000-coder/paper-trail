@@ -5628,30 +5628,32 @@
   }
 
   /* The 3-month trend stays on Spent and Remaining. Plan is the place to edit lines, not to chart them. */
-  /* Sum of the spending groups on this list. Income is its own card and is not included. */
-  function budgetSpendTotal(month) {
+  /* Remaining of the spending groups. Income is its own card and is not included.
+   * Same number on Planned, Spent, and Remaining. */
+  function budgetLeftToSpend(month) {
     var n = 0;
     sortedCategories(month).forEach(function (cat) {
-      n += roundCents(envelopeAmount(catAssigned(cat), spentFor(month, cat.id)));
+      n += roundCents(catAssigned(cat) - spentFor(month, cat.id));
     });
     return roundCents(n);
   }
-  /* Income planned minus every spending group's planned amount. $0 stays quiet. */
-  function budgetPlanGapHtml(month) {
-    var n = roundCents(sums(month).leftover);
-    if (n === 0) return "";
-    var over = n < 0;
-    var shown = over ? roundCents(-n) : n;
-    return '<p class="budget-month-total' + (over ? " plan-over" : "") + '" id="budget-plan-gap"><span class="mono">' + money(shown) + "</span> " +
-      (over ? "over planned" : "left to plan") + "</p>";
-  }
   function budgetMonthTotalHtml(month) {
-    var mode = envelopeMode();
-    if (mode === "planned") return budgetPlanGapHtml(month);
-    var n = budgetSpendTotal(month);
-    var over = mode === "remaining" && n < -0.004;
-    var words = mode === "spent" ? "spent this month" : (over ? "over this month" : "left this month");
-    return '<p class="budget-month-total' + (over ? " over" : "") + '" id="budget-month-total"><span class="mono">' + money(n) + "</span> " + words + "</p>";
+    var totals = sums(month);
+    var planGap = roundCents(totals.leftover);
+    var n = budgetLeftToSpend(month);
+    var over = n < -0.004;
+    var shown = over ? roundCents(-n) : n;
+    /* Assigned past planned income is a different fact from category spending. Say both. */
+    if (planGap < -0.004) {
+      return '<div class="budget-assign-head">' +
+        '<p class="budget-left-spend over" id="budget-plan-gap">Over planned income by <span class="mono">' + money(roundCents(-planGap)) + "</span></p>" +
+        '<p class="budget-left-spend' + (over ? " over" : "") + '" id="budget-left-spend">Based on your categories, <span class="mono">' + money(shown) + "</span> " +
+        (over ? "over budget" : "left to spend") + "</p></div>";
+    }
+    var stamp = monthStampEarned(month, totals) ? stampHtml(month.month, false) : "";
+    return '<div class="budget-assign-head' + (stamp ? " has-stamp" : "") + '">' + stamp +
+      '<p class="budget-left-spend' + (over ? " over" : "") + '" id="budget-left-spend"><span class="mono">' + money(shown) + "</span> " +
+      (over ? "over budget" : "left to spend") + "</p></div>";
   }
   function loggedTransactionCount() {
     var n = 0, months = (state && state.months) || {};
@@ -7273,10 +7275,73 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     }
     return h + "</section>";
   }
+  function calcRothHeadline() {
+    if (!window.GradeMath || !window.GradeMath.rothVsTrad) return "Unavailable";
+    try {
+      var inp = rothInputs();
+      var model = window.GradeMath.rothVsTrad({
+        ageNow: inp.ageNow, retireAge: inp.retireAge, contribution: inp.contribution,
+        fedRate: inp.fedPct / 100, stateRate: inp.statePct / 100,
+        spend: inp.spend, socialSecurity: inp.ss,
+        growth: inp.growthPct / 100, inflation: inp.inflPct / 100,
+        investSavings: inp.investSavings
+      });
+      var ahead = Math.abs(Math.round(model.diff95));
+      if (model.winner === "tie") return model.roth95 < 1 && model.trad95 < 1 ? "Spent down by 95" : "Even at 95";
+      return (model.winner === "roth" ? "Roth" : "Traditional") + " · " + moneyWhole(ahead) + " ahead";
+    } catch (e) { return "Couldn’t run"; }
+  }
+  function calcBuyHeadline() {
+    if (!window.GradeMath || !window.GradeMath.buyVsRent) return "Unavailable";
+    try {
+      var inp = buyInputs();
+      var m = window.GradeMath.buyVsRent({
+        price: inp.price, down: inp.down, rate: inp.ratePct / 100, term: inp.term, taxPct: inp.taxPct / 100,
+        insurance: inp.insurance, hoa: inp.hoa, maint: inp.maintPct / 100, appreciation: inp.appPct / 100,
+        rent: inp.rent, rentGrowth: inp.rentG / 100, investGrowth: inp.investPct / 100, sellCost: inp.sellPct / 100,
+        investable: inp.investable, takeHome: inp.takeHome
+      });
+      return m.ahead ? "Buying ahead in year " + m.ahead : "Renting ahead through year 10";
+    } catch (e2) { return "Couldn’t run"; }
+  }
+  function calcTileLine(id) {
+    try {
+      if (id === "dash-ret") {
+        var R = dashRetirement();
+        return R.ready ? "My number " + moneyWhole(R.myNumber) : "Add your age";
+      }
+      if (id === "dash-roth") return calcRothHeadline();
+      if (id === "dash-fi") return window.GradeMath && window.GradeMath.fiDate ? fiHeadlineText(fiModel()) : "Unavailable";
+      if (id === "dash-buy") return calcBuyHeadline();
+    } catch (e) {}
+    return "";
+  }
+  function calcOpenBody() {
+    if (calcScreen === "dash-ret") return dashRetirementCardHtml();
+    if (calcScreen === "dash-roth") return roth401kCardHtml();
+    if (calcScreen === "dash-fi") return fiCardHtml();
+    if (calcScreen === "dash-buy") return buyCardHtml();
+    return "";
+  }
   function calculatorsHtml() {
+    var note = '<p class="caption est-footer">Estimate, not advice.</p>';
+    if (calcScreen && CALC_CARD_IDS[calcScreen]) {
+      return '<div class="dash calc-focus" id="calc">' +
+        '<div class="calc-back-row"><button type="button" class="text-btn calc-back" data-dash="calc-back">‹ Calculators</button></div>' +
+        calcOpenBody() + note + "</div>";
+    }
+    var tiles = [
+      ["dash-ret", "Retirement"],
+      ["dash-roth", "Roth vs Traditional"],
+      ["dash-fi", "Financial independence"],
+      ["dash-buy", "Buy vs rent"]
+    ].map(function (pair) {
+      return '<button type="button" class="calc-tile" data-dash="calc-open" data-id="' + pair[0] + '">' +
+        '<span class="calc-tile-k">' + esc(pair[1]) + '</span>' +
+        '<span class="calc-tile-v">' + esc(calcTileLine(pair[0])) + "</span></button>";
+    }).join("");
     return '<div class="dash" id="calc"><div class="nav-row"><h2>Calculators</h2></div>' +
-      dashRetirementCardHtml() + roth401kCardHtml() + fiCardHtml() + buyCardHtml() +
-      '<p class="caption est-footer">Estimate, not advice.</p></div>';
+      '<div class="calc-grid">' + tiles + "</div>" + note + "</div>";
   }
   function dashboardHtml() {
     var html = '<div class="dash" id="dash"><div class="nav-row"><h2>Dashboard</h2></div>' + dashTopHtml();
@@ -7420,7 +7485,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   function allocMonth(rec) {
     if (!rec) return { slices: [], divisor: 0, basis: "take-home", source: "budget", period: "", shortfall: 0, of: "planned take-home" };
     var c = canonicalSavings([rec]);
-    var catMap = {};
+    var catMap = {}, catParts = {};
     (rec.categories || []).forEach(function (cat) {
       var lines = cat.lines && cat.lines.length ? cat.lines : [{ name: cat.name, assigned: cat.assigned }];
       lines.forEach(function (ln) {
@@ -7429,10 +7494,19 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
         if (!(amt > 0)) return;
         var name = cat && cat.system === "savings" ? "Other savings (not retirement)" : ((cat && cat.name) || ln.name || "Category");
         catMap[name] = roundCents((catMap[name] || 0) + amt);
+        if (!catParts[name]) catParts[name] = [];
+        var lineName = String(ln.name || name);
+        var hit = catParts[name].filter(function (p) { return p.label === lineName; })[0];
+        if (hit) hit.amount = roundCents(hit.amount + amt);
+        else catParts[name].push({ label: lineName, amount: amt });
       });
     });
     var slices = [];
-    Object.keys(catMap).forEach(function (n) { slices.push({ label: n, amount: catMap[n], kind: "budget" }); });
+    Object.keys(catMap).forEach(function (n) {
+      var parts = (catParts[n] || []).filter(function (p) { return p.amount > 0; });
+      parts.sort(function (a, b) { return b.amount - a.amount; });
+      slices.push({ label: n, amount: catMap[n], kind: "budget", parts: parts.length > 1 ? parts : null });
+    });
     if (c.savings > 0) slices.push({ label: "Retirement savings", amount: c.savings, kind: "savings" });
     var extra = allocPayrollExtras(rec, c);
     if (extra.taxes > 0) slices.push({ label: "Taxes", amount: extra.taxes, kind: "tax" });
@@ -7464,11 +7538,20 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       div += one.divisor;
       one.slices.forEach(function (s) {
         if (s.kind === "gap") return;
-        map[s.label] = roundCents((map[s.label] || 0) + s.amount);
+        if (!map[s.label]) map[s.label] = { amount: 0, parts: {} };
+        map[s.label].amount = roundCents(map[s.label].amount + s.amount);
+        (s.parts || []).forEach(function (p) {
+          map[s.label].parts[p.label] = roundCents((map[s.label].parts[p.label] || 0) + p.amount);
+        });
       });
     });
     div = roundCents(div);
-    var slices = Object.keys(map).map(function (n) { return { label: n, amount: map[n] }; });
+    var slices = Object.keys(map).map(function (n) {
+      var parts = Object.keys(map[n].parts).map(function (k) { return { label: k, amount: map[n].parts[k] }; })
+        .filter(function (p) { return p.amount > 0; })
+        .sort(function (a, b) { return b.amount - a.amount; });
+      return { label: n, amount: map[n].amount, parts: parts.length > 1 ? parts : null };
+    });
     var used = roundCents(slices.reduce(function (n, s) { return n + s.amount; }, 0));
     var gap = roundCents(div - used);
     if (gap > 0) slices.push({ label: "Left to budget", amount: gap });
@@ -7498,6 +7581,25 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   function allocPct(amount, divisor) {
     if (!(divisor > 0)) return null;
     return amount / divisor;
+  }
+  /* Share of the chart's base (planned income, plus paycheck deductions when that is the headline base).
+   * Whole percents; a non-zero sliver that would round to 0% keeps one decimal so it is not invisible. */
+  function spendLinePct(amount, divisor) {
+    if (!(divisor > 0) || !isFinite(divisor) || !isFinite(Number(amount))) return "";
+    var p = Number(amount) / divisor;
+    if (!isFinite(p)) return "";
+    var whole = Math.round(p * 100);
+    if (whole === 0 && Number(amount) > 0) {
+      var tenth = Math.round(p * 1000) / 10;
+      if (!(tenth > 0)) return "<0.1%";
+      return (tenth % 1 ? tenth.toFixed(1) : String(tenth)) + "%";
+    }
+    return whole + "%";
+  }
+  function spendAmtCell(amount, divisor) {
+    var pct = spendLinePct(amount, divisor);
+    return '<span class="mono spend-sum-amt">' + esc(moneyWhole(amount)) +
+      (pct ? '<span class="spend-sum-pct">' + esc(pct) + "</span>" : "") + "</span>";
   }
   var dashSpendPick = null;
   var dashSpendSpan = "month";
@@ -7557,14 +7659,13 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
         '<span class="spend-lbl">' + spendAxisLabel(s.label) + "</span></span></button>";
     }).join("") + "</div></div>";
     if (picked && picked.parts && picked.parts.length) {
-      html += '<div class="spend-other"><p class="spend-other-h">In Other</p><ul class="spend-sum">' + picked.parts.map(function (s) {
-        return '<li><span class="spend-sum-name">' + esc(s.label) + '</span><span class="mono spend-sum-amt">' + esc(moneyWhole(s.amount)) + "</span></li>";
+      html += '<div class="spend-other"><p class="spend-other-h">In ' + esc(picked.label) + '</p><ul class="spend-sum">' + picked.parts.map(function (s) {
+        return '<li><span class="spend-sum-name">' + esc(s.label) + "</span>" + spendAmtCell(s.amount, pic.divisor) + "</li>";
       }).join("") + "</ul></div>";
     }
     var sum = '<ul class="spend-sum">' + barSlices.map(function (s) {
-      var p = allocPct(s.amount, pic.divisor);
       var on = s.label === dashSpendPick;
-      return '<li' + (on ? ' class="on"' : "") + '><span class="spend-sum-name">' + esc(s.label) + '</span><span class="mono spend-sum-amt">' + esc(moneyWhole(s.amount)) + " · " + esc(p == null ? "—" : pctWhole(p)) + "</span></li>";
+      return '<li' + (on ? ' class="on"' : "") + '><span class="spend-sum-name">' + esc(s.label) + "</span>" + spendAmtCell(s.amount, pic.divisor) + "</li>";
     }).join("") + "</ul>";
     var tail = pic.of.indexOf("paycheck") >= 0 ? " planned income + paycheck deductions" : " planned income";
     var foot = view.year
@@ -7746,6 +7847,20 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       render();
       var scS = document.getElementById("screen");
       if (scS) scS.scrollTop = holdS;
+      return;
+    }
+    if (k === "calc-open") {
+      calcScreen = t.getAttribute("data-id") || "";
+      render();
+      var scOpen = document.getElementById("screen");
+      if (scOpen) scOpen.scrollTop = 0;
+      return;
+    }
+    if (k === "calc-back") {
+      calcScreen = "";
+      render();
+      var scBack = document.getElementById("screen");
+      if (scBack) scBack.scrollTop = 0;
       return;
     }
     if (k === "spend-pick") {
@@ -22148,7 +22263,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   }
 
   /* V37.5.14 Profile › Data: Excel, PDF report, full backup / restore (all local) ---- */
-  var APP_VERSION = "37.5.194";
+  var APP_VERSION = "37.5.197";
   /* Feedback is a plain mailto: the user's own email app sends it; nothing is tracked or sent by the app. */
   function feedbackMailto() {
     var body = "What were you doing?\n\n\nWhat happened?\n\n\nWhat did you expect?\n\n";
@@ -23676,18 +23791,15 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
 
   var CALC_CARD_IDS = { "dash-ret": 1, "dash-roth": 1, "dash-fi": 1, "dash-buy": 1 };
   var pendingCalcCard = "";
+  var calcScreen = ""; /* "" is the tile grid; a card id is that calculator full screen. Session only. */
   /* A bookmark or a saved tab named after one of these cards opens Calculators with that card open. */
   function openCalculatorLink() {
     var h = String(location.hash || "").replace(/^#/, "");
     var card = CALC_CARD_IDS[h] ? h : (CALC_CARD_IDS[state.tab] ? state.tab : (pendingCalcCard || ""));
     if (h !== "calculators" && !card) return;
     state.tab = "calc";
-    if (card) pendingCalcCard = card;
-    if (dashFoldOpen && pendingCalcCard) {
-      Object.keys(dashFoldOpen).forEach(function (k) { dashFoldOpen[k] = false; });
-      dashFoldOpen[pendingCalcCard] = true;
-      pendingCalcCard = "";
-    }
+    if (card) calcScreen = card;
+    pendingCalcCard = "";
     if (h) { try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {} }
   }
   window.addEventListener("hashchange", function () {
@@ -23737,7 +23849,6 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       bindMoneyInputs(screen);
     } else if (state.tab === "calc") {
       screen.innerHTML = renderCalculators();
-      dashApplyFolds(document.getElementById("calc"));
       bindMoneyInputs(screen);
     } else if (state.tab === "stats" && state.statsDoor === "vault") {
       screen.innerHTML = renderVault();
