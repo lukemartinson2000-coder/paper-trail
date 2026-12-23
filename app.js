@@ -4339,7 +4339,7 @@
 
   /* Seasonal TRAIL SET emblems (Jan–Dec): 24×24 folded-paper (origami) art — flat facets, fold lines, soft shadow. Inline, no assets. */
   var STAMP_EMBLEMS = [
-    ["Paper crane", '<ellipse cx="12" cy="22.3" rx="7" ry="1.2" class="shadow"/><path d="M2,9 L9,13 L12,20z" fill="#5b8fd1"/><path d="M12,20 L9,13 L15,12z" fill="#3c6fb3"/><path d="M15,12 L22,4 L17,15z" fill="#7fb0ea"/><path d="M15,12 L17,15 L12,20z" fill="#2f5b96"/><path d="M9,13 L5,6 L7,13z" fill="#9cc2f0"/><path d="M9 13L12 20M15 12L12 20" class="fold"/>'],
+    ["Paper crane", '<ellipse cx="12" cy="22.3" rx="6.6" ry="1.15" class="shadow"/><path d="M14.1,13.1 L22.6,10.2 L16.6,15.4z" fill="#2f5b96"/><path d="M14.1,13.1 L22.6,10.2 L18.2,12.2z" fill="#3c6fb3"/><path d="M12.4,12.4 L15.8,2.2 L18.6,12.2z" fill="#7fb0ea"/><path d="M12.4,12.4 L15.8,2.2 L14.6,12.2z" fill="#9cc2f0"/><path d="M10.8,13.6 L3.2,16.8 L12.2,18.8z" fill="#5b8fd1"/><path d="M10.8,13.6 L3.2,16.8 L8.4,16.2z" fill="#9cc2f0"/><path d="M10.2,12.8 L14.4,12.2 L15.4,17.6 L10.6,18.4z" fill="#3c6fb3"/><path d="M10.2,12.8 L14.4,12.2 L12.6,16.2z" fill="#5b8fd1"/><path d="M10.6,12.6 L6.4,5.4 L8.6,4.8 L12.2,12.4z" fill="#7fb0ea"/><path d="M6.4,5.4 L5.2,3.6 L8.2,4.2 L8.6,4.8z" fill="#5b8fd1"/><path d="M5.2,3.6 L2.2,3.2 L5.6,5.2z" fill="#2f5b96"/><circle cx="6.6" cy="4.6" r=".42" fill="#1a262a"/><path d="M10.6 12.6L6.4 5.4M12.4 12.4L15.8 2.2M10.8 13.6L3.2 16.8M14.1 13.1L22.6 10.2M10.2 12.8L15.4 17.6" class="fold"/>'],
     ["Heart", '<ellipse cx="12" cy="22.3" rx="7" ry="1.2" class="shadow"/><path d="M12,7 L8,3.5 L3,6 L3,11 L12,20z" fill="#e0566b"/><path d="M12,7 L16,3.5 L21,6 L21,11 L12,20z" fill="#b83a50"/><path d="M3,11 L12,20 L7,11z" fill="#f07a8c"/><path d="M12 7L12 20M3 11L7 11L12 20" class="fold"/>'],
     ["Clover", '<ellipse cx="12" cy="22.3" rx="7" ry="1.2" class="shadow"/><path d="M12,11 L8.5,4 L12,2 L15.5,4z" fill="#4fae6a"/><path d="M12,11 L15.5,4 L12,2z" fill="#3a8f53"/><path d="M12,11 L3,9 L3,13.5 L7,15z" fill="#4fae6a"/><path d="M12,11 L3,13.5 L7,15z" fill="#3a8f53"/><path d="M12,11 L21,9 L21,13.5 L17,15z" fill="#62c27d"/><path d="M12,11 L21,13.5 L17,15z" fill="#3a8f53"/><path d="M11.4,11 L12.6,11 L14.5,21 L13.3,21z" fill="#2f7a46"/><path d="M12 11L12 2M12 11L3 13.5M12 11L21 13.5" class="fold"/>'],
     ["Umbrella", '<ellipse cx="12" cy="22.3" rx="7" ry="1.2" class="shadow"/><path d="M2,12 L7,5.5 L7,12z" fill="#4e86d6"/><path d="M7,12 L7,5.5 L12,3.5z" fill="#7aa9ec"/><path d="M7,12 L12,3.5 L12,12z" fill="#3c70bf"/><path d="M12,12 L12,3.5 L17,5.5z" fill="#7aa9ec"/><path d="M12,12 L17,5.5 L17,12z" fill="#3c70bf"/><path d="M17,12 L17,5.5 L22,12z" fill="#4e86d6"/><path d="M12 12v7.5a2 2 0 0 1-4 0" fill="none" stroke="#7a5a3a" stroke-width="1.4" stroke-linecap="round"/><path d="M7 5.5L7 12M12 3.5L12 12M17 5.5L17 12" class="fold"/>'],
@@ -22263,7 +22263,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   }
 
   /* V37.5.14 Profile › Data: Excel, PDF report, full backup / restore (all local) ---- */
-  var APP_VERSION = "37.5.197";
+  var APP_VERSION = "37.5.199";
   /* Feedback is a plain mailto: the user's own email app sends it; nothing is tracked or sent by the app. */
   function feedbackMailto() {
     var body = "What were you doing?\n\n\nWhat happened?\n\n\nWhat did you expect?\n\n";
@@ -23431,7 +23431,9 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   /* --- Seasonal mode (Premium, looks only; never touches budget data) -----------------------------
    * Follows the month being viewed: in November, turkeys walk a short strip above the
    * tab bar, the month title wears a pilgrim hat, and the top bar gets a warm tint. Preview overrides:
-   * ?season=november or the PaperTrail.seasonPreview localStorage key ("november") force it any day. */
+   * ?season=november or the PaperTrail.seasonPreview localStorage key ("november") force it any day.
+   * January Seasonal dresses a real January month. ?season=january still previews it in other months.
+   * January Seasonal is one look, and only the Seasonal theme shows it. */
   function seasonPreview() {
     try {
       var q = /[?&]season=([a-z]+)/.exec(location.search || "");
@@ -23445,8 +23447,10 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   function seasonNow() {
     migrateSeasonTheme();
     if (!state || !isPremium()) return "";
+    var preview = seasonPreview();
     if (state.theme === "seasonal") {
-      var preview = seasonPreview();
+      /* Light and Dark stay plain. January Seasonal follows the viewed month, or the preview flag. */
+      if (preview === "january" || Number(state.month) === 1) return "jan";
       if (preview === "november") return "nov";
       if (preview === "december") return "dec";
       if (Number(state.month) === 11) return "nov";
@@ -23514,6 +23518,21 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   };
   var HOLLY_SVG = '<svg viewBox="0 0 28 22" aria-hidden="true"><path d="M6 14c-4-2-5-8-2-10 3 1 5 5 6 8-2 1-3 2-4 2z" fill="#1F6B4A"/><path d="M22 14c4-2 5-8 2-10-3 1-5 5-6 8 2 1 3 2 4 2z" fill="#174E36"/><circle cx="11" cy="15" r="2.1" fill="#A33B45"/><circle cx="15.2" cy="13.4" r="2.1" fill="#A33B45"/><circle cx="13.2" cy="17.2" r="1.8" fill="#C4A15A"/></svg>';
   var FLAKE_SVG = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2v16M3 5.5l14 9M17 5.5L3 14.5" stroke="#F4F7F8" stroke-width="1.3" stroke-linecap="round"/></svg>';
+  var JAN_SNOWMAN_SVG = '<svg class="season-snowman" viewBox="0 0 24 24" aria-hidden="true">' +
+    '<ellipse cx="12" cy="22.2" rx="6.2" ry="1.1" fill="#000" opacity=".12"/>' +
+    '<circle cx="12" cy="16.4" r="5.1" fill="#f7fbfd" stroke="#6d8ea3" stroke-width=".7"/>' +
+    '<circle cx="12" cy="10.2" r="3.7" fill="#f4f9fc" stroke="#6d8ea3" stroke-width=".7"/>' +
+    '<circle cx="12" cy="5.3" r="2.7" fill="#f7fbfd" stroke="#6d8ea3" stroke-width=".7"/>' +
+    '<path d="M8.6,7.4 h6.8 v1.5 h-6.8z" fill="#b84a55"/>' +
+    '<path d="M14.6,8.2 l2.4,2.2 -.2,1.3 -2.6,-2.2z" fill="#9a3b46"/>' +
+    '<circle cx="11.1" cy="4.9" r=".38" fill="#1a262a"/>' +
+    '<circle cx="12.9" cy="4.9" r=".38" fill="#1a262a"/>' +
+    '<path d="M12,5.5 L14.3,6.1 L12,6.5z" fill="#e08a3a"/>' +
+    '<circle cx="12" cy="10.1" r=".38" fill="#2c4a5c"/>' +
+    '<circle cx="12" cy="12.1" r=".38" fill="#2c4a5c"/>' +
+    '<circle cx="12" cy="15.6" r=".42" fill="#2c4a5c"/>' +
+    '<circle cx="12" cy="17.6" r=".42" fill="#2c4a5c"/></svg>';
+  var JAN_SNOW_GLYPH = '<svg viewBox="0 0 20 20" width="100%" height="100%"><path d="M10 2.2v15.6M3.1 6.1l13.8 7.8M16.9 6.1L3.1 13.9" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/><circle cx="10" cy="10" r="1.15" fill="currentColor"/></svg>';
   /* Finished cranberry silhouette. Path data is the supplied vector, verbatim. */
   var SANTA_SVG = '<span class="sleigh-spark"></span><span class="sleigh-spark b"></span><span class="sleigh-spark c"></span>' +
     '<svg viewBox="0 0 1000 471.3" aria-hidden="true"><path fill="#8E1C24" d="M833.5 5.6c-4.7 5.2-7.1 12.7-7.1 23.5-.5 7.5 0 8.9 2.4 16.9 1.9 6.6 1.4 8-2.4 7.5-6.1-1.4-13.6-10.8-16.9-21.2-3.3-9.4-9.9-5.6-7.5 4.2a43 43 0 0 0 21.2 25.4c7.5 4.2 9.9 6.6 13.2 13.2 3.3 6.1 7.1 12.2 10.3 16 2.8 3.3 2.4 3.8-4.2 3.8a31 31 0 0 1-24.9-11.3c-5.2-6.1-7.5-7.5-9.4-5.6-3.8 3.8 5.2 16 16.5 21.2 7.5 4.2 11.3 4.7 24.5 4.7h9.9l7.5 2.8c4.2 1.9 10.3 3.8 13.6 4.7 21.6 7.1 27.3 9.4 31.5 15.5q5.6 7.9-3.8 2.4c-8-5.2-16-7.1-25.9-6.1-7.1.5-7.5.9-6.1 4.7a25 25 0 0 0 24.5 18.8c4.7 0 4.7 0 3.3 3.8a58 58 0 0 0-5.2 25.4 61 61 0 0 1-3.8 23c-5.6 13.2-19.8 23-42.3 28.2-15.5 3.8-18.8 3.8-44.7 3.8-21.6 0-24.5 0-33.4 1.9-4.2.5-15.1 4.2-19.3 6.1-8.9 4.2-23.5-3.8-32.5-17.4-2.8-4.7-3.3-4.7-4.2-3.3-2.4 2.4-2.8 12.2-.9 17.4.9 3.3.5 3.8-1.4 2.4-2.8-1.9-2.8 0-.9 4.2 1.4 3.3 4.7 6.6 8 8.5 4.2 2.4 3.8 2.8-3.8 3.8-32 3.3-64.9 3.8-95.5.9-5.2-.5-7.5-.5-17.4-1.9-6.6-.9-20.7-2.8-25.9-3.8-6.6-1.4-17.4-3.3-19.3-3.8-.9 0-3.3-.9-5.2-.9-16-3.8-43.7-11.8-60.2-17.4-1.4-.5-4.7-1.9-7.5-2.8-3.3-.9-8-2.8-10.8-3.8-6.6-2.4-21.6-7.5-23.5-8-9.9-2.4-16-3.8-21.2-4.7-7.5-1.4-7.5-1.4-6.6-3.3 1.4-4.2-2.4-6.1-9.9-6.1-6.6.5-9.9 1.9-17.4 6.6-.9.5-.9.5-1.4-.5-4.7-7.5-19.8-6.6-23 1.9-.9 2.4 0 2.4-13.2 3.8-14.1 1.4-13.2 1.4-19.3.5-7.1-1.9-8.5-2.4-9.9-5.6-1.9-3.3-1.4-3.8.5-3.8 3.3 0 1.9-5.2-2.8-10.8-3.8-3.8-3.8-3.8-1.9-5.6 3.3-4.2-1.4-11.8-10.3-16-5.6-2.8-6.6-4.2-3.8-5.2 6.1-1.9 7.1-6.6 1.4-8.9q-4-2.2-.5-3.8c7.5-2.4 7.5-8 .5-10.3-6.1-1.9-8-4.2-6.6-7.1.9-2.8.5-5.2-2.4-8l-.9-1.4 1.9-2.4c3.8-3.8 3.8-6.6.5-11.3-.9-1.4-2.4-3.3-2.8-4.2-1.4-4.2-4.2-5.6-10.3-5.2l-4.2.5-1.9-1.4a63 63 0 0 0-49.4-14.1c-11.8 2.8-19.3 7.5-31 18.8-8 8-12.2 11.8-13.6 11.8q-.7 0-2.8-2.4c-8-8.5-22.1-2.8-22.1 8.9-.5 14.1 20.7 18.8 24.9 6.1l.9-2.8 6.6.5c7.1 0 9.9-.5 14.6-2.8 3.8-1.9 5.2-.5 6.6 5.2.9 4.2 1.4 5.2 2.8 7.5 1.9 2.4 1.9 2.8-.5 5.2-4.2 5.2-1.9 13.6 4.2 16.5 1.9 1.4 2.4 1.9.9 3.3-.9 1.4-4.2 3.8-6.1 4.2-5.6 1.9-2.4 12.2 3.8 12.2q2.2.1-1.9 3.8a68 68 0 0 0-15.1 57.4l.9 5.6-1.9 1.9c-1.9 1.9-2.4 1.9-2.4 0-.9-3.8-8.5-5.6-10.3-2.4-.9 1.4-2.4 28.2-2.4 40.5 0 4.2-.5 4.7-5.6 1.4-48.9-30.6-70.6-41.4-99.7-48.4-36.7-9.4-64.9-7.1-77.1 6.6C.6 258.4 8.1 280 24.6 280c8.5 0 15.1-7.5 11.8-13.6-2.4-4.2-8.5-4.2-10.3.5-.5 1.4-.9 1.9-2.4.9-2.4-1.4-3.3-7.1-1.4-9.9 5.2-8.5 19.3-5.2 26.8 7.1 7.5 11.3 11.3 23.5 17.4 54.6.9 5.6 2.4 10.8 2.4 11.8s.9 4.7 1.9 8c8 34.8 26.8 58.8 53.2 67.3 5.6 2.4 4.2 2.4-8.5 2.8-11.8 0-11.8.5-12.7 1.4-2.4 2.4-2.4 5.6.5 7.5 1.4.9 1.4.9 13.6.5 15.1-.9 14.1-.9 12.7 3.3a67 67 0 0 1-29.6 33.9c-6.6 2.4-38.1 3.3-42.3.9-6.6-3.3-8.5-10.8-3.8-13.2 2.4-1.4 3.3-.9 5.6.9 2.8 3.8 6.1 2.8 6.6-1.9.5-8-10.3-12.2-18.8-6.6-9.4 6.1-10.3 18.3-1.9 26.3 8 7.1 15.1 8.5 50.8 7.1 8.5-.5 22.6-.5 30.6-.9s21.2-.5 29.2-.9c7.5-.5 20.2-.5 28.7-.9 8-.5 19.8-.5 26.8-.9s19.3-.5 27.3-.9l54.6-1.9c6.6-.5 18.3-.5 25.9-.9 7.1-.5 18.8-.5 25.4-.9s18.3-.5 26.3-.9c85.1-2.8 96-3.8 113.8-8.9 35.7-10.8 59.3-39 59.3-71.5 0-21.6-9.4-36.7-25.9-42.3-21.2-7.1-41.9 13.2-33.4 32.5 5.2 11.3 21.6 13.6 26.3 3.8 4.2-8.9-6.6-16.5-13.2-9.4q-4.2 4.1-4.2-3.8c0-13.2 17.9-17.9 28.7-7.5 2.8 2.4 6.1 8 7.5 12.2 9.9 32-15.5 66.8-55.5 74.8-6.6 1.4-7.1.9-3.8-2.8 11.8-13.2 6.1-33.4-9.4-34.8-9.4-.5-16.9 8.5-11.3 14.1 2.8 2.4 6.1 1.9 5.6-1.4-.9-5.2 6.6-6.6 9.9-2.4 5.6 6.6 2.4 18.3-6.6 23-10.8 5.6-24.9-1.9-39-20.7-4.7-5.6-4.7-6.1-.5-7.1a53 53 0 0 0 47.1-55.1c-.5-10.8-3.3-18.8-12.7-35.7-7.5-13.6-9.9-21.6-8-29.6 3.3-11.3 16.5-16.5 23-8.9 2.4 3.3 2.4 7.1-.5 5.6-4.2-2.4-8.9-.9-10.8 3.3-4.2 9.9 9.9 18.3 19.8 11.3 11.8-8.5 8.5-27.8-5.6-34.8-23-11.3-48.4 10.3-44.7 38.1 1.4 11.3 1.4 14.1 1.4 18.3-.9 12.7-8 24-19.3 30.6-5.2 2.8-9.4 2.8-6.6.5a15 15 0 0 0 2.4-5.6s.9-1.4 1.9-2.4c10.3-12.2 6.6-29.2-6.1-26.8-4.7.9-5.6.9-5.2-.5 1.4-8.9 0-14.6-5.2-17.9-1.9-1.4-2.4-1.9-2.4-2.4.5-.9.5-2.4.9-4.2 2.4-9.9-5.2-19.3-17.4-22.1-7.5-2.4-10.8-1.9-25.9.5-7.1.9-8.9 0-7.1-3.8 2.4-4.2.5-8.5-4.2-11.3-2.4-1.9-1.9-1.9 8.5-1.9 14.1-.5 19.3-1.9 36.7-8.9 1.4-.5 1.4-.5 3.3 1.4 7.1 6.1 19.8.5 20.7-8.9.5-3.3 0-2.8 7.5-1.4 12.2 1.9 23.5-5.6 23.5-16.5 0-1.4.5-2.8.5-3.3 1.9-.9 22.1 4.7 38.1 10.8 4.7 1.9 14.1 5.2 16 5.6.5 0 4.2 1.4 8 2.8s9.4 3.3 12.7 4.2 7.5 2.4 9.9 2.8c13.6 4.7 32 8.9 48.4 12.2 8 1.9 25.4 4.7 33.4 5.6 8.9.9 11.3 1.4 16.5 1.9 2.8.5 6.6.5 8 .9a516 516 0 0 0 104.9-3.3q3 0 .9 2.8c-5.6 7.1-7.5 17.9-6.1 34.3 1.4 15.1-11.3 27.8-28.2 27.8-6.6 0-8.9 2.8-11.3 12.2-5.2 20.2-16.9 39-28.2 44.2-6.6 3.3-8 5.6-6.6 8.9.9 1.9 0 2.8-3.8 3.3q-5.5.8-7.5 3.8c-4.7 7.1-4.7 24.5 0 25.4 2.4.5 11.8-6.1 19.3-12.7 2.8-2.4 4.7-3.8 6.6-4.7 3.8-.9 6.6-3.8 9.9-9.9a315 315 0 0 1 25.4-35.7c8.5-8.9 17.9-12.7 34.3-14.6 25.9-2.8 42.3-11.8 55-28.7 1.9-2.4 3.8-5.2 5.2-6.6l1.9-1.9 3.8-.5c4.7 0 11.8.5 22.6 1.9 16.9 2.4 19.8 2.4 29.2 2.4 13.6 0 27.3-1.9 38.1-6.1 1.4-.5 3.3-.9 3.8-1.4.5 0 1.9.9 3.3 2.4 2.8 3.3 5.2 3.8 10.3 3.8s18.8-2.8 26.8-5.6a87 87 0 0 1 15.5-4.2c3.3 0 3.8 3.3 1.4 8-4.2 8.5-15.5 21.2-19.3 22.1-4.7 1.4-7.1 3.3-6.1 6.6 0 2.4-.5 3.3-3.8 3.8-6.6.5-9.4 5.6-8.9 16.9.5 5.6.9 7.5 2.8 7.5 2.4 0 12.2-6.6 16.5-10.8.9-1.4 2.4-2.4 2.8-2.4q4.2.2 11.3-12.2c4.2-7.5 6.1-10.8 16-23.5 10.3-13.6 11.8-18.3 7.5-23-1.4-1.9-.9-2.8 2.4-3.8s3.8-.9 5.6 0c4.7 4.2-3.8 32.5-11.3 36.7-3.3 1.9-4.7 5.2-3.3 8 .9 1.9 0 2.4-3.3 3.8-3.3.9-4.7 2.4-5.6 5.6-1.9 5.6-.5 18.3 2.4 19.3 1.9.5 11.3-7.5 15.5-13.2.9-.9 2.8-2.8 4.2-3.8 4.2-2.8 5.6-5.2 7.1-13.6 2.4-10.3 4.7-18.3 9.9-32.5 5.2-14.6 5.2-14.6 5.2-19.3q.1-17.8-23-13.6c-14.6 2.8-24.9 3.3-24.5 1.4 0-.9 2.4-7.1 3.3-8.9a32 32 0 0 0 1.9-10.3c0-3.8 0-4.2 1.4-5.2.9-.9.9-.9 1.4-8 .5-12.7-.9-20.2-7.5-39.5-5.6-15.1-5.2-16.9.9-18.8 1.4-.5 5.6-1.4 8.5-2.4q9.3-2.9 13.6-1.4c5.6 2.4 13.6-.5 13.6-4.7 0-.9.5-1.4 1.9-2.4 3.8-1.9 6.6-8 5.2-12.7-.9-3.3-2.4-4.2-7.5-5.2a59 59 0 0 1-20.2-6.6c-1.9-.5-4.2-2.8-7.5-6.1-5.6-5.6-9.9-8-16.5-9.9-4.2-.9-4.2-1.4-2.4-4.2 3.3-4.7 7.1-6.6 17.4-10.3 12.7-3.8 20.2-9.4 24.5-17.4 2.8-6.6 2.8-10.3 0-12.2-1.9-.9-3.3 0-5.2 4.7a29 29 0 0 1-13.6 15.1c-5.6 2.8-6.6 1.9-3.8-3.8 5.2-10.3 5.6-21.2.9-24-3.8-1.4-4.7.5-5.2 8 0 11.8-6.1 21.6-16.5 26.8-3.3 1.4-3.8 1.4-4.7-3.3a35 35 0 0 0-2.4-6.6c-6.6-16-5.2-24 4.7-34.8 7.5-8 10.3-12.7 10.8-17.4.5-5.6-3.8-6.1-7.1-.5-5.6 9.9-7.1 12.2-10.3 14.1q-7.7 5-7.5-9.9c0-5.2 0-6.1 4.2-16.9 1.9-4.7.5-8-2.4-7.5-4.7 1.4-9.4 12.2-9.9 24.5 0 8.9-.5 9.4-4.2 6.1a22 22 0 0 1-6.1-8c-1.9-4.2-2.8-5.2-4.2-5.2-2.4 0-2.8.9-2.8 3.8q0 8.2 12.7 19.3c4.7 3.8 6.6 6.6 7.5 12.2.9 7.1 1.4 9.4 2.8 14.1.9 2.8 2.4 6.6 2.8 8.9 1.9 5.2 2.4 10.3.5 13.6-1.4 2.8-1.9 2.8-6.6 0a47 47 0 0 0-9.9-5.2c-3.8-1.9-7.5-3.3-8.5-4.2-8.9-5.6-12.7-15.5-9.9-26.8q2.2-8.4-1.9-8.5c-5.6 0-8.9 12.7-6.1 23.5 1.9 7.1 1.4 7.5-5.2 5.6A45 45 0 0 1 847.7 68c-.5-.9-.5-3.8-.5-6.1 0-8.5 1.9-12.7 10.3-22.1 8-8.5 11.3-14.6 9.9-16.9-2.4-3.3-5.2-1.9-9.9 3.8-9.9 12.7-13.6 16.5-16 15.5-7.1-1.4-8.5-15.5-3.3-28.7C841 5 838.2.8 833.5 6zm-381 368.3a48 48 0 0 1-17.4 19.8c-3.3 1.9-5.2 1.9-4.7.9l5.2-4.2c6.6-5.2 9.9-9.4 16.5-19.8 1.4-2.4 1.4 0 .5 3.3zm-58.8 37.6c.9 2.8-23 20.7-37.6 27.3-3.8 1.9-3.3 1.9-3.8-3.8a24 24 0 0 0-8.9-18.8c-3.8-3.8-3.8-3.8 7.5-4.2 29.2-1.4 42.3-1.9 42.8-.5m17.4 8.9c17.4 18.3 16 16.9 16 18.8 0 2.4-.9 4.2-1.9 4.7-2.4.9-68.2 3.8-69.1 2.8-.5-.5.9-1.4 7.1-4.7a126 126 0 0 0 34.3-24.5c2.8-2.8 5.2-5.2 5.6-5.2zm-82.8-5.6c14.6 7.1 20.7 20.2 13.2 28.2-3.8 3.3-8.5 3.8-10.8.5-1.4-1.9-.9-4.7.9-4.7 2.8 0 3.3-2.4 1.4-4.2-5.2-6.1-14.1 3.8-9.9 11.3 1.9 3.3 7.5 2.8-48.4 4.7-7.1.5-18.3.5-25.9.9-15.1.5-14.6.9-12.7-2.8 2.8-5.6-.5-12.2-6.1-12.2-2.8 0-4.7 1.4-5.6 3.3 0 1.4 1.4 2.8 2.4 2.8 2.8 0 3.3 3.3.9 5.6-2.4 1.9-6.6 1.9-9.4-.5-7.5-5.6-4.7-18.8 5.6-27.8 5.6-4.2 5.6-4.2 20.2-4.7 7.1-.5 21.2-.5 31.5-.9 52.2-1.4 48.9-1.4 52.7.5m-112.9 1.9c0 .5-.9 1.4-1.9 2.8-5.6 6.6-8.5 14.1-7.5 20.7 0 3.8 0 3.8-5.6.9-4.2-1.9-7.1-3.3-18.3-6.6-10.3-3.3-28.2-14.6-25.9-16.5l22.6-.9c12.2-.5 22.6-.5 22.6-.9.5-.5 13.6 0 14.1.5zm-65.9 4.7a78 78 0 0 0 18.3 13.6c3.3 1.4 2.8 1.9-4.2 3.8-5.6 1.9-10.3 3.8-19.8 8.5-13.6 6.6-24 8.9-20.7 4.7l6.1-8q16.3-23.4 19.3-23.5s.9.5.9.9zM435 442.1q2 1.4-.9 1.4-3 .1-2.4-1.9c.5-.5 1.9-.5 3.3.5m-248.4.5a55 55 0 0 1 16.9 7.5c4.2 2.8 3.8 2.8-18.3 3.8-46.1 1.4-42.8 1.4-41.9.5.5-.9 15.1-8 19.8-9.4a48 48 0 0 1 23.5-2.4m-69-330.7c-4.2 1.9-8 8-9.9 15.1-.9 4.7-1.4 4.7-3.8 0-6.6-13.2-15.5-16.9-22.1-9.9-6.1 7.5-2.8 15.1 7.1 18.3 5.2 1.9 4.7 2.4-5.2 3.3-3.3.5-7.5.9-8.9 1.4-6.6.5-6.1 0-4.7 9.9.5 6.6 1.4 8 2.8 7.5 1.9 0 2.4.9 2.8 7.1.5 6.1.5 6.1-.5 8.5l-1.9 5.6c-1.4 4.2-1.9 4.2-3.8 1.4-6.6-12.7-14.6-16.9-20.7-11.3-7.1 6.6-4.7 16 5.2 18.8 6.1 1.4 6.1 1.9-.5 2.8-2.8.5-6.1.9-7.5 1.4-1.4 0-4.2.5-6.6.9-5.6.9-5.6.5-4.2 8.9 1.4 8.9 1.4 9.4 3.3 9.4 2.4 0 2.8.5 3.3 4.7.5 1.9.9 5.6 1.4 8l.9 4.7 9.9.5c5.2 0 11.3.5 13.6.9 8.9.9 9.4.9 9.4.5.5-.5-.9-9.4-3.3-22.1-2.8-15.1-3.3-17.9-2.8-18.3 0-.5 1.4-.5 2.8-.5l2.8-.5.9 7.5c5.2 31.5 6.1 34.8 7.1 35.7q1 .8 1.9.9c1.4 0 18.8 5.2 26.8 8 7.1 2.8 6.6 3.8 6.6-8 0-9.4-.5-14.6-1.4-20.7-.9-4.2-.9-4.2-3.8-4.2-3.3 0-3.8-.5-4.2-3.8 0-2.4 0-2.8.9-3.8l.9-1.4-.9-6.6c-1.9-11.3-1.4-10.3-8.5-9.4-1.9.5-3.3.5-3.3 0-.9-.5 0-.9 4.2-1.4 4.7-.9 4.7 0 3.3-10.3l-1.9-16.5c-.5-4.7-.9-9.9-1.4-12.2-.5-4.7-.5-4.7 2.8-4.7 2.8-.5 2.8-.9 3.8 8.5.5 4.2 1.4 8.9 1.4 10.8.5 2.4.9 8 1.4 12.7.9 7.5 1.4 12.7 2.4 19.8 0 2.8 1.4 3.8 1.9 2.4.5-1.9.9-1.9 11.8-1.9 9.9 0 10.8 0 8.5-1.9-4.2-2.8-5.6-9.9-3.3-14.1 1.4-2.8 5.6-6.6 7.5-6.6s1.9-.9 1.4-8.5c-.9-7.5-.9-8 .5-8 2.4 0 2.8-.9 1.9-9.4-.5-4.2-.9-8-1.4-8 0-.5-2.8-.5-6.1 0-20.2 1.9-20.2 1.9-15.1-1.4 3.8-2.4 7.1-5.6 8-8.5 2.4-7.5-6.6-16-13.6-12.2zm4.7 9.4c2.4 2.4-.5 7.1-5.6 9.9-5.2 3.3-6.1 2.4-3.8-3.3 3.3-5.6 7.1-8.5 9.4-6.6m-27.8 3.8c3.8 2.8 7.5 8 6.6 8.9-.9 1.4-9.9-1.9-11.8-4.7-3.8-4.2.9-7.5 5.2-4.2m-6.6 50.8c1.9 2.4-.5 5.2-5.6 8-4.2 2.4-5.6.9-3.3-3.8 2.8-6.1 7.1-8 8.9-4.2m-27.3 1.9c1.9 1.4 6.1 6.6 6.1 7.1 0 2.4-9.9-.5-12.2-3.3-3.8-4.2 1.4-7.5 6.1-3.8m81.5-8c-4.7 1.9-7.5 9.4-5.2 14.1.9 2.4 4.2 5.2 8 6.6 4.7 2.4 3.8 2.4-10.3 2.4-9.9-.5-12.7-.5-13.2 0 0 .5-.5 4.7-.5 9.9v8.9l17.4.5h18.3c.5-.5.5-2.8.5-8.9 0-9.4 0-9.4 3.8-8.5h2.8v8.9c0 7.1 0 8.5.5 8.9 1.4.5 33.4.9 33.9.5.5-.9.9-17.4.5-18.3-.5-.5-5.2-.5-12.7-.9-13.6-.5-14.1-.5-9.4-2.8 9.4-4.7 12.2-12.7 6.1-18.8-6.1-5.6-14.1-2.4-19.3 8.5-2.4 5.6-2.8 5.6-3.3 5.6l-1.4-2.8c-3.8-10.8-10.3-16-16.5-13.6zm8.5 11.3c3.8 3.8 6.1 9.4 3.3 8.5-7.1-1.9-11.8-7.1-8.9-9.9q2.1-2.8 5.6 1.4m25.9-1.4c2.4 1.9 0 6.1-5.2 8.5-6.6 3.3-7.5 2.4-3.8-3.3 3.3-5.2 6.6-7.5 8.9-5.2zm-51.4 34.8c-.9.9-.9 30.1-.5 30.6s4.7 2.8 9.9 5.2c4.7 2.8 11.8 6.1 14.6 8 3.3 1.4 6.1 2.8 6.1 2.4.9-.5 1.9-45.2.9-45.6-.5-.5-31-.9-31-.5zm38.6.9c-.5.9-1.4 28.7-1.4 40.5v9.4l2.4 1.9a263 263 0 0 0 27.3 16.9c.9.5.5 2.4 1.4-22.6.5-9.4.5-23 .9-30.6.5-11.3.5-14.6 0-15.1-.9-.9-30.6-1.4-30.6-.5z"/></svg>';
@@ -23545,13 +23564,25 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       phone.insertBefore(fx, phone.firstChild);
     }
     fx.setAttribute("data-kind", kind);
-    var h = "", n = 36;
+    var jan = kind === "snow-jan";
+    var h = "", n = jan ? 9 : 36;
     for (var i = 0; i < n; i++) {
-      var m = fallSchedule(i);
-      h += '<span class="season-fx-p" style="left:' + m.left + "%;width:" + m.size + "px;height:" + m.size + "px;--fx-dur:" + m.dur + "s;--fx-delay:" + m.delay + "s;--fx-sway:" + m.sway + "px;--fx-spin:" + m.spin + 'deg;--fx-top:' + ((i * 11) % 80) + '%">' + SEASON_FX_GLYPHS[kind](i) + "</span>";
+      var m = jan ? janFallSchedule(i, n) : fallSchedule(i);
+      var glyph = jan ? JAN_SNOW_GLYPH : SEASON_FX_GLYPHS[kind](i);
+      h += '<span class="season-fx-p" style="left:' + m.left + "%;width:" + m.size + "px;height:" + m.size + "px;--fx-dur:" + m.dur + "s;--fx-delay:" + m.delay + "s;--fx-sway:" + m.sway + "px;--fx-spin:" + m.spin + 'deg;--fx-top:' + ((i * 11) % 80) + '%">' + glyph + "</span>";
     }
     fx.innerHTML = h;
-    seasonFxClock(fx);
+    if (!jan) seasonFxClock(fx);
+  }
+  function janFallSchedule(i, n) {
+    return {
+      dur: (12.4 + (i % 5) * 0.7).toFixed(2),
+      delay: (-(i * 1.35)).toFixed(2),
+      sway: (i % 2 ? 1 : -1) * (10 + (i * 3) % 10),
+      spin: (i % 3 ? 1 : -1) * (80 + (i * 19) % 70),
+      size: 14 + (i * 3) % 5,
+      left: Math.round((i + 0.5) * 100 / n + ((i * 5) % 4) - 2)
+    };
   }
   /* One clock for every falling season (leaves, snow, and anything added later).
    * Normal speed, then a slower fall, then the pieces fade and the loop stops.
@@ -23743,24 +23774,38 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     if (!phone) return;
     /* Seasonal background tint follows the viewed month on every tab; the strip stays on Budget. */
     var sAll = seasonNow();
-    var on = sAll === "nov" || sAll === "dec";
+    var jan = sAll === "jan";
+    var on = sAll === "nov" || sAll === "dec" || jan;
     if (document.body) {
       document.body.classList.toggle("season-bg", on);
       document.body.classList.toggle("season-dec", sAll === "dec");
+      document.body.classList.toggle("season-jan", jan);
+      document.body.classList.remove("season-jan-a", "season-jan-b");
     }
     document.documentElement.classList.toggle("season-bg", on);
     document.documentElement.classList.toggle("season-dec", sAll === "dec");
-    seasonFx(phone, sAll === "nov" ? "leaves" : sAll === "dec" ? "snow" : "");
+    document.documentElement.classList.toggle("season-jan", jan);
+    document.documentElement.classList.remove("season-jan-a", "season-jan-b");
+    seasonFx(phone, sAll === "nov" ? "leaves" : sAll === "dec" ? "snow" : jan ? "snow-jan" : "");
     if (sAll === "dec") seasonSantaArm(phone); else seasonSantaStop();
-    /* November and December seasonal stay on that one palette even if Night or the system is dark. */
-    /* Seasonal December/November stays on its light palette. Night keeps its own dark bar, and the white flake. */
+    /* November, December, and January Seasonal stay on that one palette even if Night or the system is dark. */
+    /* Seasonal stays on its one palette. Night keeps its own dark bar, and the white flake. */
     var nightOn = (state && state.theme === "dark") ? true : (on ? false : isNightNow());
     if (document.body) document.body.classList.toggle("night", nightOn);
     document.documentElement.classList.toggle("night", nightOn);
     var s = state.tab === "budget" ? sAll : "";
     phone.classList.toggle("season-nov", s === "nov");
     phone.classList.toggle("season-dec", s === "dec");
+    phone.classList.toggle("season-jan", jan);
+    phone.classList.remove("season-jan-a", "season-jan-b");
+    function dropSeasonBit(sel) {
+      var el = document.querySelector(sel);
+      if (el && el.parentNode) el.parentNode.removeChild(el);
+    }
     if (s === "nov" || s === "dec") {
+      dropSeasonBit("#month-bar .season-crane");
+      dropSeasonBit("#month-bar .season-snowman");
+      dropSeasonBit("#month-bar .season-spark");
       var h1 = document.querySelector("#month-bar .month-jump");
       if (h1) {
         var hat = h1.querySelector(".season-hat");
@@ -23768,11 +23813,19 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
         if (s === "nov") { if (sprig) sprig.parentNode.removeChild(sprig); if (!hat) h1.insertAdjacentHTML("afterbegin", HAT_SVG); }
         else { if (hat) hat.parentNode.removeChild(hat); if (!sprig) h1.insertAdjacentHTML("afterbegin", '<span class="season-sprig" aria-hidden="true">' + HOLLY_SVG + "</span>"); }
       }
+    } else if (jan) {
+      dropSeasonBit("#month-bar .season-hat");
+      dropSeasonBit("#month-bar .season-sprig");
+      dropSeasonBit("#month-bar .season-crane");
+      dropSeasonBit("#month-bar .season-spark");
+      var title = document.querySelector("#month-bar .month-jump") || document.querySelector("#month-bar h1");
+      if (title && !title.querySelector(".season-snowman")) title.insertAdjacentHTML("afterbegin", JAN_SNOWMAN_SVG);
     } else {
-      var oldHat = document.querySelector("#month-bar .season-hat");
-      if (oldHat) oldHat.parentNode.removeChild(oldHat);
-      var oldSprig = document.querySelector("#month-bar .season-sprig");
-      if (oldSprig) oldSprig.parentNode.removeChild(oldSprig);
+      dropSeasonBit("#month-bar .season-hat");
+      dropSeasonBit("#month-bar .season-sprig");
+      dropSeasonBit("#month-bar .season-crane");
+      dropSeasonBit("#month-bar .season-snowman");
+      dropSeasonBit("#month-bar .season-spark");
     }
     /* Lights ride the Budget month bar only. Snow still falls on every tab. */
     seasonLights(phone, s === "dec");
