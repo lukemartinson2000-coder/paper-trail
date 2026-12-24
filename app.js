@@ -2943,6 +2943,7 @@
       ">" + esc(ANNUAL_REVIEW_NAME) + "</button>" +
       "</div>" +
       '<div class="stats-vault-row"><button class="stats-vault" type="button" data-act="stats-door" data-door="vault">Vault</button></div>' +
+      '<div class="stats-friends-row"><button class="stats-friends" type="button" data-act="open-friends">Friends & Trips</button></div>' +
       (active === "dash" ? dashWrapDoorHtml() : "") +
       (inReview && active !== "review" ? '<button type="button" class="ar-back" data-act="stats-door" data-door="review">‹ ' + esc(ANNUAL_REVIEW_NAME) + "</button>" : "") +
       "</div>";
@@ -4247,6 +4248,13 @@
   function renderMonthBar() {
     var el = document.getElementById("month-bar");
     el.className = "month-bar";
+    if (state.tab === "friends") {
+      el.innerHTML =
+        '<button class="text-btn" type="button" data-act="friends-back">Back</button>' +
+        "<h1>Friends & Trips</h1>" +
+        '<button class="icon-btn" type="button" data-act="open-profile" aria-label="Profile">⚙</button>';
+      return;
+    }
     if (state.tab === "stats" && state.statsDoor !== "vault") {
       el.className = "month-bar stats-bar";
       el.innerHTML = statsMonthBarHtml();
@@ -4297,7 +4305,7 @@
       '<button class="icon-btn" type="button" data-act="next-month" aria-label="Next month">›</button>' +
       budgetTools +
       (state.tab === "budget"
-        ? '<div class="bar-menu"><button class="icon-btn" type="button" data-act="bar-menu" aria-label="Settings" aria-haspopup="menu" aria-expanded="false" aria-controls="budget-menu"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button><div class="bar-menu-pop" id="budget-menu" hidden role="menu" aria-label="Settings"><button type="button" role="menuitem" data-act="open-recurring">Recurring</button><button type="button" role="menuitem" data-act="open-profile">Profile and settings</button><button type="button" role="menuitem" data-act="open-about">About and privacy</button><button type="button" role="menuitem" data-act="menu-display" aria-expanded="false" aria-controls="menu-display">Display</button><div class="bar-menu-display" id="menu-display" hidden><button type="button" role="menuitem" data-act="set-theme" data-theme="auto">Auto</button><button type="button" role="menuitem" data-act="set-theme" data-theme="light">Light</button><button type="button" role="menuitem" data-act="set-theme" data-theme="dark">Night</button><button type="button" role="menuitem" data-act="set-theme" data-theme="seasonal"' + (isPremium() ? "" : " disabled") + ">Seasonal" + (isPremium() ? "" : " (Premium)") + "</button></div></div></div>"
+        ? '<div class="bar-menu"><button class="icon-btn" type="button" data-act="bar-menu" aria-label="Settings" aria-haspopup="menu" aria-expanded="false" aria-controls="budget-menu"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button><div class="bar-menu-pop" id="budget-menu" hidden role="menu" aria-label="Settings"><button type="button" role="menuitem" data-act="open-recurring">Recurring</button><button type="button" role="menuitem" data-act="open-friends">Friends & Trips</button><button type="button" role="menuitem" data-act="open-profile">Profile and settings</button><button type="button" role="menuitem" data-act="open-about">About and privacy</button><button type="button" role="menuitem" data-act="menu-display" aria-expanded="false" aria-controls="menu-display">Display</button><div class="bar-menu-display" id="menu-display" hidden><button type="button" role="menuitem" data-act="set-theme" data-theme="auto">Auto</button><button type="button" role="menuitem" data-act="set-theme" data-theme="light">Light</button><button type="button" role="menuitem" data-act="set-theme" data-theme="dark">Night</button><button type="button" role="menuitem" data-act="set-theme" data-theme="seasonal"' + (isPremium() ? "" : " disabled") + ">Seasonal" + (isPremium() ? "" : " (Premium)") + "</button></div></div></div>"
         : '<button class="icon-btn" type="button" data-act="open-profile" aria-label="Profile">⚙</button>');
   }
 
@@ -22263,7 +22271,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   }
 
   /* V37.5.14 Profile › Data: Excel, PDF report, full backup / restore (all local) ---- */
-  var APP_VERSION = "37.5.199";
+  var APP_VERSION = "37.5.200";
   /* Feedback is a plain mailto: the user's own email app sends it; nothing is tracked or sent by the app. */
   function feedbackMailto() {
     var body = "What were you doing?\n\n\nWhat happened?\n\n\nWhat did you expect?\n\n";
@@ -23168,6 +23176,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   function paintKey() {
     return [
       state.tab,
+      state.tab === "friends" && state.circle ? [state.circle.pane, state.circle.tripPhase, state.circle.trip && state.circle.trip.splitMode].join(":") : "",
       state.statsDoor || "",
       state.vaultDocId || "",
       state.worthDetails ? "1" : "0",
@@ -23772,8 +23781,9 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   function applySeason() {
     var phone = document.getElementById("phone");
     if (!phone) return;
-    /* Seasonal background tint follows the viewed month on every tab; the strip stays on Budget. */
-    var sAll = seasonNow();
+    /* Seasonal background tint follows the viewed month on every tab; the strip stays on Budget.
+     * Friends & Trips stays plain in Light and Dark. Seasonal decorations stay off that preview. */
+    var sAll = state.tab === "friends" ? "" : seasonNow();
     var jan = sAll === "jan";
     var on = sAll === "nov" || sAll === "dec" || jan;
     if (document.body) {
@@ -23858,10 +23868,426 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   window.addEventListener("hashchange", function () {
     if (!state) return;
     var h = String(location.hash || "").replace(/^#/, "");
+    if (h === "friends" || h === "trips") {
+      openFriendsLink();
+      render();
+      return;
+    }
     if (h !== "calculators" && !CALC_CARD_IDS[h]) return;
     openCalculatorLink();
     render();
   });
+
+  /* Friends & Trips preview. Sample people and sample trip amounts only.
+   * Friends never see dollar amounts, income, transactions, or account totals. */
+  var FT_CHEERS = ["Way to go", "Keep rolling", "Proud of you"];
+  var FT_FRIENDS = [
+    { id: "alex", name: "Alex", goal: "Emergency Fund", pct: 82, pace: "On pace", streak: "4 months steady", mile: "Alex just crossed 80% on Emergency Fund." },
+    { id: "morgan", name: "Morgan", goal: "Travel fund", pct: 64, pace: "A bit ahead", streak: "2 months steady", mile: "" },
+    { id: "quinn", name: "Quinn", goal: "House fund", pct: 41, pace: "Catching up", streak: "6 months steady", mile: "Quinn has kept promises for 6 months steady." }
+  ];
+  var FT_PEOPLE = [
+    { id: "sam", name: "Sam" },
+    { id: "riley", name: "Riley" },
+    { id: "jordan", name: "Jordan" },
+    { id: "casey", name: "Casey" }
+  ];
+
+  function defaultCircle() {
+    return {
+      pane: "friends",
+      tripPhase: "during",
+      share: { goal: true, pace: true, streak: true },
+      cheers: { alex: 3, morgan: 1, quinn: 5 },
+      lastCheer: {},
+      trip: {
+        name: "North Shore Cabin Weekend",
+        splitMode: "even",
+        items: [
+          { id: "cabin", name: "Cabin stay", amount: 240, paidBy: "sam", excluded: [], shares: null },
+          { id: "food", name: "Groceries", amount: 80, paidBy: "riley", excluded: [], shares: null },
+          { id: "kayak", name: "Kayak rental", amount: 96, paidBy: "jordan", excluded: ["casey"], shares: null },
+          { id: "dinner", name: "Group dinner", amount: 120, paidBy: "casey", excluded: ["jordan"], shares: null }
+        ]
+      }
+    };
+  }
+
+  function ensureCircle() {
+    if (!state.circle || typeof state.circle !== "object") state.circle = defaultCircle();
+    var c = state.circle;
+    if (c.pane !== "trips") c.pane = "friends";
+    if (c.tripPhase !== "wrap") c.tripPhase = "during";
+    if (!c.share || typeof c.share !== "object") c.share = { goal: true, pace: true, streak: true };
+    if (!c.cheers || typeof c.cheers !== "object") c.cheers = { alex: 3, morgan: 1, quinn: 5 };
+    if (!c.lastCheer || typeof c.lastCheer !== "object") c.lastCheer = {};
+    if (!c.trip || typeof c.trip !== "object" || !Array.isArray(c.trip.items)) c.trip = defaultCircle().trip;
+    if (c.trip.splitMode !== "custom") c.trip.splitMode = "even";
+    return c;
+  }
+
+  function openFriendsLink() {
+    var h = String(location.hash || "").replace(/^#/, "");
+    if (h !== "friends" && h !== "trips") return;
+    ensureCircle();
+    state.tab = "friends";
+    state.circle.pane = h === "trips" ? "trips" : "friends";
+    try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {}
+  }
+
+  function ftPerson(id) {
+    for (var i = 0; i < FT_PEOPLE.length; i++) if (FT_PEOPLE[i].id === id) return FT_PEOPLE[i];
+    return { id: id, name: id };
+  }
+
+  function ftIncluded(item) {
+    var excluded = item.excluded || [];
+    return FT_PEOPLE.filter(function (p) { return excluded.indexOf(p.id) < 0; });
+  }
+
+  function ftEvenShares(item) {
+    var people = ftIncluded(item);
+    var n = people.length || 1;
+    var shares = {};
+    var left = 100;
+    people.forEach(function (p, i) {
+      var pct = i === people.length - 1 ? left : Math.floor(100 / n);
+      shares[p.id] = pct;
+      left -= pct;
+    });
+    return shares;
+  }
+
+  function ftItemShares(item, splitMode) {
+    if (splitMode === "custom" && item.shares) {
+      var people = ftIncluded(item);
+      var shares = {};
+      var sum = 0;
+      people.forEach(function (p) {
+        var pct = Math.max(0, Math.round(Number(item.shares[p.id]) || 0));
+        shares[p.id] = pct;
+        sum += pct;
+      });
+      if (sum === 100) return shares;
+    }
+    return ftEvenShares(item);
+  }
+
+  function ftShareLabel(item, splitMode) {
+    var shares = ftItemShares(item, splitMode);
+    return ftIncluded(item).map(function (p) {
+      return p.name + " " + shares[p.id] + "%";
+    }).join(" · ");
+  }
+
+  function tripSettlement(trip) {
+    var nets = {};
+    FT_PEOPLE.forEach(function (p) { nets[p.id] = 0; });
+    (trip.items || []).forEach(function (item) {
+      var amount = Math.round((Number(item.amount) || 0) * 100);
+      var people = ftIncluded(item);
+      if (!people.length || amount <= 0) return;
+      var shares = ftItemShares(item, trip.splitMode);
+      var given = 0;
+      people.forEach(function (p, i) {
+        var cents;
+        if (trip.splitMode !== "custom") cents = i === people.length - 1 ? amount - given : Math.floor(amount / people.length);
+        else cents = i === people.length - 1 ? amount - given : Math.round(amount * (shares[p.id] || 0) / 100);
+        given += cents;
+        nets[p.id] -= cents;
+      });
+      if (nets[item.paidBy] != null) nets[item.paidBy] += amount;
+    });
+    var debtors = [];
+    var creditors = [];
+    FT_PEOPLE.forEach(function (p) {
+      var n = nets[p.id];
+      if (n < 0) debtors.push({ id: p.id, cents: -n });
+      else if (n > 0) creditors.push({ id: p.id, cents: n });
+    });
+    var transfers = [];
+    var di = 0, ci = 0;
+    while (di < debtors.length && ci < creditors.length) {
+      var pay = Math.min(debtors[di].cents, creditors[ci].cents);
+      if (pay > 0) transfers.push({ from: debtors[di].id, to: creditors[ci].id, cents: pay });
+      debtors[di].cents -= pay;
+      creditors[ci].cents -= pay;
+      if (debtors[di].cents <= 0) di++;
+      if (creditors[ci].cents <= 0) ci++;
+    }
+    return { nets: nets, transfers: transfers };
+  }
+
+  function ftMoney(cents) {
+    return formatMoney((Number(cents) || 0) / 100, 2);
+  }
+
+  function renderFriendsTrips() {
+    var c = ensureCircle();
+    var html = '<div class="ft" id="friends-trips">' +
+      '<div class="ft-seg" role="tablist" aria-label="Friends and trips">' +
+      '<button type="button" role="tab" data-act="ft-pane" data-pane="friends"' + (c.pane === "friends" ? ' class="on" aria-selected="true"' : ' aria-selected="false"') + ">Friends</button>" +
+      '<button type="button" role="tab" data-act="ft-pane" data-pane="trips"' + (c.pane === "trips" ? ' class="on" aria-selected="true"' : ' aria-selected="false"') + ">Trips</button>" +
+      "</div>";
+    html += c.pane === "trips" ? renderTripsPane(c) : renderFriendsPane(c);
+    return html + "</div>";
+  }
+
+  function renderFriendsPane(c) {
+    var html = '<p class="ft-lead">Friends see progress, not money.</p>' +
+      '<p class="ft-note">Cheer each other on with goal progress, monthly pace, and kept promises. Dollar amounts stay private.</p>';
+    FT_FRIENDS.forEach(function (f) {
+      if (f.mile) html += '<p class="ft-mile">' + esc(f.mile) + "</p>";
+    });
+    FT_FRIENDS.forEach(function (f) {
+      html += '<article class="ft-card" data-friend="' + esc(f.id) + '"><p class="ft-kicker">' + esc(f.name) + "</p>";
+      if (c.share.goal) {
+        html += "<h3>" + esc(f.goal) + " — " + f.pct + "%</h3>" +
+          '<div class="ft-bar" aria-hidden="true"><i style="width:' + f.pct + '%"></i></div>';
+      } else {
+        html += "<h3>" + esc(f.name) + " is keeping at it</h3>";
+      }
+      if (c.share.pace) html += '<p class="ft-row"><span>Monthly pace</span><span>' + esc(f.pace) + "</span></p>";
+      if (c.share.streak) html += '<p class="ft-row"><span>Kept promises</span><span>' + esc(f.streak) + "</span></p>";
+      html += '<div class="ft-cheers">';
+      FT_CHEERS.forEach(function (phrase) {
+        html += '<button type="button" data-act="ft-cheer" data-friend="' + esc(f.id) + '" data-phrase="' + esc(phrase) + '">' + esc(phrase) + "</button>";
+      });
+      html += "</div>";
+      html += '<p class="ft-count">' + (Number(c.cheers[f.id]) || 0) + " cheers" +
+        (c.lastCheer[f.id] ? " · last: " + esc(c.lastCheer[f.id]) : "") + "</p></article>";
+    });
+    html += '<section class="ft-card ft-privacy" id="ft-privacy"><p class="ft-kicker">What Friends See</p>' +
+      "<h3>You choose the progress. Money stays locked.</h3>" +
+      ftShareToggle("goal", "Goal %", c.share.goal) +
+      ftShareToggle("pace", "Monthly pace", c.share.pace) +
+      ftShareToggle("streak", "Streaks", c.share.streak) +
+      ftLockedRow("Dollar amounts") +
+      ftLockedRow("Income") +
+      ftLockedRow("Transactions") +
+      ftLockedRow("Account balances") +
+      "</section>";
+    return html;
+  }
+
+  function ftShareToggle(key, label, on) {
+    return '<div class="ft-priv-row"><span>' + esc(label) + "</span>" +
+      '<button type="button" class="ft-toggle' + (on ? " on" : "") + '" data-act="ft-share" data-key="' + esc(key) + '" aria-pressed="' + (on ? "true" : "false") + '">' +
+      (on ? "On" : "Off") + "</button></div>";
+  }
+
+  function ftLockedRow(label) {
+    return '<div class="ft-priv-row"><span>' + esc(label) + '</span><span class="ft-lock">Always private</span></div>';
+  }
+
+  function renderTripsPane(c) {
+    var trip = c.trip;
+    var html = '<p class="ft-lead">' + esc(trip.name) + "</p>" +
+      '<p class="ft-note">During the trip, everyone sees who was in and the percent shares. Dollar settle-up waits until wrap-up.</p>' +
+      '<div class="ft-people">';
+    FT_PEOPLE.forEach(function (p) {
+      html += '<span class="ft-chip on">' + esc(p.name) + "</span>";
+    });
+    html += "</div>" +
+      '<div class="ft-seg" role="tablist" aria-label="Trip timing">' +
+      '<button type="button" data-act="ft-phase" data-phase="during"' + (c.tripPhase === "during" ? ' class="on"' : "") + ">During the trip</button>" +
+      '<button type="button" data-act="ft-phase" data-phase="wrap"' + (c.tripPhase === "wrap" ? ' class="on"' : "") + ">Wrap-up</button>" +
+      "</div>" +
+      '<div class="ft-seg" role="tablist" aria-label="Target split">' +
+      '<button type="button" data-act="ft-split" data-mode="even"' + (trip.splitMode === "even" ? ' class="on"' : "") + ">Even split</button>" +
+      '<button type="button" data-act="ft-split" data-mode="custom"' + (trip.splitMode === "custom" ? ' class="on"' : "") + ">Adjust split</button>" +
+      "</div>" +
+      '<section class="ft-card" id="ft-trip-items"><p class="ft-kicker">Logged together</p>';
+    (trip.items || []).forEach(function (item) {
+      html += '<div class="ft-item" data-item="' + esc(item.id) + '"><strong>' + esc(item.name) + "</strong>" +
+        '<p class="ft-share">Paid by ' + esc(ftPerson(item.paidBy).name) +
+        (c.tripPhase === "wrap" ? " · " + ftMoney(Math.round((Number(item.amount) || 0) * 100)) : "") +
+        "</p>" +
+        '<p class="ft-share">' + esc(ftShareLabel(item, trip.splitMode)) + "</p>" +
+        '<div class="ft-people">';
+      FT_PEOPLE.forEach(function (p) {
+        var out = (item.excluded || []).indexOf(p.id) >= 0;
+        html += '<button type="button" class="ft-chip' + (out ? " out" : " on") + '" data-act="ft-exclude" data-item="' + esc(item.id) + '" data-person="' + esc(p.id) + '" aria-pressed="' + (out ? "false" : "true") + '">' +
+          esc(p.name) + (out ? " skipped" : "") + "</button>";
+      });
+      html += "</div>";
+      if (trip.splitMode === "custom") {
+        var shares = ftItemShares(item, "custom");
+        ftIncluded(item).forEach(function (p) {
+          html += '<div class="ft-split-row"><span>' + esc(p.name) + "</span><span>" +
+            '<button type="button" data-act="ft-share-nudge" data-item="' + esc(item.id) + '" data-person="' + esc(p.id) + '" data-dir="-1" aria-label="Lower ' + esc(p.name) + ' share">−</button> ' +
+            shares[p.id] + "% " +
+            '<button type="button" data-act="ft-share-nudge" data-item="' + esc(item.id) + '" data-person="' + esc(p.id) + '" data-dir="1" aria-label="Raise ' + esc(p.name) + ' share">+</button>' +
+            "</span></div>";
+        });
+      }
+      html += "</div>";
+    });
+    html += "</section>" +
+      '<button type="button" class="ft-add" data-act="ft-add-open">Add a sample trip expense</button>';
+    if (c.tripPhase === "wrap") html += renderTripSettlement(trip);
+    else html += '<p class="ft-note">No running IOUs on this screen. Open Wrap-up when you are ready to settle.</p>';
+    return html;
+  }
+
+  function renderTripSettlement(trip) {
+    var settled = tripSettlement(trip);
+    var html = '<section class="ft-settle" id="ft-settlement"><p class="ft-kicker">Final Settlement</p>' +
+      "<h3>Who pays whom, only now</h3>";
+    if (!settled.transfers.length) html += '<p class="even">Everyone is even. Nothing to send.</p>';
+    settled.transfers.forEach(function (t) {
+      html += "<p>" + esc(ftPerson(t.from).name) + " pays " + esc(ftPerson(t.to).name) + " " + ftMoney(t.cents) + "</p>";
+    });
+    FT_PEOPLE.forEach(function (p) {
+      if (!settled.nets[p.id]) html += '<p class="even">' + esc(p.name) + " is even.</p>";
+    });
+    return html + "</section>";
+  }
+
+  function openTripExpenseSheet() {
+    var modal = document.getElementById("modal");
+    captureModalReturnScreenTop();
+    modal.hidden = false;
+    var opts = FT_PEOPLE.map(function (p) {
+      return '<option value="' + esc(p.id) + '">' + esc(p.name) + "</option>";
+    }).join("");
+    var chips = FT_PEOPLE.map(function (p) {
+      return '<button type="button" class="ft-chip on" data-act="ft-draft-in" data-person="' + esc(p.id) + '" aria-pressed="true">' + esc(p.name) + "</button>";
+    }).join("");
+    modal.innerHTML = '<div class="sheet" id="ft-expense-sheet"><div class="sheet-top"><h3>Add a sample trip expense</h3>' +
+      '<button type="button" class="sheet-x" data-act="close-modal" aria-label="Close">✕</button></div>' +
+      '<label class="ft-field">What was it<input id="ft-exp-name" type="text" value="Firewood" maxlength="40"></label>' +
+      '<label class="ft-field">Sample amount<input id="ft-exp-amount" type="text" inputmode="decimal" value="24.00"></label>' +
+      '<label class="ft-field">Who paid<select id="ft-exp-paid">' + opts + "</select></label>" +
+      '<p class="ft-note">Who was in</p><div class="ft-people" id="ft-draft-people">' + chips + "</div>" +
+      '<button type="button" class="ft-add" data-act="ft-add-save">Save sample expense</button></div>';
+  }
+
+  function handleFriendsAct(act, actEl) {
+    var c = ensureCircle();
+    if (act === "open-friends") {
+      state.tab = "friends";
+      c.pane = "friends";
+      saveState();
+      render();
+      return;
+    }
+    if (act === "friends-back") {
+      state.tab = "stats";
+      state.statsDoor = "dash";
+      saveState();
+      render();
+      return;
+    }
+    if (act === "ft-pane") {
+      c.pane = actEl.getAttribute("data-pane") === "trips" ? "trips" : "friends";
+      saveState();
+      render();
+      return;
+    }
+    if (act === "ft-cheer") {
+      var fid = actEl.getAttribute("data-friend");
+      var phrase = actEl.getAttribute("data-phrase") || FT_CHEERS[0];
+      c.cheers[fid] = (Number(c.cheers[fid]) || 0) + 1;
+      c.lastCheer[fid] = phrase;
+      saveState();
+      render();
+      return;
+    }
+    if (act === "ft-share") {
+      var key = actEl.getAttribute("data-key");
+      if (key === "goal" || key === "pace" || key === "streak") c.share[key] = !c.share[key];
+      saveState();
+      render();
+      return;
+    }
+    if (act === "ft-phase") {
+      c.tripPhase = actEl.getAttribute("data-phase") === "wrap" ? "wrap" : "during";
+      saveState();
+      render();
+      return;
+    }
+    if (act === "ft-split") {
+      c.trip.splitMode = actEl.getAttribute("data-mode") === "custom" ? "custom" : "even";
+      if (c.trip.splitMode === "custom") {
+        c.trip.items.forEach(function (item) { item.shares = ftEvenShares(item); });
+      }
+      saveState();
+      render();
+      return;
+    }
+    if (act === "ft-exclude") {
+      var itemId = actEl.getAttribute("data-item");
+      var person = actEl.getAttribute("data-person");
+      c.trip.items.forEach(function (item) {
+        if (item.id !== itemId) return;
+        var excluded = (item.excluded || []).slice();
+        var at = excluded.indexOf(person);
+        if (at >= 0) excluded.splice(at, 1);
+        else if (ftIncluded(item).length > 1) excluded.push(person);
+        item.excluded = excluded;
+        item.shares = ftEvenShares(item);
+      });
+      saveState();
+      render();
+      return;
+    }
+    if (act === "ft-share-nudge") {
+      var nudgeId = actEl.getAttribute("data-item");
+      var who = actEl.getAttribute("data-person");
+      var dir = Number(actEl.getAttribute("data-dir")) || 0;
+      c.trip.items.forEach(function (item) {
+        if (item.id !== nudgeId) return;
+        var shares = ftItemShares(item, "custom");
+        var people = ftIncluded(item);
+        if (people.length < 2) return;
+        var next = Math.max(0, Math.min(100, (shares[who] || 0) + dir * 5));
+        var delta = next - (shares[who] || 0);
+        if (!delta) return;
+        var other = people.filter(function (p) { return p.id !== who; })[0];
+        if ((shares[other.id] || 0) - delta < 0) return;
+        shares[who] = next;
+        shares[other.id] = (shares[other.id] || 0) - delta;
+        item.shares = shares;
+      });
+      saveState();
+      render();
+      return;
+    }
+    if (act === "ft-add-open") {
+      openTripExpenseSheet();
+      return;
+    }
+    if (act === "ft-draft-in") {
+      var on = actEl.getAttribute("aria-pressed") !== "true";
+      var stillOn = document.querySelectorAll('#ft-draft-people [aria-pressed="true"]').length;
+      if (!on && stillOn <= 1) return;
+      actEl.setAttribute("aria-pressed", on ? "true" : "false");
+      actEl.classList.toggle("on", on);
+      actEl.classList.toggle("out", !on);
+      return;
+    }
+    if (act === "ft-add-save") {
+      var nameEl = document.getElementById("ft-exp-name");
+      var amtEl = document.getElementById("ft-exp-amount");
+      var paidEl = document.getElementById("ft-exp-paid");
+      var name = String((nameEl && nameEl.value) || "Sample snack").trim() || "Sample snack";
+      var amount = Math.max(0, Math.round((parseFloat(String((amtEl && amtEl.value) || "0").replace(/[^0-9.]/g, "")) || 0) * 100) / 100);
+      var paidBy = (paidEl && paidEl.value) || "sam";
+      var excluded = [];
+      [].forEach.call(document.querySelectorAll("#ft-draft-people [data-person]"), function (btn) {
+        if (btn.getAttribute("aria-pressed") !== "true") excluded.push(btn.getAttribute("data-person"));
+      });
+      if (excluded.length >= FT_PEOPLE.length) excluded = [];
+      var item = { id: "item-" + Date.now(), name: name, amount: amount || 24, paidBy: paidBy, excluded: excluded, shares: null };
+      item.shares = ftEvenShares(item);
+      c.trip.items.push(item);
+      c.pane = "trips";
+      closeModal();
+      saveState();
+      render();
+    }
+  }
 
   function render() {
     try { recurCatchUp(); } catch (e) {}
@@ -23871,6 +24297,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     if (state.tab === "insights") { state.tab = "stats"; state.statsDoor = "dash"; }
     /* Cards that used to live on the Dashboard: a saved tab or #dash-ret link opens Calculators. */
     openCalculatorLink();
+    openFriendsLink();
     try { renderPolicyGate(); } catch (e) {} /* Blocking Privacy Policy prompt (first run after update / new version) */
     applyNight();
     paintSaveWarning();
@@ -23903,6 +24330,8 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     } else if (state.tab === "calc") {
       screen.innerHTML = renderCalculators();
       bindMoneyInputs(screen);
+    } else if (state.tab === "friends") {
+      screen.innerHTML = renderFriendsTrips();
     } else if (state.tab === "stats" && state.statsDoor === "vault") {
       screen.innerHTML = renderVault();
       bindMoneyInputs(screen);
@@ -25290,6 +25719,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       return;
     }
     var act = actEl.getAttribute("data-act");
+    if (act === "open-friends" || act === "friends-back" || (act && act.indexOf("ft-") === 0)) { handleFriendsAct(act, actEl); return; }
     if (act.indexOf("acct-") === 0) { handleCloudAct(act, actEl); return; }
     if (act.indexOf("ob-") === 0 || act.indexOf("recover-") === 0 || act === "snap-restore" || act === "snap-download") { handleOnboardAct(act, actEl); return; }
     if (act === "open-about") { openAbout(); return; }
