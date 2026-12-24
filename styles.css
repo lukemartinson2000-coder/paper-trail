@@ -6443,3 +6443,47 @@ body.night .ed-pad .ed-done { color: rgb(18, 19, 21); }
 .season-fx.fx-stop .season-fx-p { opacity: 0; }
 .season-fx.fx-dead .season-fx-p { animation: none; will-change: auto; opacity: 0; }
 
+/* Friends & Trips preview. Uses the same paper, ink, and moss as the rest of the app.
+ * Light and Dark stay plain. Seasonal decorations stay on Budget only. */
+.ft { padding: 4px 0 28px; }
+.ft-lead { margin: 0 16px 12px; font-size: calc(15px * var(--fs-scale)); color: var(--ink); line-height: 1.4; }
+.ft-note { margin: 0 16px 12px; font-size: calc(13px * var(--fs-scale)); color: var(--muted); line-height: 1.4; }
+.ft-seg { display: flex; margin: 0 16px 12px; padding: 3px; background: var(--highlight); border: 1px solid var(--rule); border-radius: 8px; }
+.ft-seg button { flex: 1; min-height: 40px; border: 0; background: transparent; color: var(--muted); font: 650 calc(14px * var(--fs-scale)) var(--ui); border-radius: 6px; }
+.ft-seg button.on { background: var(--card); color: var(--ink); box-shadow: 0 1px 0 var(--shadow); }
+.ft-card { margin: 8px 16px; padding: 14px 14px 12px; background: var(--card); border: 1px solid var(--rule); border-radius: 3px; box-shadow: 2px 3px 0 var(--shadow); }
+.ft-card h3 { margin: 0 0 4px; font-family: var(--serif); font-size: calc(20px * var(--fs-scale)); font-weight: 650; }
+.ft-kicker { margin: 0 0 6px; font-family: var(--serif); font-size: calc(12px * var(--fs-scale)); font-weight: 600; letter-spacing: 0.8px; text-transform: uppercase; color: var(--muted); }
+.ft-mile { margin: 0 16px 10px; padding: 10px 12px; background: var(--highlight); border: 1px solid var(--rule); border-radius: 8px; color: var(--ink); font-size: calc(14px * var(--fs-scale)); }
+.ft-row { display: flex; justify-content: space-between; gap: 10px; margin: 6px 0 0; font-size: calc(14px * var(--fs-scale)); }
+.ft-row span:last-child { font-weight: 650; text-align: right; }
+.ft-bar { height: 8px; margin: 8px 0 2px; background: var(--highlight); border-radius: 99px; overflow: hidden; }
+.ft-bar > i { display: block; height: 100%; background: var(--moss); }
+.ft-cheers { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.ft-cheers button, .ft-chip, .ft-add, .ft-settle-btn { min-height: 40px; border: 1px solid var(--rule); background: var(--paper); color: var(--ink); border-radius: 999px; padding: 6px 12px; font: 600 calc(13px * var(--fs-scale)) var(--ui); }
+.ft-cheers button:focus-visible, .ft-chip:focus-visible, .ft-add:focus-visible, .ft-seg button:focus-visible, .ft-toggle:focus-visible { outline: 2px solid var(--moss); outline-offset: 2px; }
+.ft-count { margin: 8px 0 0; font-size: calc(13px * var(--fs-scale)); color: var(--muted); }
+.ft-privacy { margin-top: 8px; }
+.ft-priv-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; border-top: 1px solid var(--rule); }
+.ft-priv-row:first-of-type { border-top: 0; }
+.ft-toggle { min-width: 64px; min-height: 36px; border: 1px solid var(--rule); border-radius: 999px; background: var(--paper); color: var(--muted); font: 650 calc(13px * var(--fs-scale)) var(--ui); }
+.ft-toggle.on { background: var(--moss); border-color: var(--moss); color: var(--card); }
+.ft-lock { font-size: calc(12px * var(--fs-scale)); color: var(--muted); font-weight: 650; }
+.ft-people { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 0; }
+.ft-chip.on { background: var(--moss); border-color: var(--moss); color: var(--card); }
+.ft-chip.out { opacity: 0.55; text-decoration: line-through; }
+.ft-item { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--rule); }
+.ft-item:first-of-type { border-top: 0; padding-top: 0; }
+.ft-item strong { display: block; font-size: calc(15px * var(--fs-scale)); }
+.ft-share { margin: 4px 0 0; font-size: calc(13px * var(--fs-scale)); color: var(--muted); }
+.ft-add { display: block; width: calc(100% - 32px); margin: 10px 16px; border-radius: 8px; }
+.ft-settle { margin: 8px 16px; padding: 14px; background: var(--card); border: 1px solid var(--rule); border-radius: 3px; }
+.ft-settle p { margin: 6px 0 0; font-size: calc(15px * var(--fs-scale)); }
+.ft-settle .even { color: var(--muted); }
+.ft-field { display: block; margin: 10px 0; font-size: calc(13px * var(--fs-scale)); color: var(--muted); }
+.ft-field input, .ft-field select { display: block; width: 100%; margin-top: 4px; min-height: 44px; border: 1px solid var(--rule); border-radius: 8px; background: var(--paper); color: var(--ink); padding: 8px 10px; font: inherit; }
+.ft-split-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; }
+.ft-split-row button { width: 40px; height: 40px; border: 1px solid var(--rule); border-radius: 8px; background: var(--paper); color: var(--ink); font-size: 18px; }
+.stats-friends-row { padding: 0 16px 8px; }
+.stats-friends { width: 100%; min-height: 44px; border: 1px solid var(--rule); background: var(--card); color: var(--ink); border-radius: 8px; font: 650 calc(14px * var(--fs-scale)) var(--ui); }
+
