@@ -66,6 +66,7 @@ const state = {
   worth: { years: [2026], notes: {}, lines: [], income: {} }
 };
 const SEED = `(() => {
+  window.PT_TEST_TODAY = "2026-12-13";
   localStorage.setItem("PaperTrail.preview.v6", ${JSON.stringify(JSON.stringify(state))});
   localStorage.setItem("PaperTrail.tourSeen.stats", "1");
   localStorage.setItem("PaperTrail.cloud.session", JSON.stringify({ access_token: "preview-token", refresh_token: "preview-refresh", expires_at: Math.floor(Date.now()/1000)+86400, user: { id: "preview-user", email: "preview@example.com" } }));
@@ -91,7 +92,7 @@ const SEED = `(() => {
     await cdp.send("Page.enable"); await cdp.send("Runtime.enable");
     await cdp.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
     await cdp.send("Page.addScriptToEvaluateOnNewDocument", { source: SEED });
-    await cdp.send("Page.navigate", { url: BASE.replace(/\/$/, "") + "/index.html?nosplash=1" });
+    await cdp.send("Page.navigate", { url: BASE.replace(/\/$/, "") + "/index.html?nosplash=1&season=december" });
     await sleep(1600);
     out.dec = await cdp.eval(`({ dec: document.body.classList.contains("season-dec"), nov: document.body.classList.contains("season-nov") || document.documentElement.classList.contains("season-nov"), kind: (document.getElementById("season-fx") || {}).getAttribute && document.getElementById("season-fx").getAttribute("data-kind"), flakes: document.querySelectorAll("#season-fx .season-fx-p").length, hat: !!document.querySelector(".season-hat"), holly: !!document.querySelector(".season-sprig"), help: (document.querySelector(".sav-count-h") || {}).textContent || "" })`);
     check(out.dec.dec && out.dec.kind === "snow" && out.dec.flakes === 36 && !out.dec.hat && out.dec.holly, "December snow, not November " + JSON.stringify(out.dec));
@@ -174,8 +175,10 @@ const SEED = `(() => {
     }
     await cdp.eval(`document.querySelector('[data-tab="budget"]').click()`);
     await sleep(200);
-    await cdp.eval(`document.querySelector('[data-act="prev-month"]').click()`);
-    await sleep(250);
+    await cdp.send("Page.navigate", { url: BASE.replace(/\/$/, "") + "/index.html?nosplash=1&season=november" });
+    await sleep(1200);
+    await cdp.eval(`document.querySelector('[data-tab="budget"]').click()`);
+    await sleep(200);
     out.nov = await cdp.eval(`({ dec: document.body.classList.contains("season-dec"), kind: (document.getElementById("season-fx") || {}).getAttribute && document.getElementById("season-fx").getAttribute("data-kind"), hat: !!document.querySelector(".season-hat"), santa: !!document.getElementById("season-santa") })`);
     check(out.nov.kind === "leaves" && out.nov.hat && !out.nov.dec && !out.nov.santa, "November unchanged " + JSON.stringify(out.nov));
     await cdp.shot("batch-november.png");

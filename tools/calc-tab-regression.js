@@ -23,15 +23,15 @@ function get(url) {
 function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
 function book(theme) {
   return {
-    tab: "budget", year: 2026, month: 12, theme: theme, statsDoor: "dash",
-    plan: "premium", envelopeMode: "remaining",
+    tab: "budget", year: 2027, month: 12, theme: theme, statsDoor: "dash",
+    plan: "premium", envelopeMode: "remaining", wrapReady: { "2026": { card: true, viewed: true }, "2027": { card: true, viewed: true } },
     policyConsent: { version: "1.2", acceptedAt: "2026-01-01T00:00:00.000Z", via: "app" },
     onboarding: { status: "done" },
     profile: { name: "Preview", payFrequency: "biweekly", filingStatus: "single", documents: [], birthday: "1990-04-02", retireAge: 65 },
     compensation: { baseSalary: 90000, paychecksPerYear: 26, preTax: [], postTax: [] },
     foo: {}, matters: {},
-    months: { "2026-12": {
-      year: 2026, month: 12,
+    months: { "2027-12": {
+      year: 2027, month: 12,
       incomes: [{ id: "pay", name: "Paycheck", amount: 5000, date: "2026-12-01" }],
       categories: [
         { id: "food", name: "Food", sortOrder: 0, lines: [{ id: "g", name: "Groceries", assigned: 400, sortOrder: 0 }] },
@@ -47,7 +47,7 @@ function book(theme) {
 }
 function seed(theme) {
   return `(() => {
-    window.PT_TEST_TODAY = "2026-12-13";
+    window.PT_TEST_TODAY = "2027-12-13";
     const orig = window.fetch;
     window.fetch = function (url, opts) {
       const u = String(url);
@@ -98,6 +98,8 @@ function seed(theme) {
       await send("Page.navigate", { url: BASE });
       for (let i = 0; i < 40; i++) { if (await ev("!!document.querySelector('.tab')")) break; await sleep(150); }
       await sleep(500);
+      await ev(`(() => { const later = document.querySelector('[data-act="wrap-ready-later"]'); if (later) later.click(); })()`);
+      await sleep(150);
     }
     function rgb(c) {
       const m = String(c || "").match(/[\d.]+/g);
@@ -146,8 +148,11 @@ function seed(theme) {
       await shot("topbar-snowflake-light.png", { x: Math.max(0, flake.box.x), y: Math.max(0, flake.box.y - 2), width: Math.min(390, flake.box.w), height: flake.box.h + 6, scale: 2 });
     }
 
-    await sleep(1700);
-    const sleighBudget = await ev(`!!document.getElementById("season-santa") && document.getElementById("phone").classList.contains("season-dec")`);
+    let sleighBudget = false;
+    for (let i = 0; i < 25 && !sleighBudget; i++) {
+      sleighBudget = await ev(`!!document.getElementById("season-santa") && document.getElementById("phone").classList.contains("season-dec")`);
+      if (!sleighBudget) await sleep(150);
+    }
     console.log("sleigh-budget", sleighBudget);
     if (!sleighBudget) fail.push("sleigh missing on Budget");
     const sleighHit = await ev(`(() => {
@@ -315,11 +320,7 @@ function seed(theme) {
       return { missing: !el, stroke: el ? getComputedStyle(el).stroke : "", night: document.body.classList.contains("night"), box: { x: box.x, y: box.y, w: box.width, h: box.height } };
     })()`);
     console.log("flake-dark", JSON.stringify(flakeDark));
-    if (!flakeDark || flakeDark.missing || !flakeDark.night) fail.push("dark snowflake missing " + JSON.stringify(flakeDark));
-    else {
-      const s = rgb(flakeDark.stroke);
-      if (s[0] < 220 || s[1] < 220 || s[2] < 220) fail.push("dark snowflake changed " + flakeDark.stroke);
-    }
+    if (!flakeDark || !flakeDark.missing || !flakeDark.night) fail.push("dark mode must stay free of seasonal decorations " + JSON.stringify(flakeDark));
     await shot("topbar-snowflake-dark.png", { x: Math.max(0, flakeDark.box.x), y: Math.max(0, flakeDark.box.y), width: Math.min(390, Math.max(40, flakeDark.box.w)), height: Math.max(36, flakeDark.box.h), scale: 2 });
   } catch (e) {
     fail.push(String(e && e.stack || e));

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* Narrow checks for the sheet tweaks through 37.5.199. Synthetic demo numbers only.
+/* Narrow checks for the sheet tweaks through 37.5.200. Synthetic demo numbers only.
  * Savings rows line up with other envelopes until the count toggle opens.
  * Transactions has one add control. The transaction sheet puts the budget
  * item above the note and keeps its frame steady.
@@ -73,6 +73,8 @@ class CDP {
 
 const SEED = `
 (() => {
+  window.PT_TEST_TODAY = sessionStorage.getItem("pt-ui-today") || "2026-11-15";
+  if (sessionStorage.getItem("pt-ui-keep") === "1") return;
   const y = 2026, m = 11;
   const state = {
     tab: "budget", year: y, month: m, worthYear: y, incomeYear: y,
@@ -161,7 +163,7 @@ function versionLockstep() {
   const a = (app.match(/APP_VERSION = "([^"]+)"/) || [])[1];
   const s = (sw.match(/VERSION = "([^"]+)"/) || [])[1];
   const h = [...new Set(html.match(/(?<![\d.])37\.\d+\.\d+(?:\.\d+)?(?!\d|\.\d)/g) || [])];
-  return { app: a, sw: s, index: h, ok: a === "37.5.199" && a === s && h.length === 1 && h[0] === a };
+  return { app: a, sw: s, index: h, ok: a === "37.5.200" && a === s && h.length === 1 && h[0] === a };
 }
 
 (async () => {
@@ -532,7 +534,7 @@ function versionLockstep() {
       const focusables = [...sh.querySelectorAll("button, input, select, textarea")].filter((el) => !el.disabled && el.tabIndex >= 0 && el.offsetParent && el.getAttribute("aria-hidden") !== "true");
       const keys = focusables.map((el) => el.getAttribute("data-ed-in") || el.getAttribute("data-ed") || el.className);
       const payI = keys.indexOf("payee");
-      const today = new Date();
+      const today = window.PT_TEST_TODAY ? new Date(window.PT_TEST_TODAY + "T12:00:00") : new Date();
       const iso = today.getFullYear() + "-" + ("0" + (today.getMonth() + 1)).slice(-2) + "-" + ("0" + today.getDate()).slice(-2);
       const date = sh.querySelector('[data-ed-in="date"]');
       const pay = sh.querySelector('[data-ed-in="payee"]');
@@ -1752,6 +1754,36 @@ function versionLockstep() {
     await sleep(200);
     await cdp.eval(`document.querySelector('[data-act="bar-menu"]').click()`);
     await sleep(80);
+    await cdp.eval(`document.querySelector('[data-act="set-theme"][data-theme="seasonal"]').click()`);
+    await sleep(300);
+    out.season2026 = await cdp.eval(`({
+      year: ((document.querySelector(".month-jump") || {}).textContent || ""),
+      fx: !!(document.getElementById("season-fx") && document.getElementById("season-fx").getAttribute("data-kind")),
+      strip: !!document.getElementById("season-strip"),
+      lights: !!document.getElementById("season-lights"),
+      santa: !!document.getElementById("season-santa"),
+      hat: !!document.querySelector(".season-hat"),
+      holly: !!document.querySelector(".season-sprig"),
+      snowman: !!document.querySelector(".season-snowman")
+    })`);
+    if (!out.season2026 || out.season2026.fx || out.season2026.strip || out.season2026.lights || out.season2026.santa || out.season2026.hat || out.season2026.holly || out.season2026.snowman) fail.push("2026 seasonal stayed plain " + JSON.stringify(out.season2026));
+    await cdp.eval(`(() => {
+      sessionStorage.setItem("pt-ui-keep", "1");
+      sessionStorage.setItem("pt-ui-today", "2027-11-15");
+      const key = "PaperTrail.preview.v6";
+      const s = JSON.parse(localStorage.getItem(key));
+      const nov = s.months["2026-11"];
+      s.year = 2027; s.month = 11; s.theme = "light";
+      s.months["2027-11"] = Object.assign({}, nov, { year: 2027, month: 11 });
+      s.months["2027-12"] = Object.assign({}, nov, { year: 2027, month: 12 });
+      localStorage.setItem(key, JSON.stringify(s));
+    })()`);
+    await cdp.send("Page.navigate", { url: BASE.replace(/\/$/, "") + "/index.html?nosplash=1" });
+    await sleep(1200);
+    await cdp.eval(`document.querySelector('[data-tab="budget"]').click()`);
+    await sleep(200);
+    await cdp.eval(`document.querySelector('[data-act="bar-menu"]').click()`);
+    await sleep(80);
     const fxStart = Date.now();
     await cdp.eval(`document.querySelector('[data-act="set-theme"][data-theme="seasonal"]').click()`);
     await sleep(700);
@@ -1823,6 +1855,7 @@ function versionLockstep() {
     if (!out.lightMode || out.lightMode.fast !== "fast" || out.lightMode.mid !== "fast" || out.lightMode.slow !== "slow" || out.lightMode.endSlow !== "slow" || out.lightMode.steady !== "steady") fail.push("light clock " + JSON.stringify(out.lightMode));
 
     await cdp.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "no-preference" }] });
+    await cdp.eval(`(() => { try { localStorage.removeItem("PaperTrail.fxLastRun"); } catch (e) {} })()`);
     await cdp.send("Page.navigate", { url: BASE.replace(/\/$/, "") + "/index.html?nosplash=1" });
     await sleep(1500);
     await cdp.eval(`document.querySelector('[data-tab="budget"]').click()`);
@@ -1857,7 +1890,7 @@ function versionLockstep() {
         kind: (document.getElementById("season-fx") || {}).getAttribute && document.getElementById("season-fx").getAttribute("data-kind")
       };
     })()`);
-    if (!out.decLights || out.decLights.month.indexOf("December") < 0 || out.decLights.twinkle !== "fast" || out.decLights.bulbs < 8 || !out.decLights.wire || !(out.decLights.rate > 0.8) || out.decLights.paths !== 1 || out.decLights.fill !== "#8E1C24" || out.decLights.viewBox !== "0 0 1000 471.3" || out.decLights.head !== "M833.5 5.6c-" || out.decLights.w < 110 || out.decLights.w > 150 || out.decLights.pad !== "26px" || out.decLights.pos !== "absolute" || out.decLights.night || out.decLights.kind !== "snow") fail.push("december lights " + JSON.stringify(out.decLights));
+    if (!out.decLights || out.decLights.month.indexOf("December") < 0 || out.decLights.twinkle !== "fast" || out.decLights.bulbs < 8 || !out.decLights.wire || !(out.decLights.rate > 0.8) || out.decLights.paths !== 1 || out.decLights.fill !== "#8E1C24" || out.decLights.viewBox !== "0 0 1000 471.3" || out.decLights.head !== "M833.5 5.6c-" || out.decLights.w < 50 || out.decLights.w > 70 || out.decLights.pad !== "26px" || out.decLights.pos !== "absolute" || out.decLights.night || out.decLights.kind !== "snow") fail.push("december lights " + JSON.stringify(out.decLights));
 
     out.fail = fail;
     console.log(JSON.stringify(out, null, 2));

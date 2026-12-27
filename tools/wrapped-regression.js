@@ -283,6 +283,27 @@ const SEED = `(() => {
       }
       if (info.id === "persona" && !bits.mark) fail.push("persona gauge");
       if (info.id === "cat-1" && bits.bars !== 12) fail.push("cat bars " + bits.bars);
+      if (String(info.id || "").indexOf("cat-") === 0) {
+        const stats = await ev(`(() => {
+          const box = document.querySelector(".wrap-cat-stats");
+          const text = box ? box.innerText.replace(/\\s+/g, " ").trim() : "";
+          const nav = document.querySelector(".wrap-nav");
+          const boxR = box ? box.getBoundingClientRect() : null;
+          const navR = nav ? nav.getBoundingClientRect() : null;
+          return {
+            text,
+            date: /\\b(?:January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\\b|\\b20\\d\\d-\\d\\d-\\d\\d\\b|\\b\\d{1,2}\\/\\d{1,2}\\/\\d{2,4}\\b/.test(text),
+            overflow: !!(box && box.scrollWidth > box.clientWidth + 1),
+            clearNav: !boxR || !navR || boxR.bottom <= navR.top + 2
+          };
+        })()`);
+        if (info.id === "cat-1") {
+          if (!/Most frequent merchant/i.test(stats.text) || !/Market · 12 visits/.test(stats.text)) fail.push("cat-1 frequent " + stats.text);
+          if (!/Biggest transaction/i.test(stats.text) || !/\$500 · Market/.test(stats.text)) fail.push("cat-1 biggest " + stats.text);
+        }
+        if (stats.date) fail.push("category stats showed a date " + info.id + " " + stats.text);
+        if (stats.overflow || !stats.clearNav) fail.push("category stats layout " + info.id + " " + JSON.stringify(stats));
+      }
       if (info.id === "stamps" && (info.title.replace(/\s/g, "") !== "9" || bits.stamps !== 9 || bits.miss !== 3)) fail.push("stamps " + info.title + " " + bits.stamps + "/" + bits.miss);
       if (info.id === "close" && (!/Transactions/.test(bits.card) || /Logged/.test(bits.card))) fail.push("share wording " + bits.card.replace(/\s+/g, " "));
       const more = await ev(`!!document.querySelector('[data-act=wrap-next]')`);
@@ -305,6 +326,38 @@ const SEED = `(() => {
     await sleep(200);
     const masked = await ev(`(document.querySelector(".wrap-share") || {}).innerText || ""`);
     if (!/••••/.test(masked) || /\$/.test(masked)) fail.push("hide dollars " + masked.replace(/\s+/g, " "));
+    await ev(`document.querySelector('[data-act=close-modal]').click()`);
+    await sleep(300);
+    await ev(`document.querySelector('.tab[data-tab=budget]').click()`);
+    await sleep(300);
+    const afterClose = await ev(`(() => ({
+      banner: ((document.querySelector(".wrap-ready-banner") || {}).innerText || "").replace(/\\s+/g, " ").trim(),
+      open: !!document.querySelector('.wrap-ready-banner [data-act="wrap-ready-open"]')
+    }))()`);
+    if (!afterClose || !/Your 2026 Wrapped is ready/.test(afterClose.banner) || !afterClose.open) fail.push("wrapped hidden after close " + JSON.stringify(afterClose));
+    await ev(`(() => { sessionStorage.setItem("pt-wrap-keep", "1"); sessionStorage.setItem("pt-wrap-today", "2026-12-24"); return true; })()`);
+    await send("Page.navigate", { url: BASE });
+    for (let i = 0; i < 40; i++) { if (await ev("!!document.querySelector('.tab')")) break; await sleep(150); }
+    await sleep(800);
+    if (await ev(`!!document.querySelector(".wrap-ready")`)) fail.push("ready card returned after viewing");
+    await ev(`document.querySelector('.tab[data-tab=budget]').click()`);
+    await sleep(250);
+    const afterReload = await ev(`((document.querySelector(".wrap-ready-banner") || {}).innerText || "").replace(/\\s+/g, " ").trim()`);
+    if (!/Your 2026 Wrapped is ready/.test(afterReload)) fail.push("wrapped hidden after reload " + afterReload);
+    await ev(`document.querySelector('.wrap-ready-banner [data-act="wrap-ready-open"]').click()`);
+    await sleep(400);
+    if (await ev(`!!document.querySelector(".wrap-nw-prompt")`)) await ev(`document.querySelector('[data-act="wrap-nw-skip"]').click()`);
+    await sleep(400);
+    const replay = await ev(`(document.querySelector(".wrap-slide") || {}).getAttribute && document.querySelector(".wrap-slide").getAttribute("data-slide")`);
+    if (replay !== "hook") fail.push("wrapped did not reopen " + replay);
+    await ev(`document.querySelector('[data-act=close-modal]').click()`);
+    await sleep(250);
+    await ev(`document.querySelector('.tab[data-tab=stats]').click()`);
+    await sleep(250);
+    await ev(`document.querySelector('[data-act=stats-door][data-door=review]').click()`);
+    await sleep(250);
+    const reviewAgain = await ev(`((document.querySelector('[data-act=open-wrapped]') || {}).innerText || "").replace(/\\s+/g, " ").trim()`);
+    if (!/Your 2026 recap/.test(reviewAgain)) fail.push("annual review wrapped missing after replay " + reviewAgain);
     await ev(`(() => {
       sessionStorage.setItem("pt-wrap-keep", "1");
       sessionStorage.setItem("pt-wrap-today", "2026-12-30");

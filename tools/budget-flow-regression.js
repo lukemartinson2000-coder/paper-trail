@@ -183,15 +183,8 @@ function seedSrc() {
         }
         return false;
       }
-      if (!(await waitSanta())) fail.push("sleigh missing on Budget light");
-      await sleep(2400);
-      const hit = await ev(`(() => {
-        const santa = document.getElementById("season-santa");
-        const toggle = document.querySelector(".mode-toggle");
-        const a = santa.getBoundingClientRect(), b = toggle.getBoundingClientRect();
-        return a.bottom > b.top + 1 && a.top < b.bottom - 1 && a.right > b.left && a.left < b.right;
-      })()`);
-      if (hit) fail.push("sleigh covers the mode toggle");
+      const lightDecor = await ev(`({ santa: !!document.getElementById("season-santa"), snow: (document.getElementById("season-fx") || {}).getAttribute && document.getElementById("season-fx").getAttribute("data-kind"), strip: !!document.getElementById("season-strip"), lights: !!document.getElementById("season-lights") })`);
+      if (!lightDecor || lightDecor.santa || lightDecor.snow || lightDecor.strip || lightDecor.lights) fail.push("light mode must stay free of seasonal decorations " + JSON.stringify(lightDecor));
       const budgetLight = await ev(`(() => {
         const moss = getComputedStyle(document.body).getPropertyValue("--moss").replace(/\\s/g, "");
         return { santa: !!document.getElementById("season-santa"), moss, night: document.body.classList.contains("night") };
@@ -201,14 +194,12 @@ function seedSrc() {
       await shot("slate-budget-remaining-light.png");
       await openBudget("dark");
       await pencilShots("dark");
-      if (!(await waitSanta())) fail.push("sleigh missing on Budget dark");
-      await sleep(2400);
       const budgetDark = await ev(`(() => {
         const moss = getComputedStyle(document.body).getPropertyValue("--moss").replace(/\\s/g, "");
-        return { santa: !!document.getElementById("season-santa"), moss, night: document.body.classList.contains("night") };
+        return { santa: !!document.getElementById("season-santa"), snow: (document.getElementById("season-fx") || {}).getAttribute && document.getElementById("season-fx").getAttribute("data-kind"), strip: !!document.getElementById("season-strip"), moss, night: document.body.classList.contains("night") };
       })()`);
       console.log("budget-dark", JSON.stringify(budgetDark));
-      if (!budgetDark || !budgetDark.night || !budgetDark.santa) fail.push("dark budget " + JSON.stringify(budgetDark));
+      if (!budgetDark || !budgetDark.night || budgetDark.santa || budgetDark.snow || budgetDark.strip) fail.push("dark budget " + JSON.stringify(budgetDark));
       if (!budgetDark || budgetDark.moss.indexOf("130,190,180") < 0) fail.push("dark moss " + JSON.stringify(budgetDark));
       await shot("slate-budget-remaining-dark.png");
       async function other(tab, name) {
@@ -217,7 +208,7 @@ function seedSrc() {
         const row = await ev(`({ santa: !!document.getElementById("season-santa"), phoneDec: document.getElementById("phone").classList.contains("season-dec"), snow: (document.getElementById("season-fx") || {}).getAttribute && document.getElementById("season-fx").getAttribute("data-kind") })`);
         console.log(name, JSON.stringify(row));
         if (!row || row.santa || row.phoneDec) fail.push("sleigh on " + name + " " + JSON.stringify(row));
-        if (!row || row.snow !== "snow") fail.push("snow missing on " + name);
+        if (!row || row.snow) fail.push("snow on " + name + " in dark mode " + JSON.stringify(row));
         await shot(name);
       }
       await other("calc", "slate-calculators-dark.png");
@@ -283,7 +274,7 @@ function seedSrc() {
         const row = await ev(`(() => { const path = document.querySelector(".s-flake path"); const strip = document.querySelector(".season-strip"); return { stroke: path ? getComputedStyle(path).stroke : "", bg: strip ? getComputedStyle(strip).backgroundColor : "", night: document.body.classList.contains("night") }; })()`);
         const dist = contrast(row.stroke, row.bg);
         console.log("flake", theme, dist, row.night, row.stroke);
-        if (!row.stroke || dist < 70) fail.push("flake " + theme + " " + JSON.stringify(row));
+        if (row.stroke) fail.push("flake " + theme + " should stay off in Light and Dark " + JSON.stringify(row));
         if (theme === "dark" && !row.night) fail.push("flake night missing");
       }
     }
