@@ -10210,8 +10210,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     if (!state || state.tab !== "budget") return "";
     var y = wrapReadyYear();
     if (y == null || wrapBannerHideYear === y) return "";
-    var f = state.wrapReady && state.wrapReady[String(y)];
-    if (f && f.viewed) return "";
+    /* Viewing Wrapped does not hide this banner. The year recap stays openable for the whole Wrapped window. */
     return '<div class="wrap-ready-banner" role="status"><span>Your ' + y + ' Wrapped is ready</span>' +
       '<button type="button" class="open" data-act="wrap-ready-open">Open</button>' +
       '<button type="button" class="x" data-act="wrap-banner-dismiss" aria-label="Dismiss">✕</button></div>';
@@ -11355,6 +11354,70 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     rows.forEach(function (r) { r.ink = ties === 1 && r.value === peak ? "gold" : "moss"; });
     return rows;
   }
+  function wrapCleanMerchant(name) {
+    return String(name || "").replace(/^\s+|\s+$/g, "").replace(/\s+/g, " ");
+  }
+  function wrapPreferMerchantName(prev, next) {
+    next = wrapCleanMerchant(next);
+    if (!prev) return next;
+    if (!next) return prev;
+    if (prev === prev.toLowerCase() && next !== next.toLowerCase()) return next;
+    return prev;
+  }
+  /* Category-slide callouts. Merchant names group case-insensitively; dates stay off the slide. */
+  function annualCategoryCallouts(year, catName) {
+    var bounds = wrapYearBounds(year);
+    var freq = {}, any = false, biggest = null;
+    Object.keys(state.months || {}).forEach(function (key) {
+      var rec = state.months[key];
+      (rec && rec.transactions || []).forEach(function (tx) {
+        if (isIncomeTx(tx)) return;
+        var date = tx.date || isoDate(rec.year, rec.month, 1);
+        if (date < bounds.start || date > bounds.end) return;
+        var amt = 0;
+        try { amt = txNet(tx); } catch (e) { amt = Number(tx.amount) || 0; }
+        if (!(amt > 0)) return;
+        var cat = txCategoryName(rec, tx);
+        if (notSpendingCat(cat) || cat !== catName) return;
+        any = true;
+        var clean = wrapCleanMerchant(tx.payee);
+        if (!biggest || amt > biggest.amount) biggest = { amount: amt, payee: clean };
+        if (!clean) return;
+        var k = clean.toLowerCase();
+        if (!freq[k]) freq[k] = { name: clean, n: 0, amt: 0 };
+        freq[k].name = wrapPreferMerchantName(freq[k].name, clean);
+        freq[k].n += 1;
+        freq[k].amt += amt;
+      });
+    });
+    if (biggest && biggest.payee) {
+      var hit = freq[biggest.payee.toLowerCase()];
+      if (hit) biggest.payee = hit.name;
+    }
+    var top = null;
+    Object.keys(freq).forEach(function (k) {
+      var cur = freq[k];
+      if (cur.n < 2) return;
+      if (!top || cur.n > top.n || (cur.n === top.n && cur.amt > top.amt) || (cur.n === top.n && cur.amt === top.amt && cur.name.localeCompare(top.name) < 0)) top = cur;
+    });
+    return {
+      frequent: top ? { name: top.name, visits: top.n } : null,
+      biggest: any && biggest ? { amount: biggest.amount, payee: biggest.payee } : null
+    };
+  }
+  function wrapCatStatsHtml(stats) {
+    if (!stats || (!stats.frequent && !stats.biggest)) return "";
+    var html = '<div class="wrap-cat-stats">';
+    if (stats.frequent) {
+      html += '<p class="wrap-cat-stat"><span>Most frequent merchant</span><b>' + esc(stats.frequent.name) + " · " + stats.frequent.visits + (stats.frequent.visits === 1 ? " visit" : " visits") + "</b></p>";
+    }
+    if (stats.biggest) {
+      var line = moneyWhole(Math.round(stats.biggest.amount));
+      if (stats.biggest.payee) line += " · " + stats.biggest.payee;
+      html += '<p class="wrap-cat-stat"><span>Biggest transaction</span><b>' + esc(line) + "</b></p>";
+    }
+    return html + "</div>";
+  }
   function annualCategoryMonths(year, name) {
     var rows = [], thruC = wrapYearBounds(year).through;
     for (var mo = 1; mo <= thruC; mo++) {
@@ -11493,6 +11556,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       slides.push({ id: "cat-" + rank, tidy: true, keepKicker: true, kicker: rank === 1 ? "Your number one" : "Number " + rank,
         count: { value: Math.round(cat.amount), kind: "money" }, sub: cat.name + " · " + pct + "% of spending",
         miniBars: { aria: cat.name + " each month", rows: annualCategoryMonths(year, cat.name) },
+        catStats: annualCategoryCallouts(year, cat.name),
         help: cat.name + " is #" + rank + " this year: " + moneyWhole(cat.amount) + ", " + pct + "% of " + moneyWhole(spend) + " spent. The bars are that category each month. Savings, investing, and debt payments are left out." });
     });
     var merchs = annualTopMerchants(year);
@@ -11717,6 +11781,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     }
     if (slide.example) html += '<p class="wrap-example">' + esc(slide.example) + "</p>";
     if (slide.miniBars) html += wrapMiniBarsHtml(slide.miniBars);
+    if (slide.catStats) html += wrapCatStatsHtml(slide.catStats);
     if (slide.gauges && slide.gauges.length) html += wrapGaugesHtml(slide.gauges);
     if (slide.stampGrid) html += wrapStampGridHtml(slide.stampGrid);
     if (slide.merchRank && slide.merchRank.length) html += wrapMerchRankHtml(slide.merchRank);
