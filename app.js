@@ -1188,6 +1188,8 @@
         if (String(leg.lineId) === String(lineId)) {
           var b = nets[i] || { net: Number(leg.amount) || 0, refund: 0 };
           rows.push({
+            id: tx.id,
+            at: txStorageAt(month.transactions, tx),
             payee: tx.payee,
             amount: b.net,
             date: tx.date,
@@ -1210,12 +1212,14 @@
       return html + '<p class="empty">No spending on this line yet.</p>';
     }
     txs.forEach(function (tx) {
-      html += '<div class="sheet-tx"><div><div class="name">' + esc(tx.payee || "Spend") +
+      html += '<button type="button" class="sheet-tx" data-act="edit-spend" data-id="' + esc(tx.id) +
+        '" data-tx-at="' + tx.at + '" data-line-return="' + esc(lineId) + '" aria-label="' +
+        esc("Edit " + (tx.payee || "transaction")) + '"><div><div class="name">' + esc(tx.payee || "Spend") +
         (tx.split ? ' <span class="split-stamp">Split</span>' : "") +
         (tx.refund ? ' <span class="refund-chip">' + esc(tx.refund) + "</span>" : "") +
         '</div><span class="caption">' + esc(displayDate(tx.date)) +
         (tx.note ? " · " + esc(tx.note) : "") +
-        "</span></div><span class='mono'>" + money(tx.amount) + "</span></div>";
+        "</span></div><span class='mono'>" + money(tx.amount) + "</span></button>";
     });
     return html;
   }
@@ -5530,8 +5534,6 @@
   }
   function placeSeasonStrip() {
     var s = state && state.tab === "budget" ? seasonNow() : "";
-    /* Night in December still shows the top-bar snowflake. It stays the light stroke on the dark strip. */
-    if (!s && state && state.tab === "budget" && state.theme === "dark" && Number(state.month) === 12 && isPremium()) s = "dec";
     var slot = document.getElementById("budget-season-slot");
     var strip = document.getElementById("season-strip");
     if ((s === "nov" || s === "dec") && slot) {
@@ -11228,7 +11230,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       var bag = activityInPeriod(wrapMonthBounds(year, mo));
       var spent = (bag.txs || []).reduce(function (n, row) { return n + (row.amount > 0 && !notSpendingCat(row.category) ? row.amount : 0); }, 0);
       spend.push({ mo: mo, v: spent });
-      save.push({ mo: mo, v: Number(bag.savedPlanned) || 0 });
+      save.push({ mo: mo, v: monthSavedCanonical(year, mo) });
     }
     if (!spend.length) return null;
     var big = spend.slice().sort(function (a, b) { return b.v - a.v; })[0];
@@ -11326,11 +11328,26 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     }).join("") + "</div>";
   }
   function annualMonthLabel(mo) { return MONTH_NAMES[mo - 1].slice(0, 3); }
+  /* Full savings for Wrapped: Budget lines + paycheck savings + employer money. Falls back to Budget-only. */
+  function wrapSavedAmount(facts) {
+    if (facts && facts.sav && facts.sav.savings != null && isFinite(Number(facts.sav.savings))) {
+      return Math.max(0, Number(facts.sav.savings) || 0);
+    }
+    return Math.max(0, Number(facts && facts.savedPlanned) || 0);
+  }
+  function monthSavedCanonical(year, mo) {
+    var rec = state.months && state.months[ymKey(year, mo)];
+    if (!rec) return 0;
+    try {
+      var c = canonicalSavings([rec]);
+      if (c && c.savings != null && isFinite(Number(c.savings))) return Math.max(0, Number(c.savings) || 0);
+    } catch (e) {}
+    try { return Math.max(0, Number(activityInPeriod(wrapMonthBounds(year, mo)).savedPlanned) || 0); } catch (e2) { return 0; }
+  }
   function annualSavedMonths(year) {
     var rows = [], peak = 0, thruS = wrapYearBounds(year).through;
     for (var mo = 1; mo <= thruS; mo++) {
-      var v = 0;
-      if (state.months && state.months[ymKey(year, mo)]) v = Number(activityInPeriod(wrapMonthBounds(year, mo)).savedPlanned) || 0;
+      var v = monthSavedCanonical(year, mo);
       if (v > peak) peak = v;
       rows.push({ label: annualMonthLabel(mo), value: v });
     }
@@ -11456,12 +11473,12 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
    * contributions vs growth stays as "Money making money". */
   function annualSpotifySlides(facts, month) {
     var year = month.year;
-    var saved = Math.max(0, Math.round(Number(facts.savedPlanned) || 0));
+    var saved = Math.max(0, Math.round(wrapSavedAmount(facts)));
     var slides = [];
     slides.push({ id: "hook", tidy: true, keepKicker: true, kicker: "Your " + year + ", on paper",
-      count: { value: saved, kind: "money" }, sub: "net dollars saved",
+      count: { value: saved, kind: "money" }, sub: "saved throughout the year",
       miniBars: { aria: "Saved each month", rows: annualSavedMonths(year) },
-      help: "Net dollars saved are the savings and retirement lines funded on your Budget this year. Same dollars as the savings rate. Not income minus spending. The bars are that amount each month." });
+      help: "This is money you saved this year from your Budget savings lines, from your paycheck, and from your employer. Same dollars as the savings rate. The bars are that amount each month." });
     var persona = (gm().wrapPersonality || function () { return { label: "The Balanced One", rule: "", number: "", gauges: [] }; })(annualPersonaStats(year, facts));
     slides.push({ id: "persona", tidy: true, keepKicker: true, kicker: "Money personality", title: persona.label, sub: "From your " + year + " numbers",
       gauges: persona.gauges || [],
@@ -11526,6 +11543,12 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
         sl.title = "";
         sl.sub = "net worth change";
         sl.kicker = "Net worth";
+      }
+      if (sl.id === "g-networth-empty") {
+        var onlyYear = wrapNwShownYear(month.year);
+        if (onlyYear && Number(onlyYear) !== Number(month.year)) {
+          sl.sub = "Based on your " + onlyYear + " numbers";
+        }
       }
       if (sl.id === "g-contrib") {
         sl.kicker = "Money making money";
@@ -11597,9 +11620,43 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     renderWrapped(ensureMonth(state.year, state.month));
   }, true);
 
-  function openWrapped(month) {
+  function wrapYearWorthBlank(year) {
+    year = Number(year);
+    if (!state || !state.worth) return true;
+    if (worthBlank(year)) return true;
+    var years = (state.worth.years || []).map(Number);
+    return years.indexOf(year) < 0;
+  }
+  function wrapNwShownYear(year) {
+    var years = worthFilledYears((state.worth && state.worth.years) || []);
+    year = Number(year);
+    if (years.indexOf(year) >= 0) return year;
+    var prior = years.filter(function (y) { return y < year; }).sort(function (a, b) { return a - b; });
+    return prior.length ? prior[prior.length - 1] : (years.length ? years[years.length - 1] : null);
+  }
+  function openWrapWorthPrompt(year, month) {
+    var modal = document.getElementById("modal");
+    modal.hidden = false;
+    modal.classList.add("wrap-ready-open");
+    modal.classList.remove("wrap-open");
+    modal.innerHTML = '<div class="wrap-ready wrap-nw-prompt" role="dialog" aria-label="Fill in ' + year + ' numbers first"><p class="kicker">Wrapped</p>' +
+      "<h2>Add your " + year + " numbers?</h2><p class=\"line\">Your " + year + " Net worth column is still blank. Filling it in first makes the year-end picture clearer. You can skip and look at Wrapped now.</p>" +
+      '<button class="primary" type="button" data-act="wrap-nw-fill" data-year="' + year + '">Fill in ' + year + " numbers</button>" +
+      '<button class="wrap-ready-later" type="button" data-act="wrap-nw-skip" data-year="' + year + '">Skip for now</button></div>';
+    wrapWorthPromptMonth = month || { year: year, month: wrapYearBounds(year).through };
+    armSheetA11y(modal);
+  }
+  var wrapWorthPromptMonth = null;
+  var wrapWorthSkipYear = 0;
+  function openWrapped(month, opts) {
+    opts = opts || {};
     var y = wrapYearOpenable(month && month.year != null ? month.year : wrapReadyYear());
     if (y == null) return;
+    if (!opts.skipWorthPrompt && wrapWorthSkipYear !== y && wrapYearWorthBlank(y)) {
+      openWrapWorthPrompt(y, month);
+      return;
+    }
+    wrapWorthSkipYear = 0;
     markWrapViewed(y);
     moneyWholeModal = true;
     wrapMode = "year";
@@ -13323,7 +13380,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   /* Net worth goals per line / total per year. Stored apart from balances (state.worth.goals[key][year],
    * key = line id, "_assets", "_liabs" or "_net"), so they never reach totals, charts or projections. */
   var NW_GOAL_HELP = "Goal = what you want this account (or total) to finish the year with. It shows in its own purple column to the right of the year-end columns (gold at night), headed with this year. " +
-    "The year still in progress is not a balance column on this grid. When a new year starts, that year has no goal until you set one.\n\nGoals are never added into totals, net worth, charts, CAGR or projections.\n\n" +
+    "When a new year starts, that year has no goal until you set one.\n\nGoals are never added into totals, net worth, charts, CAGR or projections.\n\n" +
     "Tap the Goal line (or the faint +) to set or change it; Clear removes it.";
   function nwGoalMap(key) { var g = state.worth.goals; return g && g[key] ? g[key] : null; }
   function nwGoalGet(key, y) { var m = nwGoalMap(key); var v = m ? m[y] : null; return v == null || v === "" ? null : Number(v); }
@@ -13384,10 +13441,16 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     return lines.map(function (l, i) { var k = nwAssetRank(l); return { l: l, s: k.sec, r: k.r, i: i }; })
       .sort(function (a, b) { return a.s - b.s || a.r - b.r || a.i - b.i; }).map(function (x) { return x.l; });
   }
+  /* Current calendar year stays off the Net worth grid until Wrapped opens for that year (Dec 24). */
+  function worthGridShowsYear(y) {
+    var cy = currentYearMonth().year;
+    y = Number(y);
+    if (y !== cy) return true;
+    return wrapReadyYear() === cy;
+  }
   function renderWorthGrid(years) {
     var cy = currentYearMonth().year;
-    /* The year still in progress stays in the books (syncs write it) and off this grid. */
-    var shown = years.filter(function (y) { return Number(y) !== cy; });
+    var shown = years.filter(worthGridShowsYear);
     var filled = worthFilledYears(years);
     var lastFilled = filled.length ? filled[filled.length - 1] : (shown.length ? shown[shown.length - 1] : null);
     var sel = shown.indexOf(Number(state.worthYear)) >= 0 ? Number(state.worthYear) : (shown.length ? shown[shown.length - 1] : null);
@@ -13451,7 +13514,10 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       return out;
     }
     var html = '<div class="sg-pass">' + statsSegmentHtml("worth") +
-      '<div class="sg-title"><h2>Net worth</h2>' + helpQ("Year-end balances for completed years. Tap any amount to edit it; cents fill in from the right. Swipe left for older years; + adds the year before your earliest. The year still in progress is kept for syncs and is not a column here until the year closes. Tap › on an account for its Added, Employer match and Return rows; tap its name to rename it, change its group or delete it. One dropdown opens at a time.\n\n" + NW_GOAL_HELP) + "</div>" +
+      '<div class="sg-title"><h2>Net worth</h2>' + helpQ((worthGridShowsYear(cy)
+        ? "Year-end balances. " + cy + " is open so you can fill in this year’s numbers. Tap any amount to edit it; cents fill in from the right. Swipe left for older years; + adds the year before your earliest."
+        : "Year-end balances for completed years. Tap any amount to edit it; cents fill in from the right. Swipe left for older years; + adds the year before your earliest. This year’s column shows up when Wrapped opens on Dec 24.") +
+        " Tap › on an account for its Added, Employer match and Return rows; tap its name to rename it, change its group or delete it. One dropdown opens at a time.\n\n" + NW_GOAL_HELP) + "</div>" +
       reserveCountBlock();
     if (!lines.length) {
       html += '<section class="empty-card worth-empty"><p><strong>Your first Net worth starts here.</strong></p><p>Add what you own and what you owe. Each one becomes a row you can fill in by year.</p></section>';
@@ -16455,6 +16521,56 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     openSheet(cat.name, html, "save-category");
   }
 
+  var lineSpendReturn = "";
+  function restoreLineSpendSheet() {
+    var id = lineSpendReturn;
+    lineSpendReturn = "";
+    if (!id) return;
+    var open = function () { openLineItemSheet(id, ensureMonth(state.year, state.month)); };
+    var txForm = document.querySelector("#modal form.sheet.ed-add");
+    var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    /* The transaction sheet slides out first; reopen the line view after that close finishes. */
+    if (txForm && !reduce) setTimeout(open, 190);
+    else open();
+  }
+  function openLineItemSheet(lineId, month, focusAssigned) {
+    month = month || ensureMonth(state.year, state.month);
+    var found = findLine(month, lineId);
+    if (!found) return;
+    var lineFlat = isFlat(found.cat);
+    var lineFields = (found.line.system === "checking" || lineFlat ? "" : field("Name", "name", found.line.name)) +
+      field(found.cat && /^debt$/i.test(found.cat.name) ? "This month’s payment" : "Assigned",
+        "assigned", String(found.line.assigned), "number") +
+      lineLeftBudgetHtml(month, found.line);
+    if (found.cat && /^debt$/i.test(found.cat.name)) {
+      lineFields += field("Balance", "loanBalance", String(found.line.loanBalance || 0), "number") +
+        '<label class="field">APR %<input name="loanApr" inputmode="decimal" type="text" value="' +
+        esc(found.line.loanApr || 0) + '"></label>' +
+        field("Min payment", "loanMinPayment", String(found.line.loanMinPayment || 0), "number") +
+        field("Original balance", "loanOriginalBalance", String(found.line.loanOriginalBalance || 0), "number") +
+        debtTypeSelect("loanDebtType", found.line.loanDebtType || "", found.line.name) +
+        '<p class="caption">Assigned is this month’s payment. Balance, APR, min, and type persist on the line. In the spirit of Money Guy’s Financial Order of Operations — estimates, not advice.</p>';
+    }
+    if (found.cat && /^savings$/i.test(found.cat.name)) lineFields += feedsAccountFieldHtml(found.line.name);
+    openSheet(found.cat ? lineLabel(found.cat, found.line) : found.line.name,
+      lineFields +
+      lineSpendList(month, found.line.id) +
+      (found.line.system === "checking" ? CHECKING_LOCK_NOTE + '<p class="caption">Checking balance across months: ' + esc(formatMoney(checkingBalance(month), 2)) + ".</p>"
+        : lineFlat ? '<p class="caption">' + esc(found.cat.name) + " has no subcategories, so this is its planned amount. Tap + under it on Budget to add one.</p>"
+        : deleteBtnHtml("delete-line", "Delete " + esc(found.line.name), ' data-id="' + esc(found.line.id) + '"')) +
+      '<input type="hidden" name="id" value="' + esc(found.line.id) + '">',
+      "save-line-item");
+    if (focusAssigned) {
+      var focusAmount = function () {
+        var amt = document.querySelector('#modal input[name="assigned"]');
+        if (!amt || document.activeElement === amt) return;
+        try { amt.focus({ preventScroll: true }); } catch (err) { amt.focus(); }
+      };
+      focusAmount();
+      setTimeout(focusAmount, 60);
+    }
+  }
+
   function cleanEnvName(s) {
     return String(s || "").replace(/^\s+|\s+$/g, "").toLowerCase();
   }
@@ -17602,6 +17718,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       spendDraft = null;
       edUi = null;
       closeModal();
+      restoreLineSpendSheet();
       return;
     }
     var staleErr = document.querySelector("#modal .ed-add .ed-err");
@@ -17674,9 +17791,36 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       spendDraft.autoCat = false;
       if (!ul.length) edUi.manual = false;
       spendDraft.legs = ul.length ? ul : [{ id: nextId(), categoryId: "", lineId: "", amount: 0, refund: 0, note: "" }];
+      var sheetHold = document.querySelector("#modal .sheet.ed-add");
+      var scrollHold = edScrollEl(sheetHold);
+      var holdH = sheetHold ? sheetHold.getBoundingClientRect().height : 0;
+      var holdTop = scrollHold ? scrollHold.scrollTop : 0;
+      if (!ul.length) {
+        /* Last category gone: open the picker at once so the sheet does not collapse, and Back restores the cleared state. */
+        edUi.picker = true; edUi.capNote = false; edUi.multi = true; edUi.q = "";
+        edUi.pickerSnap = {
+          type: spendDraft.type,
+          incomeId: spendDraft.incomeId || "",
+          autoCat: false,
+          mappedFromHistory: false,
+          legs: JSON.parse(JSON.stringify(spendDraft.legs || []))
+        };
+        edCollapsePad();
+        edMountPicker(month);
+        edPaintSave();
+        return;
+      }
+      if (sheetHold && holdH > 0) sheetHold.style.minHeight = holdH + "px";
       var usec = document.querySelector("#modal .ed-itemsec");
       if (usec) usec.outerHTML = edItemsHtml(month);
       else renderEdAdd(month);
+      if (scrollHold) scrollHold.scrollTop = holdTop;
+      if (sheetHold) {
+        requestAnimationFrame(function () {
+          if (scrollHold) scrollHold.scrollTop = holdTop;
+          sheetHold.style.minHeight = "";
+        });
+      }
       edPaintSave();
       return;
     }
@@ -22263,7 +22407,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   }
 
   /* V37.5.14 Profile › Data: Excel, PDF report, full backup / restore (all local) ---- */
-  var APP_VERSION = "37.5.199";
+  var APP_VERSION = "37.5.200";
   /* Feedback is a plain mailto: the user's own email app sends it; nothing is tracked or sent by the app. */
   function feedbackMailto() {
     var body = "What were you doing?\n\n\nWhat happened?\n\n\nWhat did you expect?\n\n";
@@ -23433,7 +23577,8 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
    * tab bar, the month title wears a pilgrim hat, and the top bar gets a warm tint. Preview overrides:
    * ?season=november or the PaperTrail.seasonPreview localStorage key ("november") force it any day.
    * January Seasonal dresses a real January month. ?season=january still previews it in other months.
-   * January Seasonal is one look, and only the Seasonal theme shows it. */
+   * January Seasonal is one look, and only the Seasonal theme shows it.
+   * Light and Dark never show seasonal decorations. Monthly Seasonal looks start in January 2027. */
   function seasonPreview() {
     try {
       var q = /[?&]season=([a-z]+)/.exec(location.search || "");
@@ -23447,15 +23592,17 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   function seasonNow() {
     migrateSeasonTheme();
     if (!state || !isPremium()) return "";
+    /* Light and Dark stay plain in every month. Seasonal decorations belong only to Seasonal. */
+    if (state.theme !== "seasonal") return "";
     var preview = seasonPreview();
-    if (state.theme === "seasonal") {
-      /* Light and Dark stay plain. January Seasonal follows the viewed month, or the preview flag. */
-      if (preview === "january" || Number(state.month) === 1) return "jan";
-      if (preview === "november") return "nov";
-      if (preview === "december") return "dec";
-      if (Number(state.month) === 11) return "nov";
-    }
-    /* December decorations ride Slate in light and dark, not only the Seasonal theme. */
+    /* Preview flags still dress the matching look any day, including 2026. */
+    if (preview === "january") return "jan";
+    if (preview === "november") return "nov";
+    if (preview === "december") return "dec";
+    /* Monthly Seasonal looks start with January 2027. All of 2026 stays plain. */
+    if (Number(state.year) < 2027) return "";
+    if (Number(state.month) === 1) return "jan";
+    if (Number(state.month) === 11) return "nov";
     if (Number(state.month) === 12) return "dec";
     return "";
   }
@@ -23772,7 +23919,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   function applySeason() {
     var phone = document.getElementById("phone");
     if (!phone) return;
-    /* Seasonal background tint follows the viewed month on every tab; the strip stays on Budget. */
+    /* Seasonal background tint follows the viewed month on every tab; the strip stays on Budget. Light and Dark never get this tint. */
     var sAll = seasonNow();
     var jan = sAll === "jan";
     var on = sAll === "nov" || sAll === "dec" || jan;
@@ -23788,8 +23935,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     document.documentElement.classList.remove("season-jan-a", "season-jan-b");
     seasonFx(phone, sAll === "nov" ? "leaves" : sAll === "dec" ? "snow" : jan ? "snow-jan" : "");
     if (sAll === "dec") seasonSantaArm(phone); else seasonSantaStop();
-    /* November, December, and January Seasonal stay on that one palette even if Night or the system is dark. */
-    /* Seasonal stays on its one palette. Night keeps its own dark bar, and the white flake. */
+    /* Seasonal stays on its one palette. Night keeps its own dark bar. Light and Dark never wear seasonal decorations. */
     var nightOn = (state && state.theme === "dark") ? true : (on ? false : isNightNow());
     if (document.body) document.body.classList.toggle("night", nightOn);
     document.documentElement.classList.toggle("night", nightOn);
@@ -25591,6 +25737,23 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       markWrapCardSeen(wrapReadyYear());
       closeModal();
       render();
+    } else if (act === "wrap-nw-fill") {
+      var fillY = Number(actEl.getAttribute("data-year")) || wrapReadyYear();
+      wrapWorthSkipYear = 0;
+      wrapWorthPromptMonth = null;
+      closeModal();
+      state.tab = "stats";
+      state.statsDoor = "worth";
+      state.worthDetails = false;
+      if (fillY) state.worthYear = fillY;
+      saveState();
+      render();
+    } else if (act === "wrap-nw-skip") {
+      var skipY = Number(actEl.getAttribute("data-year")) || wrapReadyYear();
+      wrapWorthSkipYear = skipY;
+      var skipMonth = wrapWorthPromptMonth;
+      wrapWorthPromptMonth = null;
+      openWrapped(skipMonth || { year: skipY, month: wrapYearBounds(skipY).through }, { skipWorthPrompt: true });
     } else if (act === "wrap-banner-dismiss") {
       wrapBannerHideYear = wrapReadyYear();
       render();
@@ -25849,9 +26012,9 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       var delId = actEl.getAttribute("data-id") || "";
       var delRaw = actEl.getAttribute("data-tx-at");
       var delAt = delRaw == null || delRaw === "" ? -1 : Number(delRaw);
-      if (state.tab !== "spend") return;
+      if (state.tab !== "spend" && !lineSpendReturn) return;
       if (!confirmDeleteTransaction(month, delId, delAt)) return;
-      if (act === "delete-spend") { spendDraft = null; closeModal(); }
+      if (act === "delete-spend") { spendDraft = null; closeModal(); restoreLineSpendSheet(); }
       deleteTransaction(month, delId, delAt);
     } else if (act === "export-xlsx") {
       exportXlsx();
@@ -26380,41 +26543,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
         beginLineRename(actEl);
         return;
       }
-      var found = findLine(month, actEl.getAttribute("data-id"));
-      if (!found) return;
-      var lineFlat = isFlat(found.cat);
-      var lineFields = (found.line.system === "checking" || lineFlat ? "" : field("Name", "name", found.line.name)) +
-        field(found.cat && /^debt$/i.test(found.cat.name) ? "This month’s payment" : "Assigned",
-          "assigned", String(found.line.assigned), "number") +
-        lineLeftBudgetHtml(month, found.line);
-      if (found.cat && /^debt$/i.test(found.cat.name)) {
-        lineFields += field("Balance", "loanBalance", String(found.line.loanBalance || 0), "number") +
-          '<label class="field">APR %<input name="loanApr" inputmode="decimal" type="text" value="' +
-          esc(found.line.loanApr || 0) + '"></label>' +
-          field("Min payment", "loanMinPayment", String(found.line.loanMinPayment || 0), "number") +
-          field("Original balance", "loanOriginalBalance", String(found.line.loanOriginalBalance || 0), "number") +
-          debtTypeSelect("loanDebtType", found.line.loanDebtType || "", found.line.name) +
-          '<p class="caption">Assigned is this month’s payment. Balance, APR, min, and type persist on the line. In the spirit of Money Guy’s Financial Order of Operations — estimates, not advice.</p>';
-      }
-      if (found.cat && /^savings$/i.test(found.cat.name)) lineFields += feedsAccountFieldHtml(found.line.name);
-      openSheet(found.cat ? lineLabel(found.cat, found.line) : found.line.name,
-        lineFields +
-        lineSpendList(month, found.line.id) +
-        (found.line.system === "checking" ? CHECKING_LOCK_NOTE + '<p class="caption">Checking balance across months: ' + esc(formatMoney(checkingBalance(month), 2)) + ".</p>"
-          : lineFlat ? '<p class="caption">' + esc(found.cat.name) + " has no subcategories, so this is its planned amount. Tap + under it on Budget to add one.</p>"
-          : deleteBtnHtml("delete-line", "Delete " + esc(found.line.name), ' data-id="' + esc(found.line.id) + '"')) +
-        '<input type="hidden" name="id" value="' + esc(found.line.id) + '">',
-        "save-line-item");
-      /* Tapping the $ amount lands on the amount field; tapping the name keeps the name field. */
-      if (actEl.getAttribute("data-focus") === "assigned") {
-        var focusAmount = function () {
-          var amt = document.querySelector('#modal input[name="assigned"]');
-          if (!amt || document.activeElement === amt) return;
-          try { amt.focus({ preventScroll: true }); } catch (err) { amt.focus(); }
-        };
-        focusAmount();
-        setTimeout(focusAmount, 60);
-      }
+      openLineItemSheet(actEl.getAttribute("data-id"), month, actEl.getAttribute("data-focus") === "assigned");
     } else if (act === "env-sub-up" || act === "env-sub-down") {
       var subFound = findLine(month, actEl.getAttribute("data-id"));
       if (!subFound) return;
@@ -26521,6 +26650,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     } else if (act === "edit-spend") {
       var tx = txFromRow(month, actEl);
       if (tx) {
+        lineSpendReturn = actEl.getAttribute("data-line-return") || "";
         openEditSpend(tx, month);
         /* Opening a transaction focuses nothing (no keyboard); only a tap on its $ amount still jumps to Amount. */
         if (actEl.getAttribute("data-focus") === "amount") focusSheetField("amount");
@@ -27270,6 +27400,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     closeModal();
     saveState();
     render();
+    restoreLineSpendSheet();
     applyPendingFocusRestore();
     if (pendingClockAdvance) maybeAdvanceMonthFromClock();
   }

@@ -878,11 +878,19 @@ input[type="number"] { -moz-appearance: textfield; }
   align-items: baseline;
   justify-content: space-between;
   gap: 12px;
+  width: 100%;
   padding: 8px 0;
+  border: 0;
   border-bottom: 1px solid var(--rule);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
 }
 
 .sheet-tx:last-of-type { border-bottom: 0; }
+.sheet-tx:focus-visible { outline: 2px solid var(--moss); outline-offset: 2px; }
 
 .sheet-tx .name {
   font-family: var(--serif);
