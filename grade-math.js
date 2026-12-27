@@ -7110,6 +7110,7 @@
 
   function moneyLabel(n) {
     var value = Number(n) || 0;
+    if (!isFinite(value) || Math.abs(value) < 0.005) value = 0;
     var sign = value < 0 ? "-" : "";
     var abs = Math.abs(value);
     var fixed = abs.toFixed(2);

@@ -1073,6 +1073,8 @@
 
   function formatMoney(n, digits) {
     var value = Number(n) || 0;
+    /* Negative zero and sub-cent leftovers must never render as -$0.00. */
+    if (!isFinite(value) || Math.abs(value) < 0.005) value = 0;
     var abs = Math.abs(value);
     var formatted = abs.toLocaleString("en-US", {
       style: "currency",
@@ -11364,10 +11366,21 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     if (prev === prev.toLowerCase() && next !== next.toLowerCase()) return next;
     return prev;
   }
+  function wrapTxSubcategory(month, tx) {
+    var leg = txLegs(tx)[0];
+    if (!leg) return "Spend";
+    var cat = (month.categories || []).filter(function (c) { return c.id === leg.categoryId; })[0];
+    if (!cat) return "Spend";
+    if (leg.lineId) {
+      var line = (cat.lines || []).filter(function (l) { return l.id === leg.lineId; })[0];
+      if (line && line.name) return line.name;
+    }
+    return cat.name || "Spend";
+  }
   /* Category-slide callouts. Merchant names group case-insensitively; dates stay off the slide. */
   function annualCategoryCallouts(year, catName) {
     var bounds = wrapYearBounds(year);
-    var freq = {}, any = false, biggest = null;
+    var freq = {}, subs = {}, purchases = [], catTotal = 0;
     Object.keys(state.months || {}).forEach(function (key) {
       var rec = state.months[key];
       (rec && rec.transactions || []).forEach(function (tx) {
@@ -11379,9 +11392,14 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
         if (!(amt > 0)) return;
         var cat = txCategoryName(rec, tx);
         if (notSpendingCat(cat) || cat !== catName) return;
-        any = true;
+        catTotal += amt;
+        var sub = wrapTxSubcategory(rec, tx);
+        var sk = String(sub || catName).toLowerCase();
+        if (!subs[sk]) subs[sk] = { name: sub || catName, amount: 0 };
+        if (subs[sk].name === subs[sk].name.toLowerCase() && sub && sub !== sub.toLowerCase()) subs[sk].name = sub;
+        subs[sk].amount += amt;
         var clean = wrapCleanMerchant(tx.payee);
-        if (!biggest || amt > biggest.amount) biggest = { amount: amt, payee: clean };
+        purchases.push({ amount: amt, merchant: clean || sub || catName, subcategory: sub || catName });
         if (!clean) return;
         var k = clean.toLowerCase();
         if (!freq[k]) freq[k] = { name: clean, n: 0, amt: 0 };
@@ -11390,31 +11408,56 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
         freq[k].amt += amt;
       });
     });
-    if (biggest && biggest.payee) {
-      var hit = freq[biggest.payee.toLowerCase()];
-      if (hit) biggest.payee = hit.name;
-    }
     var top = null;
     Object.keys(freq).forEach(function (k) {
       var cur = freq[k];
       if (cur.n < 2) return;
       if (!top || cur.n > top.n || (cur.n === top.n && cur.amt > top.amt) || (cur.n === top.n && cur.amt === top.amt && cur.name.localeCompare(top.name) < 0)) top = cur;
     });
+    var subRows = Object.keys(subs).map(function (k) { return subs[k]; })
+      .sort(function (a, b) { return b.amount - a.amount || a.name.localeCompare(b.name); })
+      .slice(0, 3)
+      .map(function (row) {
+        return {
+          name: row.name,
+          amount: row.amount,
+          pct: catTotal > 0 ? Math.round(row.amount / catTotal * 100) : 0
+        };
+      });
+    purchases.sort(function (a, b) { return b.amount - a.amount || a.merchant.localeCompare(b.merchant); });
     return {
-      frequent: top ? { name: top.name, visits: top.n } : null,
-      biggest: any && biggest ? { amount: biggest.amount, payee: biggest.payee } : null
+      category: catName,
+      subcategories: subRows,
+      purchases: purchases.slice(0, 3),
+      frequent: top ? { name: top.name, visits: top.n } : null
     };
   }
+  function wrapCatColHtml(title, rows, kind, catName) {
+    var html = '<div class="wrap-cat-col"><p class="wrap-cat-kicker">' + esc(title) + "</p>";
+    (rows || []).forEach(function (row) {
+      var name = kind === "sub" ? row.name : row.merchant;
+      var note = kind === "sub" ? (row.pct + "% of " + catName) : row.subcategory;
+      html += '<div class="wrap-cat-row"><div class="wrap-cat-main"><span class="wrap-cat-name">' + esc(name) +
+        '</span><b class="wrap-cat-amt">' + esc(moneyWhole(Math.round(row.amount))) +
+        '</b></div><span class="wrap-cat-note">' + esc(note) + "</span></div>";
+    });
+    return html + "</div>";
+  }
   function wrapCatStatsHtml(stats) {
-    if (!stats || (!stats.frequent && !stats.biggest)) return "";
+    if (!stats) return "";
+    var subs = stats.subcategories || [];
+    var buys = stats.purchases || [];
+    if (!subs.length && !buys.length && !stats.frequent) return "";
     var html = '<div class="wrap-cat-stats">';
-    if (stats.frequent) {
-      html += '<p class="wrap-cat-stat"><span>Most frequent merchant</span><b>' + esc(stats.frequent.name) + " · " + stats.frequent.visits + (stats.frequent.visits === 1 ? " visit" : " visits") + "</b></p>";
+    if (subs.length || buys.length) {
+      html += '<div class="wrap-cat-cols">' +
+        wrapCatColHtml("Top subcategories", subs, "sub", stats.category || "") +
+        wrapCatColHtml("Top purchases", buys, "buy", stats.category || "") +
+        "</div>";
     }
-    if (stats.biggest) {
-      var line = moneyWhole(Math.round(stats.biggest.amount));
-      if (stats.biggest.payee) line += " · " + stats.biggest.payee;
-      html += '<p class="wrap-cat-stat"><span>Biggest transaction</span><b>' + esc(line) + "</b></p>";
+    if (stats.frequent) {
+      html += '<p class="wrap-cat-freq"><span>Most frequent</span><b>' + esc(stats.frequent.name) + " · " +
+        stats.frequent.visits + (stats.frequent.visits === 1 ? " visit" : " visits") + "</b></p>";
     }
     return html + "</div>";
   }
@@ -22472,7 +22515,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   }
 
   /* V37.5.14 Profile › Data: Excel, PDF report, full backup / restore (all local) ---- */
-  var APP_VERSION = "37.5.200";
+  var APP_VERSION = "37.5.201";
   /* Feedback is a plain mailto: the user's own email app sends it; nothing is tracked or sent by the app. */
   function feedbackMailto() {
     var body = "What were you doing?\n\n\nWhat happened?\n\n\nWhat did you expect?\n\n";
@@ -27953,6 +27996,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
         })
       };
     },
+    formatMoney: function (n, digits) { return formatMoney(n, digits == null ? 2 : digits); },
     wrappedCounts: function (year, month, cadence) {
       var rec = (state.months && state.months[ymKey(year, month)]) || { year: year, month: month, incomes: [], categories: [], transactions: [] };
       var facts = wrappedFacts(rec, cadence || "year");

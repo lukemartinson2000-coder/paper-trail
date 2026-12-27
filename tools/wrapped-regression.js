@@ -201,6 +201,25 @@ const SEED = `(() => {
     await ev(`document.querySelector('[data-act=wrap-ready-later]').click()`);
     await sleep(250);
     if (!(await ev(`!!document.querySelector('.wrap-ready-banner')`))) fail.push("banner missing after Later");
+    const bannerGap = await ev(`(() => {
+      const banner = document.querySelector(".wrap-ready-banner");
+      const toggle = document.querySelector(".mode-toggle");
+      const bar = document.querySelector(".month-bar");
+      if (!banner || !toggle || !bar) return null;
+      const b = banner.getBoundingClientRect(), t = toggle.getBoundingClientRect(), m = bar.getBoundingClientRect();
+      return { above: Math.round(b.top - m.bottom), below: Math.round(t.top - b.bottom), overlap: b.bottom > t.top - 1 };
+    })()`);
+    if (!bannerGap || bannerGap.overlap || bannerGap.below < 10 || bannerGap.above < 8) fail.push("banner spacing " + JSON.stringify(bannerGap));
+    const zeroMoney = await ev(`(() => {
+      const P = window.PaperTrailPreview;
+      return {
+        tiny: P.formatMoney(-0.001, 2),
+        negZero: P.formatMoney(-0, 2),
+        leftover: P.formatMoney(0.3 - 0.1 - 0.2, 2),
+        whole: P.formatMoney(-0.001, 0)
+      };
+    })()`);
+    if (!zeroMoney || zeroMoney.tiny !== "$0.00" || zeroMoney.negZero !== "$0.00" || zeroMoney.leftover !== "$0.00" || zeroMoney.whole !== "$0") fail.push("negative zero money " + JSON.stringify(zeroMoney));
     await shotFile(path.join(SHOTS, "wrap-v179-banner.png"));
     await ev(`document.querySelector('.tab[data-tab=stats]').click()`);
     await sleep(300);
@@ -290,16 +309,35 @@ const SEED = `(() => {
           const nav = document.querySelector(".wrap-nav");
           const boxR = box ? box.getBoundingClientRect() : null;
           const navR = nav ? nav.getBoundingClientRect() : null;
+          const cols = box ? [...box.querySelectorAll(".wrap-cat-col")] : [];
+          const left = cols[0] ? cols[0].innerText.replace(/\\s+/g, " ").trim() : "";
+          const right = cols[1] ? cols[1].innerText.replace(/\\s+/g, " ").trim() : "";
+          const freq = ((box && box.querySelector(".wrap-cat-freq")) || {}).innerText || "";
+          const divider = cols[1] ? getComputedStyle(cols[1]).borderLeftWidth : "";
           return {
             text,
+            left,
+            right,
+            freq: freq.replace(/\\s+/g, " ").trim(),
+            cols: cols.length,
+            divider,
             date: /\\b(?:January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\\b|\\b20\\d\\d-\\d\\d-\\d\\d\\b|\\b\\d{1,2}\\/\\d{1,2}\\/\\d{2,4}\\b/.test(text),
             overflow: !!(box && box.scrollWidth > box.clientWidth + 1),
             clearNav: !boxR || !navR || boxR.bottom <= navR.top + 2
           };
         })()`);
+        if (!stats.cols || stats.cols !== 2) fail.push("category two-column " + info.id + " " + JSON.stringify(stats));
+        if (!/Top subcategories/i.test(stats.left) || !/Top purchases/i.test(stats.right)) fail.push("category column titles " + info.id + " " + stats.left + " | " + stats.right);
+        if (stats.divider !== "1px") fail.push("category divider " + info.id + " " + stats.divider);
+        if (/Biggest transaction|Most frequent merchant/i.test(stats.text)) fail.push("old stacked category stats " + info.id + " " + stats.text);
         if (info.id === "cat-1") {
-          if (!/Most frequent merchant/i.test(stats.text) || !/Market · 12 visits/.test(stats.text)) fail.push("cat-1 frequent " + stats.text);
-          if (!/Biggest transaction/i.test(stats.text) || !/\$500 · Market/.test(stats.text)) fail.push("cat-1 biggest " + stats.text);
+          if (!/Groceries/.test(stats.left) || !/\$4,800/.test(stats.left) || !/100% of Food/.test(stats.left)) fail.push("cat-1 subcategories " + stats.left);
+          if (!/Market/.test(stats.right) || !/\$500/.test(stats.right) || !/Groceries/.test(stats.right)) fail.push("cat-1 purchases " + stats.right);
+          if (!/Most frequent/i.test(stats.freq) || !/Market · 12 visits/.test(stats.freq)) fail.push("cat-1 frequent " + stats.freq);
+        }
+        if (info.id === "cat-2") {
+          if (!/Going out/.test(stats.left) || !/Gifts/.test(stats.left)) fail.push("cat-2 subcategories " + stats.left);
+          if (!/Cinema/.test(stats.right) || !/\$900/.test(stats.right)) fail.push("cat-2 purchases " + stats.right);
         }
         if (stats.date) fail.push("category stats showed a date " + info.id + " " + stats.text);
         if (stats.overflow || !stats.clearNav) fail.push("category stats layout " + info.id + " " + JSON.stringify(stats));
