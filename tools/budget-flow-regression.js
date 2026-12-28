@@ -241,12 +241,11 @@ function seedSrc() {
       await openBudget("light");
       await other("calc", "slate-calculators-light.png");
       const foldedHead = await ev(`(document.querySelector('[data-dash="calc-open"][data-id="dash-ret"]') || {}).innerText || ""`);
-      if (!/My number/.test(foldedHead) || !/\$[\d,]+/.test(foldedHead)) fail.push("folded retirement headline " + foldedHead.slice(0, 160).replace(/\s+/g, " "));
+      if (!/MY NUMBER/.test(foldedHead) || !/\$[\d,]+/.test(foldedHead)) fail.push("folded retirement headline " + foldedHead.slice(0, 160).replace(/\s+/g, " "));
       await ev(`document.querySelector('[data-dash="calc-open"][data-id="dash-ret"]').click()`);
       await sleep(200);
-      const detailsColor = await ev(`getComputedStyle(document.querySelector("#dash-ret .dash-go") || document.body).color`);
+      const detailsColor = await ev(`getComputedStyle(document.querySelector("#dash-ret .calc-more") || document.body).color`);
       if (/122,\s*79,\s*208|165,\s*133,\s*240|123,\s*79/.test(detailsColor || "")) fail.push("details link still purple " + detailsColor);
-      await ev(`document.querySelector('[data-dash="ret-toggle"]').click()`);
       await sleep(250);
       await ev(`(() => { const s = document.getElementById("screen"); const el = document.querySelector("[data-dashmoney=spend]") || document.getElementById("dash-ret"); s.scrollTop += el.getBoundingClientRect().top - 160; })()`);
       await shot("slate-calc-retirement-open-light.png");
@@ -255,7 +254,7 @@ function seedSrc() {
       await ev(`document.querySelector('[data-dash="calc-open"][data-id="dash-fi"]').click()`);
       await sleep(250);
       const fiText = await ev(`(document.getElementById("dash-fi") || {}).innerText || ""`);
-      if (!/financial independence \(fi\) date/i.test(fiText) || !/work becomes optional/i.test(fiText)) fail.push("fi copy " + fiText.slice(0, 180).replace(/\s+/g, " "));
+      if (!/financial independence/i.test(fiText) || !/investments can cover your spending/i.test(fiText)) fail.push("fi copy " + fiText.slice(0, 180).replace(/\s+/g, " "));
       await ev(`(() => { const s = document.getElementById("screen"); const el = document.getElementById("dash-fi"); s.scrollTop = Math.max(0, el.offsetTop - 8); })()`);
       await shot("slate-calc-fi-open-light.png");
       await other("stats", "slate-dashboard-light.png");

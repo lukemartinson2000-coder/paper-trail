@@ -165,9 +165,7 @@ const FETCH_STUB = `(() => {
       await new Promise((r) => setTimeout(r, 80));
       document.querySelector('[data-dash="calc-open"][data-id="dash-ret"]').click();
       await new Promise((r) => setTimeout(r, 80));
-      const det = document.querySelector('[data-dash="ret-toggle"]');
-      det.click(); await new Promise((r) => setTimeout(r, 200));
-      const after = document.querySelector('[data-dash="ret-toggle"]').getAttribute("aria-expanded");
+      const after = document.querySelector("[data-dashnum='retireAge']") ? "true" : "false";
       const open = ["dash-ret"];
       const input = document.querySelector("[data-dashnum='retireAge']");
       return { one, two, after, open, hasInput: !!input, est: !!document.getElementById("dash-est") };

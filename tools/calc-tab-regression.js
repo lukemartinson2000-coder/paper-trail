@@ -184,7 +184,12 @@ function seed(theme) {
     console.log("calc", JSON.stringify(calc));
     if (!calc || calc.ids.join(",") !== "dash-ret,dash-roth,dash-fi,dash-buy" || calc.sections) fail.push("calc tiles " + JSON.stringify(calc));
     const retFold = await ev(`(document.querySelector('[data-dash="calc-open"][data-id="dash-ret"]') || {}).innerText || ""`);
-    if (!/My number/.test(retFold) || !/\$[\d,]+/.test(retFold)) fail.push("folded retirement headline " + retFold.slice(0, 160).replace(/\s+/g, " "));
+    if (!/MY NUMBER/.test(retFold) || !/\$[\d,]+/.test(retFold)) fail.push("folded retirement headline " + retFold.slice(0, 160).replace(/\s+/g, " "));
+    const tileShape = await ev(`(() => [...document.querySelectorAll(".calc-tile")].map((b) => ({
+      k: !!(b.querySelector(".calc-tile-k") && b.querySelector(".calc-tile-big") && b.querySelector(".calc-tile-chev")),
+      status: !!(b.querySelector(".calc-tile-status"))
+    })))()`);
+    if (!tileShape || tileShape.length !== 4 || tileShape.some((t) => !t.k || !t.status)) fail.push("tile structure " + JSON.stringify(tileShape));
     await shot("calc-tab.png");
 
     await ev(`document.querySelector('[data-tab="stats"]').click()`);
@@ -200,8 +205,6 @@ function seed(theme) {
     await ev(`document.querySelector('[data-tab="calc"]').click()`);
     await sleep(200);
     await ev(`document.querySelector('[data-dash="calc-open"][data-id="dash-ret"]').click()`);
-    await sleep(150);
-    await ev(`document.querySelector('[data-dash="ret-toggle"]').click()`);
     await sleep(250);
     await ev(`(() => { const s = document.getElementById("screen"); const c = document.getElementById("dash-ret"); s.scrollTop = Math.max(0, c.offsetTop - 8); })()`);
     await shot("calc-tab-retirement-open.png");
@@ -226,7 +229,7 @@ function seed(theme) {
     await sleep(200);
     const clear = await ev(`(() => {
       const s = document.getElementById("screen");
-      const pair = document.querySelector(".roth-pair");
+      const pair = document.querySelector(".roth-pair, .calc-vs");
       const bar = document.getElementById("tab-bar").getBoundingClientRect();
       s.scrollTop += pair.getBoundingClientRect().bottom - (bar.top - 28);
       const bottom = pair.getBoundingClientRect().bottom;
@@ -237,6 +240,8 @@ function seed(theme) {
     if (!clear || clear.gap < 12) fail.push("roth comparison under the tab bar " + JSON.stringify(clear));
     if (!clear || clear.only.join(",") !== "dash-roth") fail.push("more than one calculator open " + JSON.stringify(clear));
     await shot("calc-tab-roth-open.png");
+    await ev(`document.querySelector('[data-dash="calc-more"][data-id="roth"]').click()`);
+    await sleep(200);
     const rothMoney = await ev(`(() => {
       const spend = document.querySelector("[data-roth=spend]");
       const age = document.querySelector("[data-roth=ageNow]");
@@ -253,6 +258,8 @@ function seed(theme) {
     await sleep(150);
     await ev(`document.querySelector('[data-dash="calc-open"][data-id="dash-buy"]').click()`);
     await sleep(250);
+    await ev(`document.querySelector('[data-dash="calc-more"][data-id="buy"]').click()`);
+    await sleep(200);
     const buyMoney = await ev(`(() => {
       const price = document.querySelector("[data-buy=price]");
       const rate = document.querySelector("[data-buy=ratePct]");
@@ -295,7 +302,7 @@ function seed(theme) {
     console.log("link", JSON.stringify(link));
     if (!link || link.tab !== "calc" || !link.open || link.hash) fail.push("old card link " + JSON.stringify(link));
     const fiCopy = await ev(`(document.getElementById("dash-fi") || {}).innerText || ""`);
-    if (!/financial independence \(fi\) date/i.test(fiCopy) || !/work becomes optional/i.test(fiCopy)) fail.push("fi title " + fiCopy.slice(0, 220).replace(/\s+/g, " "));
+    if (!/financial independence/i.test(fiCopy) || !/investments can cover your spending/i.test(fiCopy)) fail.push("fi title " + fiCopy.slice(0, 220).replace(/\s+/g, " "));
 
     await boot("dark");
     await ev(`document.querySelector('[data-tab="calc"]').click()`);
@@ -304,8 +311,6 @@ function seed(theme) {
     if (!dark) fail.push("dark calculators did not open");
     await shot("calc-tab-dark.png");
     await ev(`document.querySelector('[data-dash="calc-open"][data-id="dash-ret"]').click()`);
-    await sleep(150);
-    await ev(`document.querySelector('[data-dash="ret-toggle"]').click()`);
     await sleep(250);
     await ev(`(() => { const s = document.getElementById("screen"); const el = document.querySelector("[data-dashmoney=spend]"); s.scrollTop += el.getBoundingClientRect().top - 230; })()`);
     const darkSpend = await ev(`document.querySelector("[data-dashmoney=spend]").value`);
