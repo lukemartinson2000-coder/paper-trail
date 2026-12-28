@@ -5855,7 +5855,16 @@ input.money-fixed{width:100%;max-width:100%;box-sizing:border-box;font-variant-n
  * Rebuilding the sheet must not anchor-scroll the page. The page behind stays put while the sheet is open. */
 .sheet.ed-add{display:flex;flex-direction:column;overflow:hidden;padding-bottom:0}
 .sheet.ed-add .ed-head{flex:none}
-.ed-delete-x{color:var(--danger)}
+.sheet.ed-add .ed-scroll .sheet-delete{margin:16px 0 12px}
+.tx-del-ask{margin:16px 0 12px;padding:12px;border:1.5px solid #b3261e;border-radius:12px;background:transparent}
+.tx-del-ask-title{margin:0 0 4px;font:650 calc(15px * var(--fs-scale)) system-ui,sans-serif;color:#b3261e}
+.tx-del-ask .caption{margin:0}
+.tx-del-ask-actions{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+.tx-del-ask-actions button{width:100%;min-height:44px;border-radius:12px;font:600 calc(15px * var(--fs-scale)) system-ui,sans-serif}
+.tx-del-ask-actions [data-act="delete-spend-cancel"]{border:1px solid var(--rule);background:var(--card);color:var(--ink)}
+.tx-del-ask-actions .sheet-delete{margin:0}
+body.night .tx-del-ask,.night .tx-del-ask{border-color:#ff8a80}
+body.night .tx-del-ask-title,.night .tx-del-ask-title{color:#ff8a80}
 .sheet.ed-add .ed-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overflow-anchor:none}
 .sheet.ed-add .ed-actions{flex:none;position:sticky;bottom:0;margin:0 -12px;padding:6px 10px calc(6px + env(safe-area-inset-bottom, 0px));background:var(--paper);border-top:1px solid var(--rule);z-index:4}
 .sheet.ed-add .ed-actions .ed-save,
