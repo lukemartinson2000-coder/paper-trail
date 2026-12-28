@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* Narrow checks for the sheet tweaks through 37.5.201. Synthetic demo numbers only.
+/* Narrow checks for the sheet tweaks through 37.5.202. Synthetic demo numbers only.
  * Savings rows line up with other envelopes until the count toggle opens.
  * Transactions has one add control. The transaction sheet puts the budget
  * item above the note and keeps its frame steady.
@@ -163,7 +163,7 @@ function versionLockstep() {
   const a = (app.match(/APP_VERSION = "([^"]+)"/) || [])[1];
   const s = (sw.match(/VERSION = "([^"]+)"/) || [])[1];
   const h = [...new Set(html.match(/(?<![\d.])37\.\d+\.\d+(?:\.\d+)?(?!\d|\.\d)/g) || [])];
-  return { app: a, sw: s, index: h, ok: a === "37.5.201" && a === s && h.length === 1 && h[0] === a };
+  return { app: a, sw: s, index: h, ok: a === "37.5.202" && a === s && h.length === 1 && h[0] === a };
 }
 
 (async () => {
@@ -701,8 +701,9 @@ function versionLockstep() {
         })(),
         noteOpen: sh.querySelector(".ed-note").classList.contains("is-open"),
         note: noteIn.value,
-        x: x ? x.getAttribute("aria-label") : "",
-        xTop: x ? x.getAttribute("data-act") : "",
+        x: x ? (x.textContent || "").trim() : "",
+        xTop: x && x.closest(".ed-top") ? x.getAttribute("data-act") : "",
+        delInBody: !!(x && x.closest(".ed-scroll")),
         save: save ? save.textContent.trim() : "",
         saveInFoot: !!(save && save.closest(".ed-actions")),
         close: !!sh.querySelector('[data-act="close-modal"]'),
@@ -716,7 +717,7 @@ function versionLockstep() {
       if (!out.edit.itemAbove || out.edit.item !== "Groceries") fail.push("edit budget item " + JSON.stringify(out.edit));
       if (!out.edit.addSplit || out.edit.splitLink || !out.edit.minus || !/Remove /.test(out.edit.removeName) || !/Remaining:/.test(out.edit.rem) || !out.edit.addInside || !out.edit.xLeft) fail.push("edit split chrome " + JSON.stringify(out.edit));
       if (!out.edit.noteOpen || out.edit.note !== "Weekly groceries") fail.push("edit note " + out.edit.note);
-      if (out.edit.x || out.edit.save !== "Save" || !out.edit.saveInFoot || out.edit.close || out.edit.closeX !== "Close" || out.edit.headerXs !== 1 || out.edit.ph) fail.push("edit chrome " + JSON.stringify(out.edit));
+      if (out.edit.x !== "Delete transaction" || out.edit.xTop || !out.edit.delInBody || out.edit.save !== "Save" || !out.edit.saveInFoot || out.edit.close || out.edit.closeX !== "Close" || out.edit.headerXs !== 1 || out.edit.ph) fail.push("edit chrome " + JSON.stringify(out.edit));
     }
     await snap("06-edit-transaction.png");
 

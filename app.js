@@ -4920,7 +4920,7 @@
     }).slice().sort(function (a, b) { return String(a.date || "").localeCompare(String(b.date || "")); });
     var activity = '<div class="inc-act-row is-plan"><div><div class="name">Planned</div><span class="caption">' + esc(item.date ? displayDate(item.date) : "This month") + '</span></div><span class="mono">' + money(planned) + "</span></div>";
     txs.forEach(function (tx) {
-      activity += '<button type="button" class="inc-act-row" data-act="edit-spend" data-id="' + esc(tx.id) + '"><div><div class="name">' + esc(tx.payee || item.name || "Income") + '</div><span class="caption">' + esc(displayDate(tx.date)) + (tx.note ? " · " + esc(tx.note) : "") + '</span></div><span class="mono moss">+' + money(Number(tx.amount) || 0) + "</span></button>";
+      activity += '<button type="button" class="inc-act-row" data-act="edit-spend" data-id="' + esc(tx.id) + '" data-income-return="' + esc(item.id) + '"><div><div class="name">' + esc(tx.payee || item.name || "Income") + '</div><span class="caption">' + esc(displayDate(tx.date)) + (tx.note ? " · " + esc(tx.note) : "") + '</span></div><span class="mono moss">+' + money(Number(tx.amount) || 0) + "</span></button>";
     });
     var note = String(item.note || "").replace(/^\s+|\s+$/g, "");
     var noteHtml = note
@@ -16630,6 +16630,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   }
 
   var lineSpendReturn = "";
+  var incomeSpendReturn = "";
   function restoreLineSpendSheet() {
     var id = lineSpendReturn;
     lineSpendReturn = "";
@@ -16640,6 +16641,20 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     /* The transaction sheet slides out first; reopen the line view after that close finishes. */
     if (txForm && !reduce) setTimeout(open, 190);
     else open();
+  }
+  function restoreIncomeSpendSheet() {
+    var id = incomeSpendReturn;
+    incomeSpendReturn = "";
+    if (!id) return;
+    var open = function () { openIncomeItem(ensureMonth(state.year, state.month), id); };
+    var txForm = document.querySelector("#modal form.sheet.ed-add");
+    var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (txForm && !reduce) setTimeout(open, 190);
+    else open();
+  }
+  function restoreSpendOrigin() {
+    if (lineSpendReturn) { incomeSpendReturn = ""; restoreLineSpendSheet(); return; }
+    restoreIncomeSpendSheet();
   }
   function openLineItemSheet(lineId, month, focusAssigned) {
     month = month || ensureMonth(state.year, state.month);
@@ -17370,6 +17385,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     h += '<div class="ed-note' + (noteOpen ? " is-open" : "") + '"><button type="button" class="ed-add-note" data-ed="note-open" aria-expanded="' + (edUi.noteOpen ? "true" : "false") + '" aria-controls="ed-note-box"' + (edUi.noteOpen ? ' tabindex="-1" aria-hidden="true"' : "") + '>Add note</button>' +
       '<div class="ed-note-box" id="ed-note-box"' + (edUi.noteOpen ? "" : ' aria-hidden="true"') + '><label class="ed-row"><span class="lbl">Note</span><input type="text" name="note" data-ed-in="note" maxlength="200" autocomplete="off" enterkeyhint="done" aria-label="Note" tabindex="' + (edUi.noteOpen ? "0" : "-1") + '" value="' + esc(d.note || "") + '"></label></div></div>';
     if (edUi.err) h += '<p class="sheet-field-error ed-err" role="alert">' + esc(edUi.err) + "</p>";
+    if (d.id) h += spendDeleteHtml();
     var gap = edSplitGap();
     h += "</div>" + edMerchHtml() + edPadHtml() +
       '<div class="ed-actions"><button type="submit" class="primary ed-save' + (gap ? " is-muted" : "") + '"' + (gap ? " disabled" : "") + ' aria-label="' + esc(gap ? gap.aria : "Save") + '">' + esc(gap ? gap.label : "Save") + "</button></div>";
@@ -17826,7 +17842,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       spendDraft = null;
       edUi = null;
       closeModal();
-      restoreLineSpendSheet();
+      restoreSpendOrigin();
       return;
     }
     var staleErr = document.querySelector("#modal .ed-add .ed-err");
@@ -18254,19 +18270,38 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     if (spendDraft.error && !envErrorShown) html += '<p class="caption rust sheet-error">' + esc(spendDraft.error) + "</p>";
     if (spendDraft.id) {
       html += '<input type="hidden" name="id" value="' + esc(spendDraft.id) + '">';
+      html += spendDeleteHtml();
     }
     if (spendDraft.id) { html = spendSummaryHtml(month) + html; sheetNoAutoFocus = true; }
     openSheet(spendDraft.id ? "Edit transaction" : "Add transaction", html, "save-spend-sheet");
     spendStickyFoot();
-    /* Income and refund edits use this sheet. The ✕ deletes; it does not close. */
-    if (spendDraft.id && state.tab === "spend") {
-      var delTop = document.querySelector("#modal form.sheet .sheet-top");
-      if (delTop && !delTop.querySelector("[data-act='delete-spend']")) {
-        delTop.insertAdjacentHTML("beforeend", '<button type="button" class="sheet-x ed-delete-x" data-act="delete-spend" data-id="' +
-          esc(spendDraft.id) + '" data-tx-at="' + (typeof spendDraft.txAt === "number" ? spendDraft.txAt : "") + '" aria-label="Delete transaction" title="Delete transaction">✕</button>');
-      }
-    }
     splitArm();
+  }
+
+  /* Existing transactions get a labeled Delete control in the sheet body. The top-right ✕ only closes. */
+  function spendDeleteHtml() {
+    if (!spendDraft || !spendDraft.id) return "";
+    var at = typeof spendDraft.txAt === "number" ? spendDraft.txAt : "";
+    var attrs = ' data-id="' + esc(spendDraft.id) + '" data-tx-at="' + at + '"';
+    if (spendDraft.deleteAsk) {
+      return '<div class="tx-del-ask" role="group" aria-labelledby="tx-del-ask-title">' +
+        '<p id="tx-del-ask-title" class="tx-del-ask-title">Delete this transaction?</p>' +
+        '<p class="caption">Totals update right away. This can’t be undone.</p>' +
+        '<div class="tx-del-ask-actions">' +
+        '<button type="button" data-act="delete-spend-cancel">Cancel</button>' +
+        deleteBtnHtml("delete-spend-confirm", "Delete transaction", attrs) +
+        "</div></div>";
+    }
+    return deleteBtnHtml("delete-spend", "Delete transaction", attrs);
+  }
+  function repaintSpendEditor(month) {
+    month = month || ensureMonth(state.year, state.month);
+    if (edUi) renderEdAdd(month);
+    else renderSpendSheet(month);
+    var ask = document.querySelector("#modal .tx-del-ask");
+    if (ask) {
+      try { ask.scrollIntoView({ block: "nearest" }); } catch (err) { ask.scrollIntoView(); }
+    }
   }
 
   /* Save / Cancel are a sticky footer at the bottom of the transaction sheet (safe-area padded);
@@ -18571,9 +18606,9 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     });
   }
 
-  /* V37.5.14 delete (Transactions tab only) ----
-   * Spec change from owner: no Undo toast. Detail-view Delete (top) and the swipe/hover trash can both go
-   * through one confirm, then remove the whole transaction (splits, refund pieces, income link). */
+  /* V37.5.14 delete ----
+   * Spec change from owner: no Undo toast. The Edit Transaction Delete button and the swipe/hover trash can both
+   * confirm, then remove the whole transaction (splits, refund pieces, income link). */
   function findTx(month, txId) {
     var list = month.transactions || [];
     for (var i = 0; i < list.length; i++) if (String(list[i].id) === String(txId)) return list[i];
@@ -22515,7 +22550,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   }
 
   /* V37.5.14 Profile › Data: Excel, PDF report, full backup / restore (all local) ---- */
-  var APP_VERSION = "37.5.201";
+  var APP_VERSION = "37.5.202";
   /* Feedback is a plain mailto: the user's own email app sends it; nothing is tracked or sent by the app. */
   function feedbackMailto() {
     var body = "What were you doing?\n\n\nWhat happened?\n\n\nWhat did you expect?\n\n";
@@ -26115,14 +26150,27 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
         spendDraft.error = "";
         renderSpendSheet(month);
       }
-    } else if (act === "delete-spend" || act === "swipe-delete") {
-      // Transactions tab only; never offered from Budget/envelope views or other sheets.
-      var delId = actEl.getAttribute("data-id") || "";
+    } else if (act === "delete-spend") {
+      if (!spendDraft || !spendDraft.id) return;
+      var askForm = actEl.closest("form");
+      if (askForm && !edUi) readSpendDraft(askForm);
+      spendDraft.deleteAsk = true;
+      repaintSpendEditor(month);
+    } else if (act === "delete-spend-cancel") {
+      if (!spendDraft) return;
+      spendDraft.deleteAsk = false;
+      repaintSpendEditor(month);
+    } else if (act === "delete-spend-confirm" || act === "swipe-delete") {
+      var delId = actEl.getAttribute("data-id") || (spendDraft && spendDraft.id) || "";
       var delRaw = actEl.getAttribute("data-tx-at");
-      var delAt = delRaw == null || delRaw === "" ? -1 : Number(delRaw);
-      if (state.tab !== "spend" && !lineSpendReturn) return;
-      if (!confirmDeleteTransaction(month, delId, delAt)) return;
-      if (act === "delete-spend") { spendDraft = null; closeModal(); restoreLineSpendSheet(); }
+      var delAt = delRaw == null || delRaw === "" ? (spendDraft && typeof spendDraft.txAt === "number" ? spendDraft.txAt : -1) : Number(delRaw);
+      if (act === "swipe-delete") {
+        if (state.tab !== "spend") return;
+        if (!confirmDeleteTransaction(month, delId, delAt)) return;
+      } else if (!spendDraft || !spendDraft.id || !spendDraft.deleteAsk) {
+        return;
+      }
+      if (act === "delete-spend-confirm") { spendDraft = null; edUi = null; closeModal(); restoreSpendOrigin(); }
       deleteTransaction(month, delId, delAt);
     } else if (act === "export-xlsx") {
       exportXlsx();
@@ -26759,6 +26807,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       var tx = txFromRow(month, actEl);
       if (tx) {
         lineSpendReturn = actEl.getAttribute("data-line-return") || "";
+        incomeSpendReturn = actEl.getAttribute("data-income-return") || "";
         openEditSpend(tx, month);
         /* Opening a transaction focuses nothing (no keyboard); only a tap on its $ amount still jumps to Amount. */
         if (actEl.getAttribute("data-focus") === "amount") focusSheetField("amount");
@@ -27508,7 +27557,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     closeModal();
     saveState();
     render();
-    restoreLineSpendSheet();
+    restoreSpendOrigin();
     applyPendingFocusRestore();
     if (pendingClockAdvance) maybeAdvanceMonthFromClock();
   }

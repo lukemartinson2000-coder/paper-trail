@@ -244,19 +244,24 @@ function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
       if (!del) return { error: "delete not shown" };
       document.getElementById("modal").click();
       const still = !!document.querySelector('[data-act="delete-spend"]');
-      window.confirm = function () { return false; };
       del.click();
-      const kept = !!document.querySelector('form[data-act="save-spend-sheet"]');
-      window.confirm = function () { return true; };
+      await new Promise((r) => setTimeout(r, 80));
+      const asked = !!document.querySelector(".tx-del-ask");
+      const cancel = document.querySelector('[data-act="delete-spend-cancel"]');
+      if (cancel) cancel.click();
+      await new Promise((r) => setTimeout(r, 80));
+      const kept = !!document.querySelector('form[data-act="save-spend-sheet"]') && !!document.querySelector('[data-act="delete-spend"]');
       document.querySelector('[data-act="delete-spend"]').click();
-      await new Promise((r) => setTimeout(r, 200));
+      await new Promise((r) => setTimeout(r, 80));
+      document.querySelector('[data-act="delete-spend-confirm"]').click();
+      await new Promise((r) => setTimeout(r, 250));
       const raw = JSON.parse(localStorage.getItem("PaperTrail.preview.v6") || "{}");
       const txs = (raw.months && raw.months["2026-11"] && raw.months["2026-11"].transactions) || [];
-      return { still: still, kept: kept, open: !!document.querySelector('form[data-act="save-spend-sheet"]'), hasMarket: txs.some((t) => t.id === "t1") };
+      return { still: still, asked: asked, kept: kept, open: !!document.querySelector('form[data-act="save-spend-sheet"]'), hasMarket: txs.some((t) => t.id === "t1") };
     })()`);
     if (out.del.error) fail.push("delete: " + out.del.error);
     else {
-      if (!out.del.still || !out.del.kept) fail.push("delete confirm was skipped or outside tap closed the editor " + JSON.stringify(out.del));
+      if (!out.del.still || !out.del.asked || !out.del.kept) fail.push("delete confirm was skipped or outside tap closed the editor " + JSON.stringify(out.del));
       if (out.del.open) fail.push("confirmed delete left the editor open");
       if (out.del.hasMarket) fail.push("confirmed delete left the transaction");
     }
