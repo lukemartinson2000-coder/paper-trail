@@ -6965,10 +6965,26 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       });
     } catch (e) { return '<section class="dash-card" id="dash-roth"><p class="dash-k">Roth vs Traditional</p><p class="caption">Couldn’t run this calculator.</p></section>'; }
     var ahead = Math.abs(Math.round(model.diff95));
-    var help = "Both paths put the same dollars into a 401k each year and grow them at the same rate. Traditional reduces tax this year. With the switch on, that tax savings is invested in a side account and grows at the same rate.\n\n" +
-      "From retirement through 95, each path withdraws enough to cover spending after tax. Social Security counts as 85 percent taxable. Federal tax uses today’s married-filing-jointly brackets and standard deduction, grown with inflation, plus the flat state rate. Traditional is taxed on withdrawals. Roth withdrawals are not.\n\n" +
-      "Required minimum distributions start at 75 (born in 2000, SECURE 2.0) from the IRS Uniform Lifetime table. A required distribution above the spending need is taxed and the rest is added to the side account. Roth has no required distribution.\n\n" +
-      "When the retirement tax rate matches the rate saved today, the two paths land in the same place. A higher retirement rate, including tax on required distributions, is what puts Roth ahead. A lower retirement rate puts Traditional ahead. Figures are in today’s dollars. This is a calculator. It is not a recommendation.";
+    var help = calcHelpText(
+      "Whether putting your 401k money in as Roth (pay tax now, tax-free later) or Traditional (skip tax now, pay tax later) leaves you with more money after taxes by age 95. Both sides put in the same amount and grow it the same way.",
+      [
+        "Both paths put the same dollars into a 401k each year and grow them at the same rate.",
+        "Traditional reduces tax this year.",
+        "With the switch on, that tax savings is invested in a side account and grows at the same rate.",
+        "From retirement through 95, each path withdraws enough to cover spending after tax.",
+        "Social Security counts as 85 percent taxable.",
+        "Federal tax uses today’s married-filing-jointly brackets and standard deduction, grown with inflation, plus the flat state rate.",
+        "Traditional is taxed on withdrawals. Roth withdrawals are not.",
+        "Required minimum distributions start at 75 (born in 2000, SECURE 2.0) from the IRS Uniform Lifetime table.",
+        "A required distribution above the spending need is taxed and the rest is added to the side account.",
+        "Roth has no required distribution.",
+        "When the retirement tax rate matches the rate saved today, the two paths land in the same place.",
+        "A higher retirement rate, including tax on required distributions, is what puts Roth ahead.",
+        "A lower retirement rate puts Traditional ahead.",
+        "Figures are in today’s dollars.",
+        "This is a calculator. It is not a recommendation."
+      ]
+    );
     var be = model.breakEven == null ? "" : Math.round(model.breakEven * 1000) / 10;
     function field(label, key, value, sample, moneyField) {
       var shown = moneyField ? formatMoney(Math.round(Number(value) || 0), 0) : String(value);
@@ -7117,9 +7133,19 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     if (!window.GradeMath || !window.GradeMath.fiDate) return "";
     var pack = fiModel();
     var inp = pack.inp;
-    var help = "Financial independence (FI) is when your investments could cover your spending, so work becomes optional. The target is yearly spending in today’s dollars ÷ the withdrawal rate. Investable net worth grows at the real rate, (1 + growth) ÷ (1 + inflation) − 1. Each year the savings (take-home × savings rate, today’s dollars) are added.\n\n" +
-      "Years = the time until investable net worth reaches the target. The age and calendar year use that count. “+1% saved” runs the same formula with the savings rate one point higher and subtracts the two timelines.\n\n" +
-      "The chart is both lines in today’s dollars. This is a calculator. It is not a recommendation.";
+    var help = calcHelpText(
+      "The age when your investments could cover your yearly spending on their own, so working becomes optional. Move the sliders to see how saving more or spending less changes that age.",
+      [
+        "The target is yearly spending in today’s dollars ÷ the withdrawal rate.",
+        "Investable net worth grows at the real rate, (1 + growth) ÷ (1 + inflation) − 1.",
+        "Each year the savings (take-home × savings rate, today’s dollars) are added.",
+        "Years = the time until investable net worth reaches the target.",
+        "The age and calendar year use that count.",
+        "“+1% saved” runs the same formula with the savings rate one point higher and subtracts the two timelines.",
+        "The chart is both lines in today’s dollars.",
+        "This is a calculator. It is not a recommendation."
+      ]
+    );
     var spendMax = Math.max(250000, Math.ceil(inp.spend / 10000) * 10000);
     function num(label, key, value, sample, moneyField) {
       var shown = moneyField ? formatMoney(Math.round(Number(value) || 0), 0) : String(value);
@@ -7183,10 +7209,22 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     });
     var head = m.ahead ? "Buying pulls ahead in year " + m.ahead : "Renting stays ahead through year 10";
     var share = m.share == null ? "" : Math.round(m.share * 100) + "% of take-home";
-    var help = "Monthly cost to own = principal and interest on a fixed loan, plus property tax, insurance, HOA, and upkeep. Upkeep defaults to 1% of the price a year. The share is that monthly total ÷ monthly take-home.\n\n" +
-      "The 10-year comparison starts from the same investable balance. Buying moves the down payment into the house. Each year the home appreciates, the loan balance falls, and tax and upkeep follow the home’s value. Selling costs come off the home at the end of the comparison.\n\n" +
-      "Rent grows each year. The gap between the year’s cost to own and the year’s rent is invested by the path that spends less, at the investment growth rate. The first year the buy path’s net worth is higher is the year buying pulls ahead.\n\n" +
-      "This is a calculator. It is not a recommendation.";
+    var help = calcHelpText(
+      "Whether buying a home or renting (and investing the difference) leaves you with more money after 10 years. It also shows what owning would cost you each month next to your rent.",
+      [
+        "Monthly cost to own = principal and interest on a fixed loan, plus property tax, insurance, HOA, and upkeep.",
+        "Upkeep defaults to 1% of the price a year.",
+        "The share is that monthly total ÷ monthly take-home.",
+        "The 10-year comparison starts from the same investable balance.",
+        "Buying moves the down payment into the house.",
+        "Each year the home appreciates, the loan balance falls, and tax and upkeep follow the home’s value.",
+        "Selling costs come off the home at the end of the comparison.",
+        "Rent grows each year.",
+        "The gap between the year’s cost to own and the year’s rent is invested by the path that spends less, at the investment growth rate.",
+        "The first year the buy path’s net worth is higher is the year buying pulls ahead.",
+        "This is a calculator. It is not a recommendation."
+      ]
+    );
     function num(label, key, value, sample, moneyField) {
       var shown = moneyField ? formatMoney(Math.round(Number(value) || 0), 0) : String(value);
       var extra = moneyField ? ' class="mono" data-calc-money="1" inputmode="numeric" autocomplete="off"' : ' inputmode="decimal"';
@@ -7251,19 +7289,29 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   /* Same inputs Wrapped and FI already read (age, retire age, spending, inflation, return). */
   function dashRetirementCardHtml() {
     var R = dashRetirement(), I = R.I, h = "";
-    var help = "Nest egg needed = yearly spending × (1 + inflation)^years ÷ 4% (shown in today’s dollars too: spending ÷ 4%). " +
-      "Projected nest egg = your retirement + taxable accounts now (no home or vehicles), growing at your return each year, plus this year’s contributions (you + employer + other additions) added every year and rising with inflation. " +
-      "4% rule income = projected nest egg (today’s dollars) × 4%.\n\n" + ESTIMATE_DISCLAIMER;
+    var how = [
+      "Nest egg needed = yearly spending × (1 + inflation)^years ÷ 4%.",
+      "In today’s dollars: spending ÷ 4%.",
+      "Projected nest egg = your retirement + taxable accounts now (no home or vehicles), growing at your return each year, plus this year’s contributions (you + employer + other additions) added every year and rising with inflation.",
+      "4% rule income = projected nest egg (today’s dollars) × 4%."
+    ];
+    if (R.ready) {
+      how.push("My number = yearly spending in today’s dollars, grown by inflation to the year you retire, ÷ the 4% withdrawal rate.");
+      how.push(moneyWhole(I.spend) + " × (1 + " + Math.round(I.infl * 10) / 10 + "%)^" + R.years + " = " + moneyWhole(I.spend * Math.pow(1 + I.infl / 100, R.years)) + " a year at " + I.retireAge + ".");
+      how.push("÷ 4% = " + moneyWhole(R.myNumber) + ".");
+      how.push("Spending, ages, inflation and return are editable on this card; the 4% rate is fixed.");
+    }
+    var help = calcHelpText(
+      "How much money you'll need saved by the age you retire, so you can keep spending what you entered each year. On the right is where you're headed, based on what you have now and what you're adding each month.",
+      how
+    );
     var short = R.ready && R.status === "short";
     var pill = R.ready ? '<span class="calc-pill ' + (short ? "short" : "ok") + '">' + (short ? "Behind pace" : "On track") + "</span>" : "";
     h += '<section class="dash-card dash-ret calc-card" id="dash-ret">' +
       calcHeadHtml("MY NUMBER · RETIRE AT " + I.retireAge, help, pill);
     if (R.ready) {
-      var myHelp = "My number = yearly spending in today’s dollars, grown by inflation to the year you retire, ÷ the 4% withdrawal rate.\n\n" +
-        moneyWhole(I.spend) + " × (1 + " + Math.round(I.infl * 10) / 10 + "%)^" + R.years + " = " + moneyWhole(I.spend * Math.pow(1 + I.infl / 100, R.years)) + " a year at " + I.retireAge + "; ÷ 4% = " + moneyWhole(R.myNumber) + ".\n\n" +
-        "Spending, ages, inflation and return are editable on this card; the 4% rate is fixed. Estimate, not advice.";
       h += '<div class="calc-vs">' +
-        '<div class="calc-vs-col"><p class="calc-vs-k">MY NUMBER ' + helpQ(myHelp) + '</p><p class="calc-vs-v">' + moneyWhole(R.myNumber) + "</p>" +
+        '<div class="calc-vs-col"><p class="calc-vs-k">MY NUMBER</p><p class="calc-vs-v">' + moneyWhole(R.myNumber) + "</p>" +
         '<p class="caption">Needed at age ' + I.retireAge + "</p>" +
         '<p class="caption">' + moneyWhole(R.needToday) + " in today’s $</p></div>" +
         '<div class="calc-vs-col"><p class="calc-vs-k">ON TRACK FOR</p><p class="calc-vs-v ' + (short ? "berry" : "moss") + '">' + moneyWhole(R.projNominal) + "</p>" +
@@ -7331,6 +7379,10 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     }
     if (a >= 1000) return "$" + Math.round(a / 1000) + "k";
     return moneyWhole(a);
+  }
+  function calcHelpText(plain, how) {
+    var lines = Array.isArray(how) ? how : String(how || "").split(/\n+/);
+    return "What this calculates\n\n" + plain + "\n\nHow it's calculated\n\n" + lines.map(function (line) { return String(line || "").trim(); }).filter(Boolean).join("\n") + "\n\nEstimate, not advice.";
   }
   function calcHeadHtml(kicker, help, pillHtml) {
     return '<div class="calc-head"><p class="dash-k">' + kicker + (help ? " " + helpQ(help) : "") + "</p>" + (pillHtml || "") + "</div>";
@@ -22125,6 +22177,10 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     var el = document.getElementById("help-pop");
     if (el) el.remove();
   }
+  function parseCalcHelp(text) {
+    var m = String(text || "").match(/^What this calculates\n+([\s\S]*?)\n+How it's calculated\n+([\s\S]*?)\n+Estimate, not advice\.\s*$/);
+    return m ? { plain: m[1].trim(), how: m[2].trim() } : null;
+  }
   function showHelpPopup(text) {
     closeHelpPopup();
     var el = document.createElement("div");
@@ -22132,8 +22188,23 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     el.className = "help-pop";
     el.setAttribute("role", "dialog");
     el.setAttribute("aria-modal", "true");
-    el.innerHTML = '<div class="help-card"><p></p><button type="button" class="planner-apply" data-help-ok="1">OK</button></div>';
-    el.querySelector("p").textContent = text;
+    var calc = parseCalcHelp(text);
+    if (calc) {
+      el.innerHTML = '<div class="help-card calc-help-card">' +
+        '<div class="calc-help-scroll">' +
+        "<h3>What this calculates</h3><p class=\"calc-help-plain\"></p>" +
+        '<hr class="calc-help-rule">' +
+        "<h3>How it's calculated</h3><ul class=\"calc-help-list\"></ul>" +
+        '<p class="calc-help-end">Estimate, not advice.</p></div>' +
+        '<button type="button" class="planner-apply" data-help-ok="1">OK</button></div>';
+      el.querySelector(".calc-help-plain").textContent = calc.plain;
+      el.querySelector(".calc-help-list").innerHTML = calc.how.split(/\n+/).map(function (line) {
+        return "<li>" + esc(line) + "</li>";
+      }).join("");
+    } else {
+      el.innerHTML = '<div class="help-card"><p></p><button type="button" class="planner-apply" data-help-ok="1">OK</button></div>';
+      el.querySelector("p").textContent = text;
+    }
     document.body.appendChild(el);
     var ok = el.querySelector("button");
     /* Focusing OK used to scroll a long popup to its bottom; open at the top instead. */
@@ -22658,7 +22729,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   }
 
   /* V37.5.14 Profile › Data: Excel, PDF report, full backup / restore (all local) ---- */
-  var APP_VERSION = "37.5.203";
+  var APP_VERSION = "37.5.204";
   /* Feedback is a plain mailto: the user's own email app sends it; nothing is tracked or sent by the app. */
   function feedbackMailto() {
     var body = "What were you doing?\n\n\nWhat happened?\n\n\nWhat did you expect?\n\n";

@@ -117,8 +117,8 @@ const SEED = `(() => {
     await shot("roth-default.png");
     await ev(`document.querySelector('#dash-roth .help-q').click()`);
     await sleep(200);
-    const help = await ev(`(document.querySelector('#help-pop p') || {}).textContent || ''`);
-    if (!/same place|not a recommendation|required minimum/i.test(help)) fail.push("roth help " + help.slice(0, 180));
+    const help = await ev(`(document.getElementById('help-pop') || {}).innerText || ''`);
+    if (!/What this calculates/i.test(help) || !/How it's calculated/i.test(help) || !/same place|not a recommendation|required minimum/i.test(help) || !/Estimate, not advice/i.test(help)) fail.push("roth help " + help.slice(0, 220));
     await shot("roth-help.png");
     await ev(`document.querySelector('#help-pop [data-help-ok]').click()`);
     await sleep(100);
@@ -183,8 +183,8 @@ const SEED = `(() => {
     await shot("buy-default.png");
     await ev(`document.querySelector('#dash-buy .help-q').click()`);
     await sleep(200);
-    const buyHelp = await ev(`(document.querySelector('#help-pop p') || {}).textContent || ''`);
-    if (!/not a recommendation|down payment|rent/i.test(buyHelp)) fail.push("buy help " + buyHelp.slice(0, 180));
+    const buyHelp = await ev(`(document.getElementById('help-pop') || {}).innerText || ''`);
+    if (!/What this calculates/i.test(buyHelp) || !/How it's calculated/i.test(buyHelp) || !/not a recommendation|down payment|rent/i.test(buyHelp) || !/Estimate, not advice/i.test(buyHelp)) fail.push("buy help " + buyHelp.slice(0, 220));
     await shot("buy-help.png");
     console.log("roth:", head, "->", head2);
     console.log("fi:", fiHead, "->", fiHead2);
