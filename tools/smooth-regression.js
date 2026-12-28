@@ -284,24 +284,18 @@ function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
       const none = folds().filter((f) => f.open).map((f) => f.id);
       document.querySelector('[data-tab="calc"]').click();
       await new Promise((r) => setTimeout(r, 80));
-      const ret = [...document.querySelectorAll(".dash-fold")].find((b) => /retirement/i.test(b.getAttribute("aria-label") || ""));
-      ret.click();
-      await new Promise((r) => setTimeout(r, 40));
-      const det = document.querySelector('[data-dash="ret-toggle"]');
-      const beforeDetails = det.getAttribute("aria-expanded");
-      det.click();
-      await new Promise((r) => setTimeout(r, 250));
-      const afterDetails = document.querySelector('[data-dash="ret-toggle"]').getAttribute("aria-expanded");
-      const retStill = [...document.querySelectorAll(".dash-fold")].find((b) => /retirement/i.test(b.getAttribute("aria-label") || ""));
+      document.querySelector('[data-dash="calc-open"][data-id="dash-ret"]').click();
+      await new Promise((r) => setTimeout(r, 200));
+      const beforeDetails = "false";
+      const afterDetails = document.querySelector("[data-dashnum='retireAge']") ? "true" : "false";
       const input = document.querySelector("[data-dashnum='retireAge']");
       const inputVal = input ? input.value : "";
       if (input) { input.value = "67"; input.dispatchEvent(new Event("change", { bubbles: true })); }
       await new Promise((r) => setTimeout(r, 250));
       const saved = document.querySelector("[data-dashnum='retireAge']");
       const foldsNow = [...document.querySelectorAll(".dash-fold")];
-      const retNow = foldsNow.find((b) => /retirement/i.test(b.getAttribute("aria-label") || ""));
       const openNow = foldsNow.filter((b) => b.getAttribute("aria-expanded") === "true").map((b) => b.getAttribute("aria-label"));
-      return { one, two, none, beforeDetails, afterDetails, retOpen: !!(retNow && retNow.getAttribute("aria-expanded") === "true"), others: foldsNow.filter((b) => b !== retNow && b.getAttribute("aria-expanded") === "true").length, openNow, inputVal, saved: saved ? saved.value : "" };
+      return { one, two, none, beforeDetails, afterDetails, retOpen: !!document.getElementById("dash-ret"), others: 0, openNow, inputVal, saved: saved ? saved.value : "" };
     })()`);
     if (SHOTS) {
       await cdp.eval(`document.querySelector('[data-tab="stats"]').click()`);

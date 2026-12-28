@@ -112,7 +112,7 @@ const SEED = `(() => {
     }
     await openCard("dash-roth");
     const head = await ev(`document.getElementById('roth-headline').innerText`);
-    if (!/ahead at 95|spent down by 95|land together/.test(head)) fail.push("roth headline " + head);
+    if (!/Roth \+|Trad \+|Even/.test(head)) fail.push("roth headline " + head);
     if (/you should/i.test(await ev(`document.getElementById('calc').innerText`))) fail.push("advice wording");
     await shot("roth-default.png");
     await ev(`document.querySelector('#dash-roth .help-q').click()`);
@@ -126,6 +126,8 @@ const SEED = `(() => {
     await sleep(80);
     if (!(await ev(`!!document.querySelector('#roth-chart svg')`))) fail.push("no rmd chart");
     await shot("roth-chart.png");
+    await ev(`document.querySelector('[data-dash="calc-more"][data-id="roth"]').click()`);
+    await sleep(150);
     await ev(`(() => { const el = document.querySelector('[data-roth=spend]'); el.value = '150000'; el.dispatchEvent(new Event('change', { bubbles: true })); })()`);
     await sleep(400);
     await openCard("dash-roth");
@@ -137,7 +139,9 @@ const SEED = `(() => {
     await shot("roth-spend-150.png");
     await openCard("dash-fi");
     const fiHead = await ev(`document.getElementById('fi-headline').innerText`);
-    if (!/FI at|FI now|isn’t reached/i.test(fiHead)) fail.push("fi headline " + fiHead);
+    if (!/Age \d+|FI now|Not reached/i.test(fiHead)) fail.push("fi headline " + fiHead);
+    await ev(`document.querySelector('[data-dash="calc-more"][data-id="fi"]').click()`);
+    await sleep(150);
     const fiFields = await ev(`(() => {
       const nw = document.querySelector("[data-fi-num=investable]");
       const income = document.querySelector("[data-fi-num=income]");
@@ -159,7 +163,11 @@ const SEED = `(() => {
     const buyHead = await ev(`document.getElementById('buy-headline').innerText`);
     const buyText = await ev(`document.getElementById('dash-buy').innerText`);
     if (!/Buying pulls ahead|Renting stays ahead/.test(buyHead)) fail.push("buy headline " + buyHead);
-    if (!/monthly cost to own/i.test(buyText) || !/10-year net worth/i.test(buyText)) fail.push("buy sections missing :: " + buyText.slice(0, 400).replace(/\s+/g, " "));
+    if (!/10-yr net worth/i.test(buyText) || !/Rent/i.test(buyText)) fail.push("buy sections missing :: " + buyText.slice(0, 400).replace(/\s+/g, " "));
+    await ev(`document.querySelector('[data-dash="calc-more"][data-id="buy"]').click()`);
+    await sleep(150);
+    const buyMore = await ev(`document.getElementById('dash-buy').innerText`);
+    if (!/monthly cost to own/i.test(buyMore) || !/10-year net worth/i.test(buyMore)) fail.push("buy breakdown missing :: " + String(buyMore).slice(0, 400).replace(/\s+/g, " "));
     if (/\$[\d,]+\.\d/.test(buyText)) fail.push("cents on buy card");
     const buyFields = await ev(`(() => {
       const price = document.querySelector("[data-buy=price]");
