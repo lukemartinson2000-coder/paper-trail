@@ -4856,6 +4856,10 @@ body.no-banner .phone { margin-top: 0; }
 /* Statement grids (Net worth, Income statement) */
 .sg-pass{padding-bottom:24px}
 .sg-title{display:flex;align-items:center;justify-content:center;gap:4px;margin:8px 0 6px}
+.sg-title .is-add-line{width:36px;height:36px;border-radius:50%;border:1px dashed var(--rule);background:transparent;color:var(--moss);font-size:calc(22px * var(--fs-scale));line-height:1;cursor:pointer}
+.nw-add-row{border:0;background:transparent;color:var(--moss);font:650 calc(15px * var(--fs-scale)) var(--ui);padding:8px 0;cursor:pointer;text-align:left}
+.nw-yearly-growth{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:8px 0;font-size:calc(15px * var(--fs-scale))}
+.is-add-choice .nw-add-choice{margin:8px 16px}
 .sg-title h2{margin:0;font-family:var(--serif);font-size:calc(22px * var(--fs-scale))}
 .sg-wrap{position:relative;overflow-x:auto;-webkit-overflow-scrolling:touch;margin:6px -16px 0;border-top:1px solid rgba(127,127,127,.18);overscroll-behavior-x:contain}
 .sg-grid{border-collapse:separate;border-spacing:0;font-size:calc(14px * var(--fs-scale));min-width:100%}
@@ -5097,6 +5101,7 @@ body.night .sg-grid td.sg-goalcol.empty { color: color-mix(in srgb, var(--gold) 
 .inc-remain-foot{display:flex;justify-content:space-between;align-items:baseline;margin:2px 4px 12px;padding-top:8px;border-top:1px solid var(--rule);font-family:var(--serif);font-size:calc(16px * var(--fs-scale))}
 .inc-remain-foot strong{font-size:calc(22px * var(--fs-scale));font-weight:600}
 .inc-note{margin:0 2px 8px}
+.inc-item .inc-name{margin:0 2px 12px}
 .income-fold-head{display:flex;width:100%;justify-content:space-between;align-items:baseline;gap:8px;padding:12px 14px;border:0;background:transparent;color:var(--ink);font:inherit;font-size:calc(16px * var(--fs-scale));text-align:left;cursor:pointer}
 .income-fold-chev{display:inline-block;width:1em;color:var(--muted)}
 .income-fold.open{padding-bottom:6px}
@@ -5287,13 +5292,14 @@ button.left-to-budget { display: block; width: calc(100% - 32px); border: 0; bac
 .b-trend-btn:focus-visible, .b-card-head:focus-visible, button.left-to-budget:focus-visible { outline: 2px solid var(--moss); outline-offset: 2px; }
 .b-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 0; border-top: 1px solid var(--rule); }
 .b-line .line-name { flex: 1 1 auto; min-width: 0; text-align: left; }
-.b-line .line-assigned-btn { margin-left: auto; border: 0; background: transparent; padding: 6px 2px; min-height: 36px; font-variant-numeric: tabular-nums; cursor: pointer; }
+.b-line .line-assigned-btn { margin-left: auto; flex: 0 0 auto; white-space: nowrap; border: 0; background: transparent; padding: 6px 2px; min-height: 36px; font-variant-numeric: tabular-nums; cursor: pointer; }
 .b-line .b-prog { flex: 1 0 100%; height: 3px; margin: 0; }
 .b-card .add-line, .b-card .income-add { display: flex; width: 100%; height: auto; min-height: 44px; margin: 4px 0 2px; justify-content: flex-start; padding: 0 2px; font-size: calc(15px * var(--fs-scale)); font-weight: 650; color: var(--moss); }
 .b-card .add-line.add-line-quiet { color: var(--muted); font-weight: 500; font-size: calc(14px * var(--fs-scale)); min-height: 36px; margin-top: 6px; }
 .line-edit-note { margin: 6px 2px 0; color: var(--muted); font-size: calc(13px * var(--fs-scale)); }
 .line-edit { display: flex; align-items: center; gap: 6px; min-width: 0; border: 1px dashed color-mix(in srgb, var(--ink) 28%, var(--rule)); border-radius: 8px; background: color-mix(in srgb, var(--moss) 6%, var(--card)); }
-.line-edit-name { flex: 1 1 auto; min-height: 44px; padding: 4px 8px; }
+.b-line .line-edit { flex: 1 1 0; min-width: 0; max-width: 100%; }
+.line-edit-name { flex: 1 1 auto; min-width: 0; min-height: 44px; padding: 4px 8px; }
 .line-edit-aff { color: var(--moss); font-size: calc(14px * var(--fs-scale)); line-height: 1; }
 /* Plan screen: green is only for something you can edit. Group names, totals, and summaries stay black or grey.
    --moss already clears 4.5:1 on white, on the night card, and on the December cream card. */
