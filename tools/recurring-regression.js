@@ -48,7 +48,8 @@ const state = {
       categories: [{ id: "food3", name: "Food", sortOrder: 0, lines: [{ id: "groc3", name: "Groceries", assigned: 0, sortOrder: 0 }] }],
       transactions: [
         { id: "g1", payee: "Gym", amount: 15, date: "2026-03-01", categoryId: "food3", lineId: "groc3", recurId: "gym", recurDue: "2026-03-01", autoAdded: true },
-        { id: "g2", payee: "Gym", amount: 15, date: "2026-03-01", categoryId: "food3", lineId: "groc3", recurId: "gym", recurDue: "2026-03-01", autoAdded: true }
+        { id: "g2", payee: "Gym", amount: 15, date: "2026-03-01", categoryId: "food3", lineId: "groc3", recurId: "gym", recurDue: "2026-03-01", autoAdded: true },
+        { id: "mkt", payee: "Corner Market", amount: 18, date: "2026-03-08", categoryId: "food3", lineId: "groc3" }
       ]
     }
   },
@@ -202,7 +203,9 @@ function bookFrom(raw) {
     await sleep(150);
     if (await ev(`!!document.querySelector(".recur-deck")`)) fail.push("later did not dismiss the deck");
 
-    await ev(`document.querySelector('[data-act=add-spend]').click()`);
+    await ev(`document.getElementById('fab-add').click()`);
+    await sleep(150);
+    await ev(`document.querySelector('[data-act=fab-new-tx]').click()`);
     await sleep(250);
     await ev(`document.querySelector('[data-ed-in=recur]').click()`);
     await sleep(250);
@@ -238,6 +241,67 @@ function bookFrom(raw) {
     await ev(`([...document.querySelectorAll('.tx-row')].find((r) => /Rent/.test(r.textContent)) || document.body).scrollIntoView({block:'center'})`);
     await sleep(80);
     await shot("recur-auto.png");
+
+    await ev(`document.querySelector('[data-act=next-month]').click()`);
+    await sleep(250);
+    if (await ev(`!!document.querySelector(".recur-deck")`)) {
+      await ev(`document.querySelector("[data-act=recur-deck-later]").click()`);
+      await sleep(120);
+    }
+    const gymLinked = await ev(`(() => {
+      const row = [...document.querySelectorAll('.tx-row')].find((r) => /Gym/.test(r.textContent));
+      if (row) row.click();
+      return !!row;
+    })()`);
+    await sleep(250);
+    const gymRepeat = await ev(`(document.querySelector('.ed-recur-linked') || {}).textContent || ''`);
+    if (!gymLinked || !/Repeats monthly/.test(gymRepeat)) fail.push("linked recurring edit " + gymRepeat);
+    await ev(`document.querySelector('[data-ed=close]').click()`);
+    await sleep(200);
+    await ev(`(() => {
+      const row = [...document.querySelectorAll('.tx-row')].find((r) => /Corner Market/.test(r.textContent));
+      if (row) row.click();
+    })()`);
+    await sleep(250);
+    const makeLabel = await ev(`(document.querySelector('.ed-recur-check') || {}).textContent || ''`);
+    if (!/Make recurring/.test(makeLabel)) fail.push("edit sheet missing Make recurring " + makeLabel);
+    await ev(`document.querySelector('[data-ed-in=recur]').click()`);
+    await sleep(200);
+    const freqReady = await ev(`(() => {
+      const sel = document.querySelector('[data-ed-in=recurFreq]');
+      if (!sel) return null;
+      sel.value = 'weekly';
+      sel.dispatchEvent(new Event('change', { bubbles: true }));
+      return [...sel.options].map((o) => o.textContent);
+    })()`);
+    if (!freqReady || freqReady.join("|") !== "Monthly|Weekly|Every 2 weeks|Yearly") fail.push("frequency choices " + JSON.stringify(freqReady));
+    await ev(`document.querySelector('form.sheet.ed-add button[type=submit]').click()`);
+    await sleep(350);
+    const made = await ev(`(() => {
+      const book = JSON.parse(localStorage.getItem("PaperTrail.preview.v6") || "{}");
+      const tx = ((book.months || {})["2026-3"] || {}).transactions || [];
+      const hit = tx.filter((t) => t.id === "mkt")[0];
+      const rule = (book.recurring || []).filter((r) => hit && r.id === hit.recurId)[0];
+      return { recurId: hit && hit.recurId, payee: rule && rule.payee, amount: rule && rule.amount, frequency: rule && rule.frequency, lineId: rule && rule.lineId, nextDate: rule && rule.nextDate };
+    })()`);
+    console.log("made", JSON.stringify(made));
+    if (!made || made.payee !== "Corner Market" || made.amount !== 18 || made.frequency !== "weekly" || made.lineId !== "groc3") fail.push("make recurring from edit " + JSON.stringify(made));
+    await ev(`(() => {
+      const row = [...document.querySelectorAll('.tx-row')].find((r) => /Corner Market/.test(r.textContent));
+      if (row) row.click();
+    })()`);
+    await sleep(250);
+    const marketRepeat = await ev(`(document.querySelector('.ed-recur-linked') || {}).textContent || ''`);
+    if (!/Repeats weekly/.test(marketRepeat)) fail.push("saved recurring edit " + marketRepeat);
+    await ev(`document.querySelector('.ed-recur-linked').click()`);
+    await sleep(250);
+    const ruleEdit = await ev(`(() => ({
+      title: (document.querySelector("#modal h3") || {}).textContent || "",
+      freq: (document.querySelector('#modal select[name=frequency]') || {}).value || ""
+    }))()`);
+    if (!ruleEdit || ruleEdit.freq !== "weekly") fail.push("repeats opens rule editor " + JSON.stringify(ruleEdit));
+    await ev(`document.querySelector("[data-act=close-modal]").click()`);
+    await sleep(200);
 
     await ev(`document.querySelector('.tab[data-tab=budget]').click()`);
     await sleep(200);
@@ -287,13 +351,14 @@ function bookFrom(raw) {
         takeHome: !!card.querySelector('.take-home-line'),
         add: add ? add.textContent.trim() : '',
         quiet: add ? getComputedStyle(add).color : '',
+        more: !!card.querySelector('[data-act=income-more]'),
         manual: !!card.querySelector('[data-act=it-true-manual]'),
         trend: card.querySelectorAll('.b-trend-btn').length,
         pay: (card.querySelector('.line-name-ink') || {}).textContent || ''
       };
     })()`);
     console.log("income card", JSON.stringify(incomeCard));
-    if (!incomeCard || incomeCard.takeHome || incomeCard.add !== "+ Add a line" || !incomeCard.manual || incomeCard.trend || incomeCard.pay !== "Paycheck 1") fail.push("income card " + JSON.stringify(incomeCard));
+    if (!incomeCard || incomeCard.takeHome || incomeCard.add !== "+ Add a line" || !incomeCard.more || incomeCard.manual || incomeCard.trend || incomeCard.pay !== "Paycheck 1") fail.push("income card " + JSON.stringify(incomeCard));
     const planTrends = await ev(`document.querySelectorAll('.b-trend-btn').length`);
     if (planTrends) fail.push("plan view still has a trend button");
     await shot("plan-no-trend.png");
@@ -343,9 +408,11 @@ function bookFrom(raw) {
     await sleep(250);
     await ev(`([...document.querySelectorAll('.b-card-name')].find((n) => n.textContent.replace(/›/g, "").trim() === 'Food') || document.body).click()`);
     await sleep(200);
-    const spentTrends = await ev(`document.querySelectorAll('.b-trend-btn').length`);
+    await ev(`(() => { const more = document.querySelector('[data-act="income-more"]'); if (more) more.click(); })()`);
+    await sleep(120);
+    const spentTrends = await ev(`document.querySelectorAll('[data-act="open-budget-trend"][data-kind="income"]').length`);
     if (!spentTrends) fail.push("spent view lost the trend button");
-    await ev(`(document.querySelector('.b-trend-btn') || document.body).scrollIntoView({block:'center'})`);
+    await ev(`(document.querySelector('[data-act="open-budget-trend"]') || document.body).scrollIntoView({block:'center'})`);
     await sleep(80);
     await shot("spent-trend.png");
     await ev(`document.querySelector('[data-act=envelope-mode][data-mode=planned]').click()`);

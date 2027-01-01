@@ -137,12 +137,12 @@ function seed(data) {
     await mode("spent");
     const spent = await head();
     console.log("assigned-spent", JSON.stringify(spent));
-    if (!spent || !spent.stamp || spent.mode !== "Spent" || spent.text !== "$800.00 left to spend") fail.push("spent stamp " + JSON.stringify(spent));
+    if (!spent || !spent.stamp || spent.mode !== "Spent" || spent.text !== "$200.00 spent of $1,000.00 planned") fail.push("spent stamp " + JSON.stringify(spent));
     await headShot("budget-stamp-spent-light.png");
     await mode("planned");
     const planned = await head();
     console.log("assigned-planned", JSON.stringify(planned));
-    if (!planned || !planned.stamp || planned.mode !== "Planned" || planned.text !== "$800.00 left to spend") fail.push("planned stamp " + JSON.stringify(planned));
+    if (!planned || !planned.stamp || planned.mode !== "Planned" || planned.text !== "$0.00 left to budget") fail.push("planned stamp " + JSON.stringify(planned));
     if (await ev(`/left to plan|over planned|spent this month/.test(document.body.innerText)`)) fail.push("old month total copy came back");
     await headShot("budget-stamp-planned-light.png");
     await ev(`document.querySelector(".budget-assign-head .stamp").click()`);
@@ -154,7 +154,7 @@ function seed(data) {
     await sleep(150);
     await theme("dark");
     const planD = await head();
-    if (!planD || !planD.stamp || planD.text !== "$800.00 left to spend") fail.push("dark planned " + JSON.stringify(planD));
+    if (!planD || !planD.stamp || planD.text !== "$0.00 left to budget") fail.push("dark planned " + JSON.stringify(planD));
     await headShot("budget-stamp-planned-dark.png");
     await mode("spent");
     await headShot("budget-stamp-spent-dark.png");

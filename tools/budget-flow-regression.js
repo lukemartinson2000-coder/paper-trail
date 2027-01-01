@@ -215,7 +215,7 @@ function seedSrc() {
       await other("stats", "slate-dashboard-dark.png");
       await other("spend", "slate-transactions-dark.png");
       async function openSplit() {
-        const opened = await ev(`(() => { const b = document.querySelector(".fab-add") || document.querySelector('[data-act="add-spend"]'); if (b) b.click(); return !!b; })()`);
+        const opened = await ev(`(() => { const b = document.querySelector(".fab-add") || document.querySelector('[data-act="add-spend"]'); if (b) b.click(); const n = document.querySelector('[data-act="fab-new-tx"]'); if (n) n.click(); return !!b; })()`);
         await sleep(400);
         await ev(`(() => { const b = document.querySelector('[data-ed="picker"]'); if (b) b.click(); })()`);
         await sleep(300);

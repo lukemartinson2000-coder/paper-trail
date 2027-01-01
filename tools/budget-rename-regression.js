@@ -46,6 +46,7 @@ const state = {
 };
 const SEED = `(() => {
   if (sessionStorage.getItem("pt-rename-keep") === "1") return;
+  window.PT_TEST_TODAY = "2026-12-13";
   localStorage.setItem("PaperTrail.preview.v6", ${JSON.stringify(JSON.stringify(state))});
   localStorage.setItem("PaperTrail.tourSeen.stats", "1");
   localStorage.setItem("PaperTrail.tourSeen.spend", "1");
@@ -119,88 +120,60 @@ const SEED = `(() => {
     await send("Page.addScriptToEvaluateOnNewDocument", { source: SEED });
     await send("Page.navigate", { url: BASE });
     for (let i = 0; i < 40; i++) { if (await ev("!!document.querySelector('[data-card=income] .b-card-head')")) break; await sleep(150); }
-    const listPencils = await ev(`(() => {
-      const visible = (el) => el && getComputedStyle(el).display !== "none" && el.getBoundingClientRect().width > 0;
-      return [...document.querySelectorAll(".b-head-pencil, .plan-pencil")].filter(visible).length;
-    })()`);
-    if (listPencils) fail.push("planned list shows pencils " + listPencils);
+    const groupPencils = await ev(`document.querySelectorAll(".b-head-pencil").length`);
+    if (groupPencils) fail.push("group pencils still on the budget " + groupPencils);
     await ev(`document.querySelector('[data-card=income] .b-card-head').click()`);
     await sleep(150);
-
-    await ev(`document.querySelector('[data-act=budget-rename][data-id=income]').click()`);
-    await sleep(200);
-    const pencil = await ev(`(() => {
-      const card = document.querySelector('[data-card=income]');
-      const btn = card.querySelector(".b-head-pencil");
-      return { on: btn.classList.contains("is-on"), note: (card.querySelector(".line-edit-note") || {}).textContent || "", name: (card.querySelector(".line-name-ink") || {}).textContent || "" };
-    })()`);
-    if (!pencil || !pencil.on || pencil.name !== "Paycheck 1" || !/Tap a name/.test(pencil.note)) fail.push("income pencil mode " + JSON.stringify(pencil));
-    await crop('[data-card=income]', "rename-income-pencil.png");
-
     await ev(`document.querySelector('[data-card=income] .line-name').click()`);
-    await sleep(150);
-    const mid = await ev(`(() => {
-      const input = document.querySelector("[data-act=budget-rename-input]");
-      if (!input) return null;
-      return { value: input.value, focused: document.activeElement === input, start: input.selectionStart, end: input.selectionEnd };
+    await sleep(200);
+    const sheet = await ev(`(() => {
+      const name = document.querySelector('#modal input[name="name"]');
+      const planned = document.querySelector("#modal .inc-plan-input");
+      return { name: name ? name.value : "", planned: planned ? planned.value : "", remain: /Remaining/.test((document.querySelector("#modal") || {}).innerText || "") };
     })()`);
-    if (!mid || mid.value !== "Paycheck 1" || !mid.focused || mid.start !== mid.value.length) fail.push("mid rename " + JSON.stringify(mid));
-    await crop('[data-card=income]', "rename-paycheck-field.png");
-
+    if (!sheet || sheet.name !== "Paycheck 1" || !sheet.planned || !sheet.remain) fail.push("income sheet " + JSON.stringify(sheet));
+    await crop("#modal .inc-item", "rename-paycheck-field.png");
     await ev(`(() => {
-      const input = document.querySelector("[data-act=budget-rename-input]");
-      input.value = "";
-      input.dispatchEvent(new Event("focusout", { bubbles: true }));
-    })()`);
-    await sleep(200);
-    const empty = await ev(`(document.querySelector('[data-card=income] .line-name-ink') || {}).textContent || ""`);
-    if (empty !== "Paycheck 1") fail.push("empty name should revert, got " + empty);
-
-    await ev(`document.querySelector('[data-card=income] .line-name').click()`);
-    await sleep(100);
-    const escDbg = await ev(`(() => {
-      const input = document.querySelector("[data-act=budget-rename-input]");
-      input.value = "Nope";
-      const before = document.activeElement === input;
-      input.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
-      const after = document.activeElement === input;
-      return { before: before, after: after, revert: input.dataset.revert || "", done: input.dataset.renameDone || "" };
-    })()`);
-    await sleep(200);
-    const escaped = await ev(`(document.querySelector('[data-card=income] .line-name-ink') || {}).textContent || ""`);
-    if (escaped !== "Paycheck 1") fail.push("escape should revert, got " + escaped + " dbg " + JSON.stringify(escDbg));
-
-    await ev(`document.querySelector('[data-card=income] .line-name').click()`);
-    await sleep(100);
-    await ev(`(() => {
-      const input = document.querySelector("[data-act=budget-rename-input]");
-      input.value = "Base pay";
-      input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+      const name = document.querySelector('#modal input[name="name"]');
+      name.value = "Base pay";
+      document.querySelector('[data-act="income-item-save"]').click();
     })()`);
     await sleep(250);
     const named = await ev(`(document.querySelector('[data-card=income] .line-name-ink') || {}).textContent || ""`);
     if (named !== "Base pay") fail.push("saved name " + named);
     await crop('[data-card=income]', "rename-paycheck-done.png");
 
-    await ev(`document.querySelector('[data-card=food] .b-card-head').click()`);
-    await sleep(120);
-    await ev(`document.querySelector('[data-act=budget-rename][data-id=food]').click()`);
-    await sleep(200);
-    await ev(`document.querySelector('[data-card=food] .line-name').click()`);
-    await sleep(150);
-    const foodMid = await ev(`(() => {
-      const input = document.querySelector("[data-act=budget-rename-input]");
-      return input ? { value: input.value, kind: input.getAttribute("data-kind"), focused: document.activeElement === input } : null;
-    })()`);
-    if (!foodMid || foodMid.value !== "Groceries" || foodMid.kind !== "line" || !foodMid.focused) fail.push("food rename " + JSON.stringify(foodMid));
-    await crop('[data-card=food]', "rename-groceries-field.png");
     await ev(`(() => {
-      const input = document.querySelector("[data-act=budget-rename-input]");
-      input.value = "Market run";
-      input.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
+      const card = [...document.querySelectorAll(".b-card")].find((c) => /Food/.test((c.querySelector(".b-card-name") || {}).textContent || ""));
+      card.querySelector(".b-card-head").click();
+    })()`);
+    await sleep(120);
+    await ev(`(() => {
+      const card = [...document.querySelectorAll(".b-card")].find((c) => /Food/.test((c.querySelector(".b-card-name") || {}).textContent || ""));
+      card.querySelector(".line-name").click();
+    })()`);
+    await sleep(200);
+    const foodMid = await ev(`(() => {
+      const name = document.querySelector('#modal input[name="name"]');
+      return name ? { value: name.value } : null;
+    })()`);
+    if (!foodMid || foodMid.value !== "Groceries") fail.push("food rename " + JSON.stringify(foodMid));
+    await crop("#modal", "rename-groceries-field.png");
+    await ev(`(() => {
+      const name = document.querySelector('#modal input[name="name"]');
+      name.value = "Market run";
+      const form = document.querySelector("#modal form");
+      if (form && form.requestSubmit) form.requestSubmit();
+      else {
+        const save = document.querySelector("#modal button.primary");
+        if (save) save.click();
+      }
     })()`);
     await sleep(250);
-    const foodName = await ev(`(document.querySelector('[data-card=food] .line-name-ink') || {}).textContent || ""`);
+    const foodName = await ev(`(() => {
+      const card = [...document.querySelectorAll(".b-card")].find((c) => /Food/.test((c.querySelector(".b-card-name") || {}).textContent || ""));
+      return (card && card.querySelector(".line-name-ink") || {}).textContent || "";
+    })()`);
     if (foodName !== "Market run") fail.push("food saved " + foodName);
 
     const book = await ev(`(() => {
@@ -208,7 +181,7 @@ const SEED = `(() => {
       const m = raw.months["2026-12"];
       const txIn = (m.transactions || []).filter((t) => t.id === "in1")[0];
       const txG = (m.transactions || []).filter((t) => t.id === "g1")[0];
-      const food = (m.categories || []).filter((c) => c.id === "food")[0];
+      const food = (m.categories || []).filter((c) => c.name === "Food" || c.id === "food")[0];
       return {
         pay: (m.incomes || []).filter((i) => i.id === "pay1")[0],
         line: ((food && food.lines) || []).filter((l) => l.id === "groc")[0],

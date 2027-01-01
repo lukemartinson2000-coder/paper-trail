@@ -100,9 +100,9 @@ const SEED = `(() => {
     await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
     await send("Page.addScriptToEvaluateOnNewDocument", { source: SEED });
     await send("Page.navigate", { url: BASE });
-    for (let i = 0; i < 40; i++) { if (await ev("!!document.querySelector('.bar-add-tx')")) break; await sleep(150); }
+    for (let i = 0; i < 40; i++) { if (await ev("(() => { const f = document.getElementById('fab-add'); return !!(f && !f.hidden); })()")) break; await sleep(150); }
 
-    const openAdd = `document.querySelector('.bar-add-tx').click()`;
+    const openAdd = `(() => { document.getElementById("fab-add").click(); const n = document.querySelector('[data-act="fab-new-tx"]'); if (n) n.click(); })()`;
     const keys = (digits) => "[" + digits.split("").map((d) => JSON.stringify(d)).join(",") + "].forEach(function (k) { document.querySelector('[data-ed=\"key\"][data-k=\"' + k + '\"]').click(); })";
     await ev(openAdd);
     await sleep(300);

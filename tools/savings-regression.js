@@ -275,7 +275,7 @@ function near(a, b, eps) {
           noInOut: marks.every((m) => !/\\b(In|Out)\\b/.test(m.text))
         };
       }
-      const stampRow = document.querySelector(".budget-left-spend");
+      const stampRow = document.getElementById("budget-left-spend");
       const hero = document.querySelector(".budget-hero");
       const screen = document.getElementById("screen");
       const pad = document.createElement("div");

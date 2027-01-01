@@ -162,14 +162,13 @@ function seed(data) {
     await sleep(250);
     const spent = await totals();
     console.log("spent", JSON.stringify(spent));
-    if (!spent || spent.mode !== "Spent" || !/left to spend/.test(spent.text)) fail.push("spent words " + JSON.stringify(spent));
-    if (Math.abs(rem.sum - Number(String(spent.text).replace(/[^0-9.-]/g, ""))) > 0.001) fail.push("spent kept the left-to-spend total " + JSON.stringify(spent));
+    if (!spent || spent.mode !== "Spent" || !/spent of/.test(spent.text)) fail.push("spent words " + JSON.stringify(spent));
     await crop(".budget-assign-head", "month-total-spent-light.png", 80);
     await ev(`document.querySelector('[data-mode="planned"]').click()`);
     await sleep(250);
-    const planned = await ev(`({ row: !!document.getElementById("budget-month-total"), stamp: /TRAIL SET/.test(document.body.innerText), mode: document.querySelector(".mode-toggle .active").textContent.trim() })`);
+    const planned = await ev(`({ text: ((document.getElementById("budget-left-spend") || {}).textContent || "").replace(/\\s+/g, " ").trim(), stamp: /TRAIL SET/.test(document.body.innerText), mode: document.querySelector(".mode-toggle .active").textContent.trim() })`);
     console.log("planned", JSON.stringify(planned));
-    if (!planned || planned.row || planned.stamp || planned.mode !== "Planned") fail.push("planned " + JSON.stringify(planned));
+    if (!planned || !/left to budget/.test(planned.text) || planned.stamp || planned.mode !== "Planned") fail.push("planned " + JSON.stringify(planned));
     await crop(".mode-toggle", "month-total-planned-light.png", 120);
     await ev(`document.querySelector('[data-mode="remaining"]').click()`);
     await sleep(200);
@@ -181,8 +180,8 @@ function seed(data) {
     await ev(`document.querySelector('[data-mode="spent"]').click()`); await sleep(200);
     await crop(".budget-assign-head", "month-total-spent-dark.png", 80);
     await ev(`document.querySelector('[data-mode="planned"]').click()`); await sleep(200);
-    const planD = await ev(`!!document.getElementById("budget-month-total")`);
-    if (planD) fail.push("dark planned still has a total");
+    const planD = await ev(`((document.getElementById("budget-left-spend") || {}).textContent || "")`);
+    if (!/left to budget/.test(planD)) fail.push("dark planned missing left to budget");
     await crop(".mode-toggle", "month-total-planned-dark.png", 120);
 
     await ev(`document.querySelector('[data-mode="remaining"]').click()`);
@@ -204,56 +203,30 @@ function seed(data) {
     if (!juneAgain || Math.abs(juneAgain.sum - rem.sum) > 0.001 || !/left to spend/.test(juneAgain.text)) fail.push("month switch did not restore june " + JSON.stringify(juneAgain));
 
     await boot(freshBook(0));
-    const nudge0 = await ev(`(() => {
-      const n = document.querySelector(".add-nudge");
-      const plus = document.querySelector('[data-act="add-spend"]');
-      const title = document.querySelector(".month-jump");
-      const menu = document.querySelector('[data-act="bar-menu"]');
-      const toggle = document.querySelector(".mode-toggle");
-      if (!n || !plus) return { missing: true };
-      const a = n.getBoundingClientRect(), p = plus.getBoundingClientRect(), t = title.getBoundingClientRect(), m = menu.getBoundingClientRect(), g = toggle.getBoundingClientRect();
-      const hit = (r) => a.bottom > r.top + 1 && a.top < r.bottom - 1 && a.right > r.left + 1 && a.left < r.right - 1;
-      return { text: n.textContent.trim(), coversTitle: hit(t), coversMenu: hit(m), coversToggle: hit(g), belowPlus: a.top >= p.top };
+    const fab0 = await ev(`(() => {
+      const fab = document.getElementById("fab-add");
+      return { topPlus: !!document.querySelector(".bar-add-tx"), fab: !!(fab && !fab.hidden), nudge: !!document.querySelector(".add-nudge") };
     })()`);
-    console.log("nudge0", JSON.stringify(nudge0));
-    if (!nudge0 || nudge0.missing || nudge0.text !== "Add a spend" || nudge0.coversTitle || nudge0.coversMenu || nudge0.coversToggle) fail.push("nudge " + JSON.stringify(nudge0));
-    await ev(`document.querySelector('[data-act="add-spend"]').click()`);
+    console.log("fab0", JSON.stringify(fab0));
+    if (!fab0 || fab0.topPlus || !fab0.fab || fab0.nudge) fail.push("budget add control " + JSON.stringify(fab0));
+    await ev(`document.getElementById("fab-add").click()`);
+    await sleep(200);
+    const dial = await ev(`(() => ({
+      open: !document.getElementById("fab-dial").hidden,
+      labels: [...document.querySelectorAll(".fab-bubble")].map((b) => b.textContent.replace(/\\s+/g, " ").trim())
+    }))()`);
+    console.log("dial", JSON.stringify(dial));
+    if (!dial || !dial.open || !/Rearrange/.test(dial.labels.join("|")) || !/New category/.test(dial.labels.join("|")) || !/New transaction/.test(dial.labels.join("|"))) fail.push("speed dial " + JSON.stringify(dial));
+    await ev(`document.querySelector('[data-act="fab-new-tx"]').click()`);
     await sleep(250);
-    const opened = await ev(`(() => { const s = document.querySelector(".sheet.ed-add"); return { open: !!(s && /Add Transaction/.test(s.textContent || "")), nudge: !!document.querySelector(".add-nudge") }; })()`);
+    const opened = await ev(`(() => { const s = document.querySelector(".sheet.ed-add"); return { open: !!(s && /Add Transaction/.test(s.textContent || "")) }; })()`);
     console.log("plus", JSON.stringify(opened));
     if (!opened || !opened.open) fail.push("plus did not open add " + JSON.stringify(opened));
     await ev(`(document.querySelector(".ed-close") || { click() {} }).click()`);
     await sleep(200);
     await crop(".month-bar", "add-nudge-light.png", 8);
     await theme("dark");
-    const nudgeD = await ev(`!!document.querySelector(".add-nudge") && document.body.classList.contains("night")`);
-    if (!nudgeD) fail.push("dark nudge missing");
     await crop(".month-bar", "add-nudge-dark.png", 8);
-
-    await boot(freshBook(2));
-    const nudge2 = await ev(`!!document.querySelector(".add-nudge")`);
-    if (!nudge2) fail.push("nudge hidden before 3 transactions");
-    await boot(freshBook(3));
-    const gone = await ev(`(() => {
-      const raw = JSON.parse(localStorage.getItem("PaperTrail.preview.v6"));
-      return { nudge: !!document.querySelector(".add-nudge"), off: !!raw.addSpendNudgeOff, n: (raw.months["2026-6"].transactions || []).length };
-    })()`);
-    console.log("nudge-gone", JSON.stringify(gone));
-    if (!gone || gone.nudge || !gone.off || gone.n !== 3) fail.push("nudge still showing after 3 " + JSON.stringify(gone));
-    await crop(".month-bar", "add-nudge-gone-light.png", 8);
-    await theme("dark");
-    const goneD = await ev(`!!document.querySelector(".add-nudge")`);
-    if (goneD) fail.push("dark nudge came back");
-    await crop(".month-bar", "add-nudge-gone-dark.png", 8);
-
-    const stayed = await ev(`(() => { const raw = JSON.parse(localStorage.getItem("PaperTrail.preview.v6")); raw.months["2026-6"].transactions = []; return JSON.stringify(raw); })()`);
-    await send("Page.addScriptToEvaluateOnNewDocument", { source: `localStorage.setItem("PaperTrail.preview.v6", ${JSON.stringify(stayed)});` });
-    await send("Page.navigate", { url: BASE.split("?")[0] + "?nosplash=1" });
-    for (let i = 0; i < 30; i++) { if (await ev("!!document.querySelector('.mode-toggle')")) break; await sleep(120); }
-    await sleep(200);
-    const stay = await ev(`(() => { const raw = JSON.parse(localStorage.getItem("PaperTrail.preview.v6")); return { nudge: !!document.querySelector(".add-nudge"), off: !!raw.addSpendNudgeOff, n: (raw.months["2026-6"].transactions || []).length }; })()`);
-    console.log("nudge-stay", JSON.stringify(stay));
-    if (!stay || stay.nudge || !stay.off || stay.n !== 0) fail.push("nudge returned after delete " + JSON.stringify(stay));
   } catch (e) {
     fail.push(String(e && e.stack || e));
   } finally {

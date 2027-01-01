@@ -283,7 +283,7 @@ const FETCH_STUB = `(() => {
     out.smoke = await cdp.eval(`(async () => {
       document.querySelector('[data-tab="budget"]').click();
       await new Promise((r) => setTimeout(r, 250));
-      const row = document.querySelector('.budget-left-spend');
+      const row = document.getElementById('budget-left-spend');
       const hero = document.querySelector('.budget-hero');
       const screen = document.getElementById('screen');
       const b0 = row.getBoundingClientRect().top, h0 = hero.getBoundingClientRect().top;
