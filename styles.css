@@ -913,11 +913,34 @@ input[type="number"] { -moz-appearance: textfield; }
   background: var(--paper);
   border-top: 1px solid var(--rule);
 }
+/* Paycheck setup: step content scrolls on its own; Back / Skip / Next sit below, never over the fields. */
+.ps-sheet.sheet, .gp-sheet.sheet {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding-bottom: 0;
+  max-height: min(92dvh, 844px);
+}
+.ps-sheet > .sheet-top, .gp-sheet > .sheet-top { flex: none; position: relative; top: 0; }
+.ps-sheet > .sheet-scroll, .gp-sheet > .sheet-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding-bottom: 8px;
+}
+.ps-sheet > .sheet-actions, .gp-sheet > .sheet-actions {
+  flex: none;
+  position: static;
+  margin: 0 -12px 0;
+  padding: 10px 12px calc(12px + env(safe-area-inset-bottom, 0px));
+}
 
 .sheet > p.caption {
   display: block;
   max-width: 100%;
-  margin: 10px 0 0;
+  margin: 10px 0 12px;
 }
 
 .sheet-actions button {
@@ -5033,7 +5056,7 @@ body.night .sg-grid td.sg-goalcol.empty { color: color-mix(in srgb, var(--gold) 
 .sg-grid tr.sg-editacct th, .sg-grid tr.sg-editacct td { height: 34px; }
 .sg-editacct-btn { font-size: calc(13px * var(--fs-scale)); padding-left: 22px; color: var(--muted); text-decoration: underline; background: none; border: 0; cursor: pointer; }
 .nw-edit-list { display: flex; flex-direction: column; }
-.nw-edit-pick { display: flex; justify-content: space-between; align-items: center; padding: 12px 2px; background: none; border: 0; border-bottom: 1px solid rgba(127,127,127,.15); font: inherit; color: var(--ink); text-align: left; cursor: pointer; }
+.nw-edit-pick { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 2px; background: none; border: 0; border-bottom: 1px solid rgba(127,127,127,.15); font: inherit; color: var(--ink); text-align: left; cursor: pointer; width: 100%; }
 /* Withdrawals (negative Added / Improvements) */
 .sg-grid td.sg-amt.neg-entry { position: relative; }
 .sg-grid td.sg-amt.neg-entry::before { content: "−"; position: absolute; left: 2px; top: 50%; transform: translateY(-50%); color: var(--rust); font-family: var(--mono); font-size: calc(14px * var(--fs-scale)); z-index: 1; }
@@ -6619,7 +6642,69 @@ body.night .is-fill-btn { background: var(--highlight); color: var(--ink); borde
 .stamp-year { margin: 12px 0 4px; font: 650 calc(13px * var(--fs-scale)) var(--ui); color: var(--muted); }
 .pay-nudge { margin: 8px 16px; padding: 10px 12px; border: 1px solid var(--rule); border-radius: 12px; background: var(--card); }
 .pay-nudge button { border: 0; background: none; color: var(--moss); font: 650 calc(14px * var(--fs-scale)) var(--ui); cursor: pointer; padding: 0; }
+.pay-setup-nudge { position: relative; margin: 8px 16px 12px; padding: 14px 14px 12px; border: 1px solid var(--rule); border-radius: 16px; background: var(--card); }
+.pay-setup-nudge h3 { margin: 0 28px 4px 0; font-family: var(--serif); font-size: calc(18px * var(--fs-scale)); }
+.pay-setup-nudge p { margin: 0 0 10px; color: var(--muted); font: 500 calc(13px * var(--fs-scale)) var(--ui); }
+.pay-setup-nudge .ps-nudge-x { position: absolute; top: 8px; right: 8px; width: 32px; height: 32px; border: 0; border-radius: 50%; background: transparent; color: var(--muted); font-size: 16px; cursor: pointer; }
+.pay-setup-nudge .ps-nudge-bar { display: flex; gap: 4px; margin: 0 0 10px; }
+.pay-setup-nudge .ps-nudge-bar i { flex: 1; height: 4px; border-radius: 99px; background: var(--rule); }
+.pay-setup-nudge .ps-nudge-bar i.on { background: var(--moss); }
+.pay-setup-nudge .ps-nudge-start { min-height: 40px; padding: 8px 16px; border: 0; border-radius: 12px; background: color-mix(in srgb, var(--moss) 22%, var(--card)); color: var(--moss); font: 700 calc(15px * var(--fs-scale)) var(--ui); cursor: pointer; }
+body.night .pay-setup-nudge { background: var(--card); }
 .inc-remain-foot { display: flex; justify-content: space-between; align-items: baseline; margin: 8px 0 12px; font: 650 calc(16px * var(--fs-scale)) var(--ui); }
 .stmt-deep-extra { color: var(--muted); font-size: calc(12px * var(--fs-scale)); }
 body.night .tip-card, body.night .wrap-slim, body.night .fab-bubble, body.night .sav-pick, body.night .is-fill, body.night .pay-nudge { background: var(--card); }
+
+/* v37.5.208 paycheck setup + contribution source of truth */
+.ps-sheet .ps-kicker { display: flex; justify-content: space-between; gap: 8px; margin: 4px 0 8px; font: 650 calc(13px * var(--fs-scale)) var(--ui); color: var(--muted); }
+.ps-sheet .ps-progress { display: flex; gap: 6px; margin: 0 0 14px; }
+.ps-sheet .ps-progress i { flex: 1; height: 4px; border-radius: 99px; background: var(--rule); }
+.ps-sheet .ps-progress i.on { background: var(--moss); }
+.ps-sheet h2.ps-title { margin: 0 0 6px; font-family: var(--serif); font-size: calc(28px * var(--fs-scale)); line-height: 1.15; font-weight: 700; }
+.ps-sheet .ps-lead { margin: 0 0 16px; color: var(--muted); font: 500 calc(15px * var(--fs-scale)) var(--ui); line-height: 1.35; }
+.ps-choice { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 52px; margin: 0 0 10px; padding: 12px 14px; border: 1.5px solid var(--rule); border-radius: 14px; background: var(--card); color: var(--ink); font: 600 calc(15px * var(--fs-scale)) var(--ui); text-align: left; cursor: pointer; }
+.ps-choice.on { border-color: var(--moss); }
+.ps-choice .ps-radio { width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid var(--rule); flex: none; }
+.ps-choice.on .ps-radio { border-color: var(--moss); background: var(--moss); box-shadow: inset 0 0 0 4px var(--card); }
+.ps-field-label { display: block; margin: 0 0 6px; font: 700 calc(15px * var(--fs-scale)) var(--ui); color: var(--ink); }
+.ps-money { display: flex; align-items: center; gap: 6px; min-height: 52px; padding: 0 14px; border: 1.5px solid var(--rule); border-radius: 14px; background: var(--card); }
+.ps-money:focus-within { border-color: var(--moss); }
+.ps-money span { color: var(--muted); font: 600 calc(18px * var(--fs-scale)) var(--ui); }
+.ps-money input { flex: 1; min-width: 0; height: 48px; border: 0; background: transparent; color: var(--ink); font: 600 calc(20px * var(--fs-scale)) var(--ui); }
+.ps-hint { margin: 8px 0 16px; color: var(--muted); font: 500 calc(14px * var(--fs-scale)) var(--ui); line-height: 1.35; }
+.ps-ded { margin: 0 0 10px; padding: 12px; border: 1px solid var(--rule); border-radius: 14px; background: var(--card); }
+.ps-ded-top { display: flex; justify-content: space-between; align-items: center; margin: 0 0 8px; }
+.ps-ded-top strong { font: 700 calc(15px * var(--fs-scale)) var(--ui); }
+.ps-ded-x { border: 0; background: none; color: var(--muted); font-size: 18px; cursor: pointer; }
+.ps-ded-row { display: flex; flex-direction: column; align-items: stretch; gap: 4px; }
+.ps-ded-row .ps-money { flex: 1; min-height: 44px; width: 100%; }
+.ps-ded-row .ps-per { color: var(--muted); font: 500 calc(13px * var(--fs-scale)) var(--ui); }
+.ps-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 12px; }
+.ps-chip { min-height: 36px; padding: 6px 12px; border: 1.5px dashed var(--rule); border-radius: 999px; background: transparent; color: var(--ink); font: 600 calc(13px * var(--fs-scale)) var(--ui); cursor: pointer; }
+.ps-note { margin: 8px 0 0; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--ink) 6%, var(--card)); color: var(--muted); font: 500 calc(13px * var(--fs-scale)) var(--ui); line-height: 1.35; }
+.ps-save-card { margin: 0 0 10px; padding: 12px; border: 1px solid var(--rule); border-radius: 14px; background: var(--card); }
+.ps-save-card .ps-ded-top { margin-bottom: 8px; }
+.ps-amt-row { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
+.ps-amt-row .ps-money { flex: 1; min-height: 44px; width: 100%; }
+.ps-unit { display: flex; width: 100%; padding: 3px; border: 1px solid var(--rule); border-radius: 12px; background: color-mix(in srgb, var(--ink) 6%, var(--card)); }
+.ps-unit button { flex: 1; min-height: 36px; padding: 0 10px; border: 0; border-radius: 9px; background: transparent; color: var(--muted); font: 650 calc(12px * var(--fs-scale)) var(--ui); cursor: pointer; }
+.ps-unit button.on { background: var(--moss); color: #fff; }
+body.night .ps-unit button.on { color: rgb(12, 20, 17); }
+.ps-sec { margin: 14px 0 8px; font: 700 calc(11px * var(--fs-scale)) var(--ui); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.ps-review { margin: 0 0 12px; border: 1px solid var(--rule); border-radius: 14px; background: var(--card); overflow: hidden; }
+.ps-review-h { display: flex; justify-content: space-between; align-items: center; padding: 10px 12px 4px; font: 700 calc(11px * var(--fs-scale)) var(--ui); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.ps-review-h button { border: 0; background: none; color: var(--moss); font: 650 calc(13px * var(--fs-scale)) var(--ui); cursor: pointer; }
+.ps-review .row { padding: 8px 12px; }
+.ps-sheet .sheet-actions { justify-content: space-between; align-items: center; }
+.ps-sheet .sheet-actions .ps-skip { border: 0; background: none; color: var(--ink); text-decoration: underline; font: 650 calc(14px * var(--fs-scale)) var(--ui); }
+.ps-sheet .sheet-actions .primary { min-width: 88px; min-height: 44px; border-radius: 12px; }
+.wrap-miss { margin: 10px 0 0; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--gold, #c4a35a) 16%, var(--card)); }
+.wrap-miss p { margin: 0 0 6px; font: 600 calc(13px * var(--fs-scale)) var(--ui); }
+.wrap-miss button { border: 0; background: none; color: var(--moss); font: 700 calc(14px * var(--fs-scale)) var(--ui); padding: 0; cursor: pointer; }
+.add-break { margin: 8px 0; }
+.add-break .row { padding: 8px 0; }
+.feed-suggest { margin: 8px 16px; padding: 10px 12px; border: 1px solid var(--rule); border-radius: 12px; background: var(--card); }
+.feed-suggest p { margin: 0 0 8px; font: 500 calc(13px * var(--fs-scale)) var(--ui); }
+.legacy-ask { margin: 8px 16px; padding: 10px 12px; border: 1px solid var(--rule); border-radius: 12px; background: var(--card); }
+.acct-type-pick { margin: 8px 0 12px; }
 
