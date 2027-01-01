@@ -3628,7 +3628,7 @@
   }
 
   function saveState() {
-    addedAutoCache = {};
+    addedAutoCache = {}; contribCache = {};
     if (state && (!state.trailStarted || !(Number(state.trailStarted.year) >= 2000))) {
       var startedNow = deriveTrailStarted(state);
       if (startedNow) state.trailStarted = { year: startedNow.year, month: startedNow.month };
@@ -3898,109 +3898,270 @@
     return value == null ? 0 : Number(value);
   }
 
-  /* One source of contributions. An account's yearly Added = auto + extra.
-   * auto = that year's budget lines routed to it (Feeds account, state.lineFeeds; assigned amounts)
-   *      + for the main 401k account: 401k (pre-tax) + Employer 401k from the Income statement (pay stub / plan)
-   *      + for the main HSA account: pay-stub HSA (you + employer).
-   * extra = the typed Added (line.additions[y]); withdrawals (negative) still subtract.
-   * Migration: a year that already had a typed, non-zero Added when .106 first loaded is marked
-   * line.addedLegacy[y]; in those years auto is shown but NOT added, so old totals don't change (no double count).
-   * Clearing that cell removes the mark and auto starts counting. */
+  /* One yearly contribution calculation per account. Wrapped, Net worth Deep, the account
+   * screen, and the Income statement all read this. Payroll parts pick one source per year:
+   * a typed yearly amount (Income statement or the account) > confirmed pay stubs > paycheck setup. */
   var addedAutoCache = {};
+  var contribCache = {};
   function lineExtraAdded(line, year) {
     if (!line || !line.additions) return 0;
     var value = line.additions[year];
     return value == null || value === "" ? 0 : Number(value) || 0;
   }
-  function primaryWorthAcct(test) {
-    return ((state.worth && state.worth.lines) || []).filter(function (l) { return l.kind !== "liability" && !l.vehicle && !nwLeftOut(l) && test(l); })[0] || null;
+  function acctTypeGuess(line) {
+    var n = String(line && line.name || "");
+    if (/\broth\s*401/i.test(n) || (/\broth\b/i.test(n) && /401/.test(n))) return "roth401k";
+    if (/401\s*\(?k|\b401\b|403\s*\(?b|\b457\b/i.test(n)) return "401k";
+    if (/\bHSA\b|health savings/i.test(n)) return "hsa";
+    if (/\broth\s*ira\b/i.test(n)) return "rothIra";
+    if (/\bira\b/i.test(n)) return "ira";
+    if (line && (line.group === "taxable" || line.group === "investment")) return "brokerage";
+    return "other";
   }
-  function stubHsaYearTotal(y) {
-    var b = null; try { b = payStubBasisFor(y); } catch (e) {}
-    if (!b || !b.total) return 0;
-    return roundCents((Number(b.total.hsa) || 0) + (Number(b.total.erHsa) || 0));
+  function acctTypeOf(line) {
+    var t = line && line.acctType;
+    if (t === "401k" || t === "roth401k" || t === "hsa" || t === "ira" || t === "rothIra" || t === "brokerage" || t === "other") return t;
+    return acctTypeGuess(line);
+  }
+  function worthAssetLines() {
+    return ((state.worth && state.worth.lines) || []).filter(function (l) { return l && l.kind !== "liability" && !l.vehicle && !nwLeftOut(l); });
+  }
+  function accountsOfType(type) {
+    return worthAssetLines().filter(function (l) { return acctTypeOf(l) === type; });
+  }
+  function payrollTarget(type) {
+    var list = accountsOfType(type);
+    if (!list.length) return null;
+    var pick = state.payrollTo && state.payrollTo[type];
+    if (pick) {
+      var hit = list.filter(function (l) { return l.id === pick; })[0];
+      if (hit) return hit;
+    }
+    return list[0];
+  }
+  function primaryWorthAcct(test) {
+    return worthAssetLines().filter(test)[0] || null;
+  }
+  function paycheckSetupReady() {
+    var c = state.compensation || {};
+    return !!(c.paycheckSetupDone || c.trueManual) && Number(c.baseSalary) > 0;
+  }
+  function paycheckSetupYear() {
+    if (!paycheckSetupReady()) return null;
+    var c = migrateCompensation(state.compensation || defaultCompensation());
+    var est = null;
+    try { est = estimateCompensation(c); } catch (e) { return null; }
+    if (!est) return null;
+    var roth = Number(est.employee401kRoth) || 0;
+    (c.postTax || []).forEach(function (r) {
+      if (!r || r.on === false) return;
+      if (/roth\s*401/i.test(String(r.name || ""))) roth += deductionAmount(r, est.cashPay, 0);
+    });
+    return {
+      trad: roundCents(Math.max(0, (Number(est.employee401k) || 0) - (Number(est.employee401kRoth) || 0))),
+      roth: roundCents(roth),
+      hsaYou: roundCents(Number(est.hsa) || 0),
+      hsaEr: roundCents(Number(c.employerHsa) || 0),
+      erMatch: roundCents(Number(est.employerMatch) || 0),
+      erBase: roundCents(Number(est.employerBase) || 0)
+    };
+  }
+  function pickPayPart(typed, stub, setup) {
+    if (typed != null && typed !== "") return { amount: roundCents(Number(typed) || 0), from: "typed" };
+    if (stub != null) return { amount: roundCents(Number(stub) || 0), from: "stubs" };
+    if (setup != null) return { amount: roundCents(Number(setup) || 0), from: "setup" };
+    return { amount: 0, from: "" };
+  }
+  function yearPayrollParts(year) {
+    var y = Number(year);
+    var raw = null;
+    try { raw = ((typeof ensureAnnualStatement === "function" ? ensureAnnualStatement() : state.annualStatement) || {}).years; raw = raw ? raw[String(y)] : null; } catch (e) { raw = null; }
+    var row = raw && typeof annualRow === "function" ? annualRow(raw) : null;
+    var b = null;
+    try { b = payStubBasisFor(y); } catch (e) {}
+    var bk = b && b.k401 ? b.k401 : null;
+    var tot = b && b.total ? b.total : null;
+    var setup = paycheckSetupYear();
+    var trad = pickPayPart(row && row.dedRetire != null ? row.dedRetire : null, bk ? bk.traditional : null, setup ? setup.trad : null);
+    var roth = pickPayPart(row && row.dedRoth401 != null ? row.dedRoth401 : null, bk ? bk.roth : null, setup ? setup.roth : null);
+    var typedMatch = raw && raw._typed && raw._typed.match && row && row.match != null ? row.match : (row && raw && raw.match != null && !(b) ? row.match : null);
+    if (row && row.match != null && raw && raw._typed && raw._typed.match) typedMatch = row.match;
+    else if (row && row.match != null && !b) typedMatch = row.match;
+    var erMatch = pickPayPart(typedMatch, tot ? tot.er401 : (bk ? bk.employer : null), setup ? setup.erMatch : null);
+    var erBase = pickPayPart(null, tot ? tot.er401Base : null, setup ? setup.erBase : null);
+    if (typedMatch != null && tot && tot.er401Base) {
+      /* A typed statement match is the employer 401k total for the year. */
+      erMatch = { amount: roundCents(Number(typedMatch) || 0), from: "typed" };
+      erBase = { amount: 0, from: "typed" };
+    }
+    var hsaYou = pickPayPart(null, tot ? tot.hsa : null, setup ? setup.hsaYou : null);
+    var hsaEr = pickPayPart(null, tot ? tot.erHsa : null, setup ? setup.hsaEr : null);
+    return { trad: trad, roth: roth, erMatch: erMatch, erBase: erBase, hsaYou: hsaYou, hsaEr: hsaEr, setup: setup, stubs: !!b };
+  }
+  function budgetLinesForAccount(line, year) {
+    var y = Number(year), feeds = state.lineFeeds || {}, mine = {}, sum = 0, names = [], dups = [];
+    Object.keys(feeds).forEach(function (k) { if (feeds[k] === line.id) mine[k] = 1; });
+    if (!Object.keys(mine).length) return { amount: 0, names: [], dups: [] };
+    Object.keys(state.months || {}).forEach(function (k) {
+      if (Number(String(k).slice(0, 4)) !== y) return;
+      ((state.months[k] || {}).categories || []).forEach(function (cat) {
+        (cat.lines || []).forEach(function (l) {
+          if (!mine[nwNorm(l.name)]) return;
+          var amt = Math.max(0, Number(l.assigned) || 0);
+          if (!(amt > 0)) return;
+          var payrollish = /\b401\s*\(?k|\b403|\b457\b|\bHSA\b|health savings/i.test(String(l.name || ""));
+          if (payrollish) { dups.push(l.name); return; }
+          sum += amt;
+          if (names.indexOf(l.name) < 0) names.push(l.name);
+        });
+      });
+    });
+    return { amount: roundCents(sum), names: names, dups: dups };
+  }
+  function transferInFor(line, year) {
+    var extra = lineExtraAdded(line, year);
+    if (!(extra > 0) || !wrapInvestLike(line)) return 0;
+    var hit = 0;
+    worthAssetLines().forEach(function (other) {
+      if (!other || other.id === line.id || !wrapInvestLike(other)) return;
+      var ox = lineExtraAdded(other, year);
+      if (ox < 0 && Math.abs(ox + extra) < 0.02) hit = extra;
+    });
+    return hit;
+  }
+  function wrapInvestLike(l) {
+    if (!l || l.kind === "liability" || nwLeftOut(l) || l.vehicle) return false;
+    if (acctTypeOf(l) === "hsa" || acctTypeOf(l) === "401k" || acctTypeOf(l) === "roth401k") return true;
+    return isRetGroup(l.group) || l.group === "taxable" || l.group === "investment";
+  }
+  function addedFullTotal(line, year) {
+    return !!(line && ((line.addedFull && line.addedFull[year]) || (line.addedLegacy && line.addedLegacy[year])));
+  }
+  function accountYearContrib(line, year) {
+    var y = Number(year), ck = (line && line.id) + ":" + y;
+    if (contribCache[ck]) return contribCache[ck];
+    var out = {
+      year: y, added: 0, employer: 0, forGrowth: 0, you: 0,
+      trad: 0, roth: 0, hsaYou: 0, hsaEr: 0, erMatch: 0, erBase: 0,
+      budget: 0, extra: 0, transfer: 0, auto: 0,
+      fullTotal: false, legacy: false, bits: [], dups: [], from: {}
+    };
+    if (!line || line.kind === "liability" || line.vehicle) { contribCache[ck] = out; return out; }
+    var P = yearPayrollParts(y);
+    var type = acctTypeOf(line);
+    var bud = budgetLinesForAccount(line, y);
+    out.budget = bud.amount;
+    out.dups = bud.dups;
+    out.extra = lineExtraAdded(line, y);
+    out.transfer = transferInFor(line, y);
+    out.legacy = !!(line.addedLegacy && line.addedLegacy[y]);
+    out.fullTotal = addedFullTotal(line, y);
+    if (type === "401k" && payrollTarget("401k") === line) {
+      out.trad = P.trad.amount; out.from.trad = P.trad.from;
+      var acctMatch = (line.employerMatch || {})[y], acctBase = (line.employerBase || {})[y];
+      if (acctMatch != null && acctMatch !== "") { out.erMatch = roundCents(Number(acctMatch) || 0); out.from.erMatch = "account"; }
+      else { out.erMatch = P.erMatch.amount; out.from.erMatch = P.erMatch.from; }
+      if (acctBase != null && acctBase !== "") { out.erBase = roundCents(Number(acctBase) || 0); out.from.erBase = "account"; }
+      else { out.erBase = P.erBase.amount; out.from.erBase = P.erBase.from; }
+    }
+    if (type === "roth401k" && payrollTarget("roth401k") === line) {
+      out.roth = P.roth.amount; out.from.roth = P.roth.from;
+    }
+    if (type === "401k" && payrollTarget("roth401k") == null && payrollTarget("401k") === line) {
+      out.roth = P.roth.amount; out.from.roth = P.roth.from;
+    }
+    if (type === "roth401k" && payrollTarget("401k") == null && payrollTarget("roth401k") === line) {
+      out.trad = P.trad.amount; out.from.trad = P.trad.from;
+      var acctMatchR = (line.employerMatch || {})[y], acctBaseR = (line.employerBase || {})[y];
+      if (acctMatchR != null && acctMatchR !== "") { out.erMatch = roundCents(Number(acctMatchR) || 0); out.from.erMatch = "account"; }
+      else { out.erMatch = P.erMatch.amount; out.from.erMatch = P.erMatch.from; }
+      if (acctBaseR != null && acctBaseR !== "") { out.erBase = roundCents(Number(acctBaseR) || 0); out.from.erBase = "account"; }
+      else { out.erBase = P.erBase.amount; out.from.erBase = P.erBase.from; }
+    }
+    if (type === "hsa" && payrollTarget("hsa") === line) {
+      var acctHsaEr = (line.employerMatch || {})[y];
+      out.hsaYou = P.hsaYou.amount; out.from.hsaYou = P.hsaYou.from;
+      if (acctHsaEr != null && acctHsaEr !== "") { out.hsaEr = roundCents(Number(acctHsaEr) || 0); out.from.hsaEr = "account"; }
+      else { out.hsaEr = P.hsaEr.amount; out.from.hsaEr = P.hsaEr.from; }
+    }
+    var extraUse = roundCents(out.extra - out.transfer);
+    out.auto = roundCents(out.trad + out.roth + out.hsaYou + out.hsaEr + out.budget);
+    if (out.fullTotal) {
+      out.added = roundCents(out.extra);
+      out.you = out.added;
+      /* An earlier typed total keeps the old growth math: only employer amounts typed on the account. */
+      if (out.legacy) {
+        out.employer = type === "hsa" ? 0 : roundCents((Number((line.employerMatch || {})[y]) || 0) + (Number((line.employerBase || {})[y]) || 0));
+      } else {
+        out.employer = type === "hsa" ? 0 : roundCents(out.erMatch + out.erBase);
+      }
+    } else {
+      out.you = roundCents(out.trad + out.roth + out.hsaYou + out.budget + extraUse);
+      out.added = type === "hsa" ? roundCents(out.you + out.hsaEr) : out.you;
+      out.employer = type === "hsa" ? 0 : roundCents(out.erMatch + out.erBase);
+    }
+    out.forGrowth = roundCents(out.added + out.employer);
+    function bit(label, amt, from) {
+      if (!amt) return;
+      out.bits.push({ label: label, amount: roundCents(amt), from: from || "" });
+    }
+    if (out.fullTotal) bit(out.legacy ? "Your earlier typed total" : "This is the full total", out.extra, "typed");
+    else {
+      bit("Traditional 401k", out.trad, out.from.trad);
+      bit("Roth 401k", out.roth, out.from.roth);
+      bit("HSA you put in", out.hsaYou, out.from.hsaYou);
+      bit("HSA from your employer", out.hsaEr, out.from.hsaEr);
+      bit("Budget savings lines", out.budget, "budget");
+      bit("Extra you typed", extraUse, "typed");
+      if (out.transfer) bit("Transfer from another investment account (not counted)", out.transfer, "transfer");
+      bit("Employer match", out.erMatch, out.from.erMatch);
+      bit("Employer extra", out.erBase, out.from.erBase);
+    }
+    contribCache[ck] = out;
+    return out;
   }
   function addedAuto(line, year) {
     var y = Number(year), ck = (line && line.id) + ":" + y;
     if (addedAutoCache[ck]) return addedAutoCache[ck];
-    var out = { budget: 0, k401: 0, k401you: 0, k401er: 0, k401erRaw: 0, k401trad: 0, k401roth: 0, hsa: 0, total: 0, legacy: false, applied: 0 };
-    if (!line || line.kind === "liability" || line.vehicle) return out;
-    var feeds = state.lineFeeds || {}, mine = {};
-    Object.keys(feeds).forEach(function (k) { if (feeds[k] === line.id) mine[k] = 1; });
-    if (Object.keys(mine).length) {
-      Object.keys(state.months || {}).forEach(function (k) {
-        if (Number(String(k).slice(0, 4)) !== y) return;
-        ((state.months[k] || {}).categories || []).forEach(function (cat) {
-          (cat.lines || []).forEach(function (l) { if (mine[nwNorm(l.name)]) out.budget += Math.max(0, Number(l.assigned) || 0); });
-        });
-      });
-      out.budget = roundCents(out.budget);
-    }
-    if (is401k(line)) {
-      /* Each paycheck's employee 401k routes by type — traditional to the main traditional 401k
-       * account, Roth to the main Roth 401k account (either falls back to the other when only one exists). Employer
-       * money always goes to the traditional 401k. */
-      var T = k401Targets(), R = k401Routed(y);
-      out.k401trad = line === T.tradTo ? R.trad : 0;
-      out.k401roth = line === T.rothTo ? R.roth : 0;
-      out.k401you = roundCents(out.k401trad + out.k401roth);
-      out.k401erRaw = line === T.tradTo ? R.er : 0;
-      /* employer typed on the account (Employer match / base) wins, so employer money isn't counted twice */
-      out.k401er = lineEmployerMatch(line, y) || lineEmployerBase(line, y) ? 0 : out.k401erRaw;
-      out.k401 = roundCents(out.k401you + out.k401er);
-    }
-    if (isHsaLine(line) && !is401k(line) && primaryWorthAcct(function (l) { return isHsaLine(l) && !is401k(l); }) === line) out.hsa = stubHsaYearTotal(y);
-    out.total = roundCents(out.budget + out.k401 + out.hsa);
-    out.legacy = !!(line.addedLegacy && line.addedLegacy[y]);
-    out.applied = out.legacy ? 0 : out.total;
+    var c = accountYearContrib(line, year);
+    var out = {
+      budget: c.budget, k401: roundCents(c.trad + c.roth + c.erMatch + c.erBase), k401you: roundCents(c.trad + c.roth),
+      k401er: roundCents(c.erMatch + c.erBase), k401erRaw: roundCents(c.erMatch + c.erBase),
+      k401trad: c.trad, k401roth: c.roth, hsa: roundCents(c.hsaYou + c.hsaEr),
+      total: c.auto, legacy: c.legacy, applied: c.fullTotal ? 0 : c.auto
+    };
     addedAutoCache[ck] = out;
     return out;
   }
   function lineAddition(line, year) {
-    return roundCents(lineExtraAdded(line, year) + addedAuto(line, year).applied);
+    return accountYearContrib(line, year).added;
   }
-  /* 401k account type — the account's Traditional / Roth switch, else its name (Roth → Roth), else traditional. */
   function k401Kind(line) {
-    var t = line && line.k401Type;
-    if (t === "roth" || t === "traditional") return t;
+    var t = acctTypeOf(line);
+    if (t === "roth401k") return "roth";
+    if (t === "401k") return "traditional";
+    var raw = line && line.k401Type;
+    if (raw === "roth" || raw === "traditional") return raw;
     return /\broth\b/i.test(String(line && line.name || "")) ? "roth" : "traditional";
   }
   function k401Targets() {
-    var trad = primaryWorthAcct(function (l) { return is401k(l) && k401Kind(l) === "traditional"; });
-    var roth = primaryWorthAcct(function (l) { return is401k(l) && k401Kind(l) === "roth"; });
+    var trad = payrollTarget("401k");
+    var roth = payrollTarget("roth401k");
     return { trad: trad, roth: roth, tradTo: trad || roth, rothTo: roth || trad, any: !!(trad || roth) };
   }
-  /* A year's employee 401k by type + employer 401k. A number typed on the Income statement row wins
-   * (401k (pre-tax) = traditional, Roth 401k (after-tax) = Roth); otherwise the pay-stub year (each check routed by
-   * its own stub labels; checks with no stub by Pay settings' type and switched-on date). Employer = Employer 401k row. */
   function k401Routed(year) {
-    var y = Number(year), raw = (ensureAnnualStatement().years || {})[String(y)] || null;
-    var row = raw ? annualRow(raw) : null, b = null;
-    try { b = payStubBasisFor(y); } catch (e) {}
-    var bk = b && b.k401 ? b.k401 : null;
-    var trad = row && row.dedRetire != null ? Number(row.dedRetire) || 0 : (bk ? bk.traditional : 0);
-    var roth = row && row.dedRoth401 != null ? Number(row.dedRoth401) || 0 : (bk ? bk.roth : 0);
-    var er = stmt401k(y).er;
+    var P = yearPayrollParts(year);
     return {
-      trad: roundCents(trad), roth: roundCents(roth), er: roundCents(er),
-      tradFrom: row && row.dedRetire != null ? "statement" : (bk ? "stubs" : ""), rothFrom: row && row.dedRoth401 != null ? "statement" : (bk ? "stubs" : "")
+      trad: P.trad.amount, roth: P.roth.amount, er: roundCents(P.erMatch.amount + P.erBase.amount),
+      tradFrom: P.trad.from, rothFrom: P.roth.from
     };
   }
-  /* What a 401k account put in that year — the one number Investments, Savings rate, the Dashboard and the
-   * retirement projection all use. Normal year: Added (auto + extra) + employer typed on the account. A year typed
-   * before auto (legacy) keeps counting what it counted before (the routed 401k from the statement / stubs), so
-   * old totals don't move; the typed Added still shows on Net worth until you Clear it. */
   function k401AcctYear(l, y) {
-    var au = addedAuto(l, y), e = lineEmployerMatch(l, y) + lineEmployerBase(l, y);
-    if (au.legacy) {
-      var amt = roundCents(au.k401you + au.k401erRaw);
-      return { amount: amt, k401: amt, legacy: true, au: au, typedEr: 0 };
-    }
-    var a = lineAddition(l, y);
-    return { amount: roundCents(a + e), k401: roundCents(au.k401 + e), legacy: false, au: au, typedEr: e };
+    var c = accountYearContrib(l, y), au = addedAuto(l, y);
+    return { amount: c.forGrowth, k401: roundCents(c.trad + c.roth + c.erMatch + c.erBase), legacy: c.legacy, au: au, typedEr: c.fullTotal ? 0 : c.employer };
   }
   function lineHasAdded(line, year) {
-    return !!(line && ((line.additions && line.additions[year] != null && line.additions[year] !== "") || addedAuto(line, year).applied));
+    return !!(line && ((line.additions && line.additions[year] != null && line.additions[year] !== "") || accountYearContrib(line, year).forGrowth));
   }
   function migrateAddedSplit(parsed) {
     if (!parsed || parsed._addedSplit106 || !parsed.worth) return;
@@ -4011,6 +4172,48 @@
     });
     parsed._addedSplit106 = true;
   }
+  function contribIncomplete(year) {
+    var y = Number(year), reasons = [];
+    if (!paycheckSetupReady() && !confirmedPayStubs().length) reasons.push("Paycheck setup is not finished");
+    var feeds = state.lineFeeds || {};
+    Object.keys(state.months || {}).forEach(function (k) {
+      if (Number(String(k).slice(0, 4)) !== y) return;
+      ((state.months[k] || {}).categories || []).forEach(function (cat) {
+        (cat.lines || []).forEach(function (l) {
+          if (!l || l.system === "checking") return;
+          var sav = /sav|roth|ira|hsa|401|invest|broker/i.test(String(l.name || "") + " " + String(cat.name || ""));
+          if (sav && !feeds[nwNorm(l.name)] && reasons.indexOf("A savings line is not linked to an account") < 0) reasons.push("A savings line is not linked to an account");
+        });
+      });
+    });
+    worthAssetLines().forEach(function (l) {
+      var t = acctTypeOf(l);
+      if ((t === "401k" || t === "roth401k" || t === "hsa") && !accountYearContrib(l, y).auto && !lineExtraAdded(l, y)) {
+        if (reasons.indexOf("A retirement or HSA account has no paycheck savings yet") < 0) reasons.push("A retirement or HSA account has no paycheck savings yet");
+      }
+      if (l.addedLegacy && l.addedLegacy[y] && reasons.indexOf("An earlier typed total is still in use") < 0) reasons.push("An earlier typed total is still in use");
+      if (nwLeftOut(l) && wrapInvestLike(l) && reasons.indexOf("An investment account is left out") < 0) reasons.push("An investment account is left out");
+    });
+    ((state.worth && state.worth.lines) || []).forEach(function (l) {
+      if (l && l.excludeFromNw && wrapInvestLike(l) && reasons.indexOf("An investment account is left out") < 0) reasons.push("An investment account is left out");
+    });
+    var silenced = state.contribComplete && state.contribComplete[y];
+    return { incomplete: reasons.length > 0 && !silenced, reasons: reasons, silenced: !!silenced };
+  }
+  function wrapYearContrib(year) {
+    var y = Number(year), you = 0, emp = 0, start = 0, end = 0, inv = wrapInvestLines();
+    inv.forEach(function (l) {
+      var c = accountYearContrib(l, y);
+      you += c.added;
+      emp += c.employer;
+    });
+    wrapInvestLines().forEach(function (l) {
+      start += lineAmount(l, y - 1);
+      end += lineAmount(l, y);
+    });
+    return { you: roundCents(you), emp: roundCents(emp), adds: roundCents(you + emp), start: start, end: end, inv: inv, miss: contribIncomplete(y) };
+  }
+
 
   function lineEmployerMatch(line, year) {
     return Number((line.employerMatch || {})[year]) || 0;
@@ -4021,7 +4224,8 @@
   }
 
   function is401k(line) {
-    return /401k|401/.test(String(line.name || "").toLowerCase());
+    var t = acctTypeOf(line);
+    return t === "401k" || t === "roth401k";
   }
 
   function treatedAdditions(line, year, employerAsGains) {
@@ -4123,11 +4327,7 @@
   }
   function lineMoneyAddedForGrowth(line, year) {
     if (!line) return 0;
-    /* Use the Added and Employer match figures shown on the grid. Legacy 401k
-     * years keep typed Added on screen; routed statement totals are a different number. */
-    var added = lineAddition(line, year);
-    if (is401k(line) || isHsaLine(line)) added += lineEmployerMatch(line, year) + lineEmployerBase(line, year);
-    return roundCents(added);
+    return accountYearContrib(line, year).forGrowth;
   }
   function lineHasMoneyAddedData(line) {
     return lineFilledBalanceYears(line).some(function (y) {
@@ -5363,6 +5563,7 @@
     html += wrapMonthHtml(month, totals);
     html += tipCardHtml("budget-edit", "Tap any line to edit it.");
     html += payNudgeHtml();
+    html += feedSuggestHtml();
     html += '<div class="budget-stage budget-hero"><div id="budget-leaves" class="budget-leaves" aria-hidden="true"></div>';
     var plannedView = envelopeMode() === "planned";
     var addLineLabel = plannedView ? "+ Add a line" : "+ Add item";
@@ -5997,12 +6198,19 @@
         "</div>" : "") + "</div>";
   }
   function payNudgeHtml() {
-    var c = state.compensation || {};
-    if (c.trueManual || (Number(c.baseSalary) > 0)) return "";
-    if (tipHidden("pay-nudge")) return "";
-    return '<div class="pay-nudge"><span>Add your paycheck details so savings can count. </span>' +
-      '<button type="button" data-act="it-true-manual">Fill it out ›</button>' +
-      '<label class="tip-hide"><input type="checkbox" data-act="tip-hide" data-tip="pay-nudge"> Don\'t show this again</label></div>';
+    if (typeof paycheckSetupComplete === "function") {
+      if (paycheckSetupComplete() || paycheckNudgeHidden()) return "";
+      var done = paycheckSetupPartsDone();
+      var bars = [0, 1, 2, 3].map(function (i) { return '<i class="' + (i < done ? "on" : "") + '"></i>'; }).join("");
+      return '<div class="pay-setup-nudge" role="note">' +
+        '<button type="button" class="ps-nudge-x" data-act="pay-nudge-hide" aria-label="Hide for a month">✕</button>' +
+        "<h3>Track your paycheck savings?</h3>" +
+        "<p>Add your paycheck so your savings and Wrapped are right.</p>" +
+        '<div class="ps-nudge-bar" aria-label="' + done + ' of 4 parts done">' + bars + "</div>" +
+        "<p>" + done + " of 4 parts done</p>" +
+        '<button type="button" class="ps-nudge-start" data-act="it-true-manual">Start</button></div>';
+    }
+    return "";
   }
   function modeToggleHtml() {
     var mode = envelopeMode();
@@ -11052,7 +11260,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   function wrapSigned(n) { n = Math.round(Number(n) || 0); return (n > 0 ? "+" : n < 0 ? "−" : "") + moneyWhole(Math.abs(n)); }
   function wrapInvestLines() {
     return ((state.worth && state.worth.lines) || []).filter(function (l) {
-      return l.kind !== "liability" && !nwLeftOut(l) && (isRetGroup(l.group) || l.group === "taxable" || l.group === "investment");
+      return wrapInvestLike(l);
     });
   }
   function wrapGraphSlides(month) {
@@ -11078,15 +11286,8 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
             "). Add the other year in Stats › Net worth and this slide becomes your % and $ change." });
       }
     }
-    var inv = wrapInvestLines();
-    var you = 0, emp = 0, start = 0, end = 0;
-    inv.forEach(function (l) {
-      you += lineAddition(l, Y);
-      if (is401k(l)) emp += lineEmployerMatch(l, Y) + lineEmployerBase(l, Y);
-      start += lineAmount(l, P);
-      end += lineAmount(l, Y);
-    });
-    var adds = you + emp;
+    var W = wrapYearContrib(Y);
+    var inv = W.inv, you = W.you, emp = W.emp, start = W.start, end = W.end, adds = W.adds;
     if (inv.length && adds > 0) {
       out.push({ id: "g-added", kicker: "Investments · " + Y, title: "You added " + moneyWhole(adds) + " to your investments",
         lines: [], graph: { type: "stack", segs: [
@@ -11106,15 +11307,20 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
         ] },
         footnote: gSav.formula });
     }
-    if (inv.length && start > 0 && adds > 0 && hasY) { // Needs this year's column (no end balance → no growth)
+    if (inv.length && start > 0 && hasY) { // Show even when recorded contributions are zero
       var growth = end - start - adds;
       var mkt = annualReturn(end, start, adds);
-      out.push({ id: "g-contrib", kicker: "Investments · " + Y, title: "Your contributions grew your investments by " + wrapPct(adds / start),
-        lines: ["Market return " + (mkt == null ? "—" : wrapPct(mkt))],
+      var miss = W.miss;
+      var retLine = "Market return " + (mkt == null ? "—" : wrapPct(mkt));
+      if (miss.incomplete) retLine += " · estimate";
+      out.push({ id: "g-contrib", kicker: "Investments · " + Y, title: "Your contributions grew your investments by " + wrapPct(start ? adds / start : 0),
+        lines: [retLine],
+        adds: adds,
+        miss: miss.incomplete ? miss : null,
         graph: { type: "stack", segs: [
-          { label: "Contributions", amount: adds, ink: "var(--plum)" },
+          { label: "Contributions", amount: Math.max(0, adds), ink: "var(--plum)" },
           { label: growth >= 0 ? "Market growth" : "Market loss", amount: Math.abs(growth), ink: growth >= 0 ? "var(--moss)" : "var(--berry)", signed: growth }
-        ].filter(function (g) { return g.amount > 0; }), caption: moneyWhole(start) + " start of year → " + moneyWhole(end) + " end" },
+        ].filter(function (g) { return g.amount > 0 || g.label === "Contributions"; }), caption: moneyWhole(start) + " start of year → " + moneyWhole(end) + " end" },
         footnote: "Contributions ÷ start-of-year investment balance. Market return = (end − start − contributions) ÷ start." });
     }
     return out;
@@ -12149,12 +12355,11 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       }
       if (sl.id === "g-contrib") {
         sl.kicker = "Money making money";
-        var adds = 0;
-        (sl.graph && sl.graph.segs || []).forEach(function (seg) { if (seg.label === "Contributions") adds = seg.amount; });
-        if (!(adds > 0) && sl.graph && sl.graph.segs && sl.graph.segs[0]) adds = sl.graph.segs[0].amount;
-        sl.count = { value: Math.round(adds), kind: "money" };
+        var adds = Math.round(Number(sl.adds) || 0);
+        sl.count = { value: adds, kind: "money" };
         sl.title = "";
         sl.sub = sl.lines && sl.lines[0] ? sl.lines[0] : "contributions";
+        if (sl.miss && sl.miss.incomplete) sl.missHtml = true;
       }
       slides.push(sl);
     });
@@ -12307,6 +12512,10 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       (slide.help ? helpQ(slide.help) : "") + "</p>" +
       wrapHeadlineHtml(slide);
     if (slide.sub) html += '<p class="line wrap-sub">' + esc(slide.sub) + "</p>";
+    if (slide.missHtml) {
+      html += '<div class="wrap-miss"><p>Some contributions may be missing</p>' +
+        '<button type="button" data-act="wrap-contrib-add">Add them ›</button></div>';
+    }
     if (slide.lifetimeRows && slide.lifetimeRows.length) {
       html += '<ul class="wrap-life">' + slide.lifetimeRows.map(function (row) {
         return '<li><span class="lbl">' + esc(row.label) + '</span><span class="val"><span class="mono">' + wrapCountSpan({ value: row.value, kind: row.kind || "money" }) + '</span><span class="note">' + esc(row.note || "") + "</span></span></li>";
@@ -14024,7 +14233,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   }
 
   /* ---- Net worth grid ---- */
-  function isHsaLine(l) { return /\bHSA\b|health savings/i.test(String(l && l.name || "")); }
+  function isHsaLine(l) { return acctTypeOf(l) === "hsa"; }
   /* Investment = group (taxable / retirement / investment) or HSA; name words never count. */
   function nwIsInvest(l) {
     if (!l || l.kind === "liability" || l.vehicle || l.group === "vehicles") return false;
@@ -14161,8 +14370,20 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       out += sub(home ? "Improvements" : "Added", "add", function (y) { return lineHasAdded(l, y) || addedAuto(l, y).total ? lineAddition(l, y) : null; },
         null); // The editor opens on the number shown (total); typing replaces it
       if (!home && (is401k(l) || isHsaLine(l))) {
-        out += sub("Employer match", "match", function (y) { var m = (l.employerMatch || {})[y]; return m == null ? null : Number(m); });
-        if (Object.keys(l.employerBase || {}).some(function (k) { return Number(l.employerBase[k]); })) out += sub("Employer base", "base", function (y) { var m = (l.employerBase || {})[y]; return m == null ? null : Number(m); });
+        out += sub("Employer match", "match", function (y) {
+          var c = accountYearContrib(l, y);
+          var typed = (l.employerMatch || {})[y];
+          if (typed != null && typed !== "") return Number(typed);
+          return c.erMatch || c.hsaEr ? (c.erMatch || c.hsaEr) : null;
+        });
+        if (Object.keys(l.employerBase || {}).some(function (k) { return Number(l.employerBase[k]); }) || accountYearContrib(l, sel || lastFilled).erBase) {
+          out += sub("Employer base", "base", function (y) {
+            var typed = (l.employerBase || {})[y];
+            if (typed != null && typed !== "") return Number(typed);
+            var b = accountYearContrib(l, y).erBase;
+            return b ? b : null;
+          });
+        }
       }
       if (stmtView("nw") === "deep") {
         out += sgRow("Yearly change", yearsG, nocol(function (y) {
@@ -14295,8 +14516,8 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     var years = lineFilledBalanceYears(line);
     var rows = years.map(function (y) {
       var g = accountYearGrowthRate(line, y);
-      return "<tr><th>" + y + '</th><td class="mono">' + moneyWhole(lineAmount(line, y)) + '</td><td class="mono">' +
-        moneyWhole(lineMoneyAddedForGrowth(line, y)) + '</td><td class="mono">' + (g == null ? "—" : ((g >= 0 ? "+" : "−") + pctWhole(Math.abs(g)))) + "</td></tr>";
+      return "<tr><th>" + y + '</th><td class="mono">' + moneyWhole(lineAmount(line, y)) + '</td><td class="mono"><button type="button" class="text-btn" data-act="added-break" data-id="' + esc(line.id) + '" data-year="' + y + '">' +
+        moneyWhole(lineMoneyAddedForGrowth(line, y)) + '</button></td><td class="mono">' + (g == null ? "—" : ((g >= 0 ? "+" : "−") + pctWhole(Math.abs(g)))) + "</td></tr>";
     }).join("");
     var rates = years.map(function (y) { return accountYearGrowthRate(line, y); }).filter(function (r) { return r != null; });
     var maxAbs = 0.01;
@@ -14324,7 +14545,81 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       (rows || '<tr><td colspan="4">No year-end balances yet.</td></tr>') + "</tbody></table></div>" +
       '<p class="section-label">Yearly growth each year</p><div class="acct-chart">' + chart + "</div>" +
       how +
+      legacyAskHtml(line) +
       '<div class="sheet-actions"><button type="button" data-act="nw-acct-edit" data-id="' + esc(line.id) + '">Edit account</button></div></div>';
+  }
+  function fromLabel(from) {
+    if (from === "typed" || from === "account") return "typed in";
+    if (from === "stubs") return "pay stubs";
+    if (from === "setup") return "paycheck setup";
+    if (from === "budget") return "Budget";
+    return "";
+  }
+  function openAddedBreakdown(id, year) {
+    var line = (state.worth.lines || []).filter(function (l) { return String(l.id) === String(id); })[0];
+    if (!line) return;
+    var c = accountYearContrib(line, year);
+    var html = '<p class="caption">Where ' + esc(line.name) + " · " + year + " comes from.</p><div class=\"add-break\">";
+    if (!c.bits.length) html += '<p class="caption">Nothing counted yet.</p>';
+    c.bits.forEach(function (b) {
+      html += '<div class="row"><span>' + esc(b.label) + (b.from ? ' <span class="caption">(' + esc(fromLabel(b.from) || b.from) + ")</span>" : "") + '</span><span class="mono">' + moneyWhole(b.amount) + "</span></div>";
+    });
+    html += '<div class="row"><span>Total added</span><span class="mono">' + moneyWhole(c.forGrowth) + "</span></div></div>";
+    if (c.dups.length) html += '<p class="caption">A Budget line looks like paycheck savings already counted: ' + esc(c.dups.join(", ")) + ". It is flagged and not added again.</p>";
+    html += '<label class="field">Type the total<input name="addedTotal" class="cents-input" data-dollars="1" data-whole="1" data-allow-blank="1" inputmode="numeric" autocomplete="off" type="text" value="' + esc(c.forGrowth ? formatMoney(c.forGrowth, 0) : "") + '" aria-label="Total added"></label>';
+    html += '<button type="button" class="contrib-done" data-act="added-type-total" data-id="' + esc(line.id) + '" data-year="' + year + '">Save this total</button>';
+    html += '<label class="gp-check"><input type="checkbox" data-act="added-full" data-id="' + esc(line.id) + '" data-year="' + year + '"' + (c.fullTotal && !c.legacy ? " checked" : "") + "> <span>This is the full total</span></label>";
+    html += '<p class="caption">Leave this off to count a typed amount as extra on top of paycheck and Budget savings.</p>';
+    html += legacyAskHtml(line);
+    openSheet("Added", html, "close-modal");
+    var ea = document.querySelector("#modal .sheet-actions");
+    if (ea) ea.innerHTML = '<button type="button" data-act="close-modal">Close</button>';
+    bindMoneyInputs(document.getElementById("modal"));
+  }
+  function legacyAskHtml(line) {
+    if (!line || !line.addedLegacy) return "";
+    var years = Object.keys(line.addedLegacy).filter(function (y) { return line.addedLegacy[y]; });
+    if (!years.length) return "";
+    var y = years[0];
+    return '<div class="legacy-ask"><p>This account still uses an earlier typed Added for ' + esc(y) + ". Keep that total, or switch to the automatic amount?</p>" +
+      '<button type="button" class="text-btn" data-act="contrib-legacy-keep">Keep the old total</button> · ' +
+      '<button type="button" class="text-btn" data-act="contrib-legacy-auto" data-id="' + esc(line.id) + '" data-year="' + esc(y) + '">Switch to automatic</button></div>';
+  }
+  function openContribAddList(year) {
+    var y = Number(year) || currentYearMonth().year;
+    var html = '<p class="caption">Fill or confirm contributions for ' + y + ".</p>";
+    wrapInvestLines().forEach(function (l) {
+      var c = accountYearContrib(l, y);
+      var status = !(c.forGrowth > 0) ? "needs amount" : (c.from.trad === "setup" || c.from.roth === "setup" || c.from.hsaYou === "setup" || c.from.erMatch === "setup" ? "from paycheck" : (c.from.trad === "stubs" || c.from.hsaYou === "stubs" ? "from pay stubs" : (c.budget ? "from Budget" : (c.extra ? "typed in" : "from your accounts"))));
+      html += '<button type="button" class="contrib-row" data-act="added-break" data-id="' + esc(l.id) + '" data-year="' + y + '">' +
+        '<span class="contrib-row-main"><strong>' + esc(l.name) + '</strong><span class="caption">' + esc(status) + "</span></span>" +
+        '<span class="mono">' + moneyWhole(c.forGrowth) + '</span><span class="chev" aria-hidden="true">›</span></button>';
+    });
+    html += feedSuggestHtml();
+    html += '<button type="button" class="contrib-done" data-act="contrib-complete" data-year="' + y + '">This is complete</button>';
+    openSheet("Contributions", html, "close-modal");
+    var ea = document.querySelector("#modal .sheet-actions");
+    if (ea) ea.innerHTML = '<button type="button" data-act="close-modal">Close</button>';
+  }
+  function feedSuggestHtml() {
+    var feeds = state.lineFeeds || {}, html = "", seen = {};
+    Object.keys(state.months || {}).forEach(function (k) {
+      ((state.months[k] || {}).categories || []).forEach(function (cat) {
+        (cat.lines || []).forEach(function (l) {
+          if (!l || l.system === "checking" || seen[nwNorm(l.name)] || feeds[nwNorm(l.name)]) return;
+          var guess = null;
+          worthAssetLines().forEach(function (a) {
+            if (guess) return;
+            if (nwNorm(a.name) === nwNorm(l.name) || (acctTypeOf(a) === "hsa" && /\bHSA\b/i.test(l.name)) || (acctTypeOf(a) === "rothIra" && /roth/i.test(l.name))) guess = a;
+          });
+          if (!guess) return;
+          seen[nwNorm(l.name)] = 1;
+          html += '<div class="feed-suggest"><p>' + esc(l.name) + " may feed " + esc(guess.name) + ".</p>" +
+            '<button type="button" class="text-btn" data-act="feed-suggest-yes" data-name="' + esc(l.name) + '" data-acct="' + esc(guess.id) + '">Yes, link them</button></div>';
+        });
+      });
+    });
+    return html;
   }
   function readWholeDollars(el) {
     if (!el) return null;
@@ -14407,13 +14702,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
    * brokerage, legacy "investment"). Cash, lifestyle / other, vehicles, property never count; no name words
    * (HSA counts only when it sits in an investment group). There is no separate 401k group, so 401k accounts
    * are still left out by name (is401k), because the 401k (pre-tax) and Employer 401k lines already count them. */
-  function stmt401k(year) {
-    var raw = (ensureAnnualStatement().years || {})[String(year)];
-    if (!raw) return { you: 0, er: 0 };
-    var row = annualRow(raw), inc = annualIncomeParts(row, Number(year));
-    return { you: Number(row.dedRetire) || 0, er: Number(inc.match) || 0 };
-  }
-  function nwInvestGroup(l) { return !!l && l.kind !== "liability" && (isRetGroup(l.group) || l.group === "taxable" || l.group === "investment"); }
+  function nwInvestGroup(l) { return !!l && l.kind !== "liability" && (isRetGroup(l.group) || l.group === "taxable" || l.group === "investment" || isHsaLine(l)); }
   function incomeInvestParts(year) {
     var parts = [], addedThisYear = {}, byId = {};
     /* Investments reads every account from Net worth, 401k included: each 401k account's
@@ -14441,8 +14730,8 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
         if (exA) parts.push({ name: l.name + " · extra / budget", src: "detail", amount: exA });
         return;
       }
-      if (!nwInvestGroup(l) || nwLeftOut(l) || is401k(l)) return;
-      var a = lineAddition(l, year); // Auto (Feeds-account lines, HSA stub) + extra
+      if ((!nwInvestGroup(l) && !isHsaLine(l)) || nwLeftOut(l) || is401k(l)) return;
+      var a = accountYearContrib(l, year).forGrowth; // Same yearly contribution total as Wrapped and Deep
       if (a) { parts.push({ name: l.name, src: "nw", amount: a }); addedThisYear[l.id] = 1; }
     });
     var seen = {};
@@ -14580,6 +14869,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       : "";
     if (stmtView("is") === "simple") return renderIncomeSimple(book, years, sel);
     var html = '<div class="sg-pass">' + statsSegmentHtml("statement") +
+      payNudgeHtml() +
       '<div class="sg-title"><h2>Income statement</h2>' + helpQ("Gross pay to take-home, by calendar year. Tap any amount to edit it.") +
       '<button type="button" class="is-add-line" data-act="is-add-line" aria-label="Add a line">+</button></div>' +
       viewSwitchHtml("is", stmtView("is")) +
@@ -14769,13 +15059,10 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       var line = (state.worth.lines || []).filter(function (l) { return l.id === (kp ? kp[2] : ed.key); })[0];
       if (!line) return;
       if (kp && kp[1] === "add" && value != null) {
-        /* You type the total; what's saved is the extra = total − auto (auto keeps updating). */
-        var auNow = addedAuto(line, ed.year).applied;
-        value = roundCents(value - auNow);
+        /* Typed Added is extra on top of automatic, unless this year is marked as the full total. */
         if (!line.additions) line.additions = {};
-        if (!value && auNow) delete line.additions[ed.year];
-        else line.additions[ed.year] = value < 0 ? -clampMoney(-value) : clampMoney(value);
-        addedAutoCache = {};
+        line.additions[ed.year] = value < 0 ? -clampMoney(-value) : clampMoney(value);
+        addedAutoCache = {}; contribCache = {};
       } else if (kp) {
         var field = kp[1] === "add" ? "additions" : kp[1] === "match" ? "employerMatch" : "employerBase";
         if (!line[field]) line[field] = {};
@@ -14814,15 +15101,9 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     if (!kp) return "";
     var line = ((state.worth && state.worth.lines) || []).filter(function (l) { return l.id === kp[1]; })[0];
     if (!line) return "";
-    var au = addedAuto(line, ed.year), ex = lineExtraAdded(line, ed.year), bits = [];
-    if (au.budget) bits.push("budget lines " + moneyWhole(au.budget));
-    if (au.k401trad) bits.push("401k traditional " + moneyWhole(au.k401trad));
-    if (au.k401roth) bits.push("Roth 401k " + moneyWhole(au.k401roth));
-    if (au.k401er) bits.push("employer 401k " + moneyWhole(au.k401er));
-    if (au.hsa) bits.push("HSA stub " + moneyWhole(au.hsa));
-    var autoTxt = "auto " + moneyWhole(au.total) + (bits.length ? " (" + bits.join(", ") + ")" : "");
-    if (au.legacy && au.total) return "\nTotal " + moneyWhole(ex) + " = your typed amount. " + autoTxt + " isn’t added (typed before auto); Clear to use auto. Type a new total to replace it.";
-    return "\nTotal " + moneyWhole(roundCents(au.applied + ex)) + " = " + autoTxt + " + extra " + (ex < 0 ? "−" + moneyWhole(-ex) : moneyWhole(ex)) + ". Type a new total; the extra becomes total − auto.";
+    var c = accountYearContrib(line, ed.year);
+    var bits = c.bits.map(function (b) { return b.label + " " + moneyWhole(b.amount); });
+    return "\nTotal " + moneyWhole(c.added) + (bits.length ? " = " + bits.join(", ") : "") + ". A typed amount is extra unless you mark it as the full total.";
   }
   function sgOpen(td) {
     var wrap = td.closest(".sg-wrap");
@@ -15173,6 +15454,11 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       if (again) sgOpen(again);
       return;
     }
+    if (/^add:/.test(td.getAttribute("data-key") || "")) {
+      var addId = String(td.getAttribute("data-key") || "").slice(4);
+      openAddedBreakdown(addId, Number(td.getAttribute("data-year")));
+      return;
+    }
     sgOpen(td);
   }, true);
   document.addEventListener("keydown", function (e) {
@@ -15438,73 +15724,76 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     }
     return html + itNewYearHtml() + "</section>";
   }
-  /* Guided manual pay. One year is the period for every amount. Dollars and percents use the existing
-   * pay rows (salary, compRows, preTax/postTax, employer match and base). Nothing is saved until the review. */
-  var GP_STEPS = ["Income", "Retirement", "Employer", "Other deductions", "Review"];
-  var GP_TYPES = [
-    { id: "401k-trad", name: "Traditional 401k", tax: "pre" },
-    { id: "401k-roth", name: "Roth 401k", tax: "post" },
-    { id: "403b-trad", name: "Traditional 403b", tax: "pre" },
-    { id: "403b-roth", name: "Roth 403b", tax: "post" },
-    { id: "457-trad", name: "Traditional 457", tax: "pre" },
-    { id: "457-roth", name: "Roth 457", tax: "post" },
-    { id: "hsa", name: "HSA", tax: "pre" },
-    { id: "ira-trad", name: "Traditional IRA", tax: "pre" },
-    { id: "ira-roth", name: "Roth IRA", tax: "post" },
-    { id: "pension", name: "Pension", tax: "" },
-    { id: "custom", name: "", tax: "" }
+  /* Paycheck setup: five short steps. Nothing is saved until Save. Prefills from the existing pay plan. */
+  var GP_STEPS = ["How often you're paid", "Your salary", "What comes out", "Savings and match", "Review"];
+  var PS_FREQ = [
+    { checks: 52, label: "Every week · 52 paychecks a year" },
+    { checks: 26, label: "Every 2 weeks · 26 paychecks a year" },
+    { checks: 24, label: "Twice a month · 24 paychecks a year" },
+    { checks: 12, label: "Once a month · 12 paychecks a year" }
   ];
-  var GP_KINDS = [
-    { id: "health", name: "Healthcare" },
+  var PS_DEDS = [
+    { id: "medical", name: "Medical insurance" },
     { id: "dental", name: "Dental" },
+    { id: "vision", name: "Vision" },
+    { id: "ltd", name: "Long-term disability (LTD)" },
     { id: "life", name: "Life insurance" },
-    { id: "ltd", name: "Long-term disability" },
-    { id: "custom", name: "" }
+    { id: "other", name: "Something else" }
   ];
   var gpDraft = null;
-  function gpTypeById(id) { var t = null; GP_TYPES.forEach(function (x) { if (x.id === id) t = x; }); return t; }
-  function gpKindById(id) { var t = null; GP_KINDS.forEach(function (x) { if (x.id === id) t = x; }); return t; }
   function gpAmt(v) { var n = itAmtNum(v); return n == null ? 0 : n; }
   function gpFmt(v, pct) { var n = gpAmt(v); if (!(n > 0)) return ""; return pct ? String(Math.round(n * 100) / 100) : commaMoneyText(String(Math.round(n * 100) / 100)); }
-  function gpNewRet() { return { id: "gp" + nextId(), type: "401k-trad", name: "Traditional 401k", amount: "", pct: true, tax: "pre", saves: true }; }
-  function gpNewDed() { return { id: "gp" + nextId(), kind: "custom", name: "", amount: "", pct: false, tax: "", saves: false }; }
-  function gpTypeFor(row) {
-    var name = String(row.name || "").replace(/^\s+|\s+$/g, ""), hit = "";
-    GP_TYPES.forEach(function (t) { if (t.name && t.name.toLowerCase() === name.toLowerCase()) hit = t.id; });
-    if (hit) return hit;
-    if (row.id === "hsa" && (!name || /^hsa$/i.test(name))) return "hsa";
-    if (row.id === "401k" && (!name || /^401\s*k$/i.test(name))) return "401k-trad";
-    return "custom";
+  function psDedName(id) {
+    var hit = PS_DEDS.filter(function (d) { return d.id === id; })[0];
+    return hit ? hit.name : "Something else";
   }
-  function gpKindFor(name) {
-    var n = String(name || "").replace(/^\s+|\s+$/g, ""), hit = "custom";
-    GP_KINDS.forEach(function (k) { if (k.name && k.name.toLowerCase() === n.toLowerCase()) hit = k.id; });
-    return hit;
-  }
-  function gpFromPlan(plan) {
+  function psFromPlan(plan) {
     var c = migrateCompensation(plan || defaultCompensation());
-    if (c.trueManual) { try { itTrueSavesMap(c); } catch (e) {} }
-    var meta = {};
-    (c.trueLines || []).forEach(function (x) { if (x && x.id) meta[x.id] = x; });
+    var checks = Number(c.paychecksPerYear) || 26;
+    if (!(Number(c.baseSalary) > 0) && !c.paycheckSetupDone && !c.trueManual) checks = 26;
     var d = {
       step: 0, err: "",
-      checks: Number(c.paychecksPerYear) || 26,
+      checks: checks,
       salary: Number(c.baseSalary) > 0 ? gpFmt(c.baseSalary, false) : "",
-      bonus: "", bonusPct: false, other: "", otherPct: false,
-      retire: [], lines: [], otherMode: "lines",
-      totPre: "", totPrePct: false, totPreSave: false, totPost: "", totPostPct: false, totPostSave: false,
-      erMatch: "", erMatchPct: true, erBase: "", erBasePct: true,
-      erCount: itErCounts("Employer 401k")
+      bonus: "",
+      deds: [],
+      k401: "", k401Pct: true,
+      roth: "", rothPct: true,
+      hsa: "",
+      erMatch: "", erMatchPct: true,
+      erBase: "", erBasePct: true
     };
     var bonusRows = (c.compRows || []).filter(function (r) { return r.kind === "bonus" && r.on !== false && gpAmt(r.value) > 0; });
-    var otherRows = (c.compRows || []).filter(function (r) { return r.kind !== "bonus" && r.on !== false && gpAmt(r.value) > 0; });
-    function packGross(rows, pctKey, amtKey) {
-      if (rows.length === 1 && rows[0].when !== "monthly" && rows[0].method === "percent") { d[pctKey] = true; d[amtKey] = gpFmt(rows[0].value, true); return; }
-      var sum = 0; rows.forEach(function (r) { sum += compRowYearly(r, Number(c.baseSalary) || 0); });
-      if (sum > 0) d[amtKey] = gpFmt(sum, false);
+    if (bonusRows.length) {
+      var sum = 0; bonusRows.forEach(function (r) { sum += compRowYearly(r, Number(c.baseSalary) || 0); });
+      if (sum > 0) d.bonus = gpFmt(sum, false);
     }
-    packGross(bonusRows, "bonusPct", "bonus");
-    packGross(otherRows, "otherPct", "other");
+    function perCheckOf(row) {
+      if (!row) return "";
+      if (row.perCheck && Number(row.checkAmt) > 0) return gpFmt(row.checkAmt, false);
+      var yearly = Number(row.value) || 0;
+      if (!(yearly > 0)) return "";
+      if (row.method && row.method !== "fixed") yearly = deductionAmount(row, Number(c.baseSalary) || 0, 0);
+      return gpFmt(roundCents(yearly / Math.max(1, checks)), false);
+    }
+    (c.preTax || []).concat(c.postTax || []).forEach(function (r) {
+      if (!r || r.on === false) return;
+      if (r.id === "401k" || r.id === "hsa") return;
+      if (/roth\s*401/i.test(String(r.name || ""))) return;
+      var id = PS_DEDS.some(function (x) { return x.id === r.id; }) ? r.id : (r.id === "medical" ? "medical" : "other");
+      if (r.id === "ltd" || r.id === "dental" || r.id === "vision" || r.id === "life" || r.id === "medical") id = r.id;
+      if (!(Number(r.value) > 0) && !(r.perCheck && Number(r.checkAmt) > 0) && r.on !== true) return;
+      d.deds.push({ id: id === "other" || !PS_DEDS.some(function (x) { return x.id === id; }) ? "other" : id, name: r.name || psDedName(id), amount: perCheckOf(r) });
+    });
+    var k = (c.preTax || []).filter(function (r) { return r.id === "401k"; })[0];
+    if (k && k.on !== false && Number(k.value) > 0) { d.k401Pct = k.method !== "fixed"; d.k401 = gpFmt(k.value, d.k401Pct); }
+    var h = (c.preTax || []).filter(function (r) { return r.id === "hsa"; })[0];
+    if (h && h.on !== false && Number(h.value) > 0) d.hsa = gpFmt(h.method === "fixed" ? h.value : deductionAmount(h, Number(c.baseSalary) || 0, 0), false);
+    (c.postTax || []).forEach(function (r) {
+      if (r && r.on !== false && /roth\s*401/i.test(String(r.name || "")) && Number(r.value) > 0) {
+        d.rothPct = r.method !== "fixed"; d.roth = gpFmt(r.value, d.rothPct);
+      }
+    });
     if (c.employerMatchKnown && gpAmt(c.employer401kMatch) > 0) {
       d.erMatchPct = c.employer401kMatchIsPercent !== false;
       d.erMatch = gpFmt(c.employer401kMatch, d.erMatchPct);
@@ -15513,251 +15802,145 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       d.erBasePct = c.employer401kBaseIsPercent !== false;
       d.erBase = gpFmt(c.employer401kBase, d.erBasePct);
     }
-    function pushRow(row, tax) {
-      var m = meta[row.id] || {}, saves = typeof m.saves === "boolean" ? m.saves : false, item;
-      if (m.gp === "tot") {
-        if (tax === "post") { d.totPost = gpFmt(row.value, row.method !== "fixed"); d.totPostPct = row.method !== "fixed"; d.totPostSave = saves; }
-        else { d.totPre = gpFmt(row.value, row.method !== "fixed"); d.totPrePct = row.method !== "fixed"; d.totPreSave = saves; }
-        d.otherMode = "totals";
-        return;
-      }
-      var isRet = m.gp === "ret" || (m.gp !== "ded" && gpTypeFor(row) !== "custom");
-      if (isRet) {
-        var type = m.gpType && gpTypeById(m.gpType) ? m.gpType : gpTypeFor(row);
-        item = { id: row.id, type: type, name: row.name || "", amount: gpFmt(row.value, row.method !== "fixed"), pct: row.method !== "fixed", tax: tax, saves: saves };
-        if (type !== "custom") { var tn = gpTypeById(type); if (tn && tn.name) item.name = tn.name; }
-        d.retire.push(item);
-      } else {
-        var kind = gpKindFor(row.name);
-        d.lines.push({ id: row.id, kind: kind, name: row.name || "", amount: gpFmt(row.value, row.method !== "fixed"), pct: row.method !== "fixed", tax: tax, saves: saves });
-      }
-    }
-    (c.preTax || []).forEach(function (r) { if (r && r.on !== false && gpAmt(r.value) > 0) pushRow(r, "pre"); });
-    (c.postTax || []).forEach(function (r) { if (r && r.on !== false && gpAmt(r.value) > 0) pushRow(r, "post"); });
-    if (!d.retire.length) d.retire.push(gpNewRet());
-    if (!d.lines.length) d.lines.push(gpNewDed());
     return d;
   }
   function gpForm() { return document.querySelector("#modal form.gp-sheet"); }
   function gpVal(f, n) { var el = f && f.elements[n]; return el ? String(el.value || "") : ""; }
-  function gpOn(f, n) { var el = f && f.elements[n]; return !!(el && el.checked); }
   function gpRead() {
     var f = gpForm(), d = gpDraft;
     if (!f || !d) return;
-    if (d.step === 0) {
-      d.checks = Number(gpVal(f, "checks")) || d.checks;
+    if (d.step === 1) {
       d.salary = gpVal(f, "salary");
-      d.bonus = gpVal(f, "bonus"); d.bonusPct = gpVal(f, "bonusUnit") === "pct";
-      d.other = gpVal(f, "other"); d.otherPct = gpVal(f, "otherUnit") === "pct";
-    } else if (d.step === 1) {
-      d.retire.forEach(function (row, i) {
-        row.type = gpVal(f, "retType" + i) || row.type;
-        row.name = gpVal(f, "retName" + i);
-        row.amount = gpVal(f, "retAmt" + i);
-        row.pct = gpVal(f, "retUnit" + i) === "pct";
-        row.tax = gpVal(f, "retTax" + i) === "post" ? "post" : (gpVal(f, "retTax" + i) === "pre" ? "pre" : "");
-        row.saves = gpOn(f, "retSave" + i);
-        if (row.type !== "custom") { var t = gpTypeById(row.type); if (t && t.name) row.name = t.name; }
-      });
+      d.bonus = gpVal(f, "bonus");
     } else if (d.step === 2) {
-      d.erMatch = gpVal(f, "erMatch"); d.erMatchPct = gpVal(f, "erMatchUnit") === "pct";
-      d.erBase = gpVal(f, "erBase"); d.erBasePct = gpVal(f, "erBaseUnit") === "pct";
-      d.erCount = gpOn(f, "erCount");
+      d.deds.forEach(function (row, i) {
+        row.amount = gpVal(f, "dedAmt" + i);
+        if (row.id === "other") row.name = gpVal(f, "dedName" + i) || row.name;
+      });
     } else if (d.step === 3) {
-      if (d.otherMode === "totals") {
-        d.totPre = gpVal(f, "totPre"); d.totPrePct = gpVal(f, "totPreUnit") === "pct"; d.totPreSave = gpOn(f, "totPreSave");
-        d.totPost = gpVal(f, "totPost"); d.totPostPct = gpVal(f, "totPostUnit") === "pct"; d.totPostSave = gpOn(f, "totPostSave");
-      } else {
-        d.lines.forEach(function (row, i) {
-          row.kind = gpVal(f, "dedKind" + i) || row.kind;
-          row.name = gpVal(f, "dedName" + i);
-          row.amount = gpVal(f, "dedAmt" + i);
-          row.pct = gpVal(f, "dedUnit" + i) === "pct";
-          row.tax = gpVal(f, "dedTax" + i) === "post" ? "post" : (gpVal(f, "dedTax" + i) === "pre" ? "pre" : "");
-          row.saves = gpOn(f, "dedSave" + i);
-          if (row.kind !== "custom") { var k = gpKindById(row.kind); if (k && k.name) row.name = k.name; }
-        });
-      }
+      d.k401 = gpVal(f, "k401"); d.roth = gpVal(f, "roth"); d.hsa = gpVal(f, "hsa");
+      d.erMatch = gpVal(f, "erMatch"); d.erBase = gpVal(f, "erBase");
     }
   }
   function gpStepError() {
-    var d = gpDraft, i, row, name;
+    var d = gpDraft;
     if (!d) return "";
-    if (d.step === 0) {
-      if (!(gpAmt(d.salary) > 0)) return "Enter salary for the year.";
-      if ((d.bonusPct && gpAmt(d.bonus) > 100) || (d.otherPct && gpAmt(d.other) > 100)) return "A percent can’t be over 100.";
-    } else if (d.step === 1) {
-      for (i = 0; i < d.retire.length; i++) {
-        row = d.retire[i]; if (!(gpAmt(row.amount) > 0)) continue;
-        name = row.type === "custom" ? (row.name || "this contribution") : (gpTypeById(row.type) || {}).name || "this contribution";
-        if (row.tax !== "pre" && row.tax !== "post") return "Choose pre-tax or after-tax for " + name + ".";
-        if (row.pct && gpAmt(row.amount) > 100) return "A percent can’t be over 100.";
-      }
-    } else if (d.step === 2) {
-      if ((d.erMatchPct && gpAmt(d.erMatch) > 100) || (d.erBasePct && gpAmt(d.erBase) > 100)) return "A percent can’t be over 100.";
-    } else if (d.step === 3) {
-      if (d.otherMode === "totals") {
-        if ((d.totPrePct && gpAmt(d.totPre) > 100) || (d.totPostPct && gpAmt(d.totPost) > 100)) return "A percent can’t be over 100.";
-      } else {
-        for (i = 0; i < d.lines.length; i++) {
-          row = d.lines[i]; if (!(gpAmt(row.amount) > 0)) continue;
-          name = row.kind === "custom" ? (row.name || "this deduction") : (gpKindById(row.kind) || {}).name || "this deduction";
-          if (row.tax !== "pre" && row.tax !== "post") return "Choose pre-tax or after-tax for " + name + ".";
-          if (row.pct && gpAmt(row.amount) > 100) return "A percent can’t be over 100.";
-        }
-      }
+    if (d.step === 1 && !(gpAmt(d.salary) > 0)) return "Enter your salary for the year.";
+    if (d.step === 3) {
+      if ((d.k401Pct && gpAmt(d.k401) > 100) || (d.rothPct && gpAmt(d.roth) > 100) || (d.erMatchPct && gpAmt(d.erMatch) > 100) || (d.erBasePct && gpAmt(d.erBase) > 100)) return "A percent can't be over 100.";
     }
     return "";
   }
-  function gpCompRows(d) {
-    var rows = [];
-    if (gpAmt(d.bonus) > 0) rows.push({ id: "gp-bonus", kind: "bonus", name: "Bonus", method: d.bonusPct ? "percent" : "fixed", value: gpAmt(d.bonus), when: "yearly", on: true });
-    if (gpAmt(d.other) > 0) rows.push({ id: "gp-other", kind: "other", name: "Other gross", method: d.otherPct ? "percent" : "fixed", value: gpAmt(d.other), when: "yearly", on: true });
-    return rows;
+  function psPaycheckHint(d) {
+    var sal = gpAmt(d.salary), n = Number(d.checks) || 26;
+    if (!(sal > 0)) return "";
+    return "About " + formatMoney(roundCents(sal / n), 0) + " per paycheck, before anything comes out (" +
+      (n === 52 ? "every week" : n === 26 ? "every 2 weeks" : n === 24 ? "twice a month" : "once a month") + ").";
   }
-  function gpCash(d) {
-    var plan = { baseSalary: gpAmt(d.salary), paychecksPerYear: Number(d.checks) || 26, filingStatus: "single", zipCode: "", compRows: gpCompRows(d), preTax: [], postTax: [], perCheck: [], employer401kMatch: 0, employer401kMatchIsPercent: false, employer401kBase: 0, employer401kBaseIsPercent: false };
-    try { return Number(estimateCompensation(plan).cashPay) || 0; } catch (e) { return gpAmt(d.salary); }
+  function psMoney(name, value, aria) {
+    return '<label class="ps-money"><span>$</span><input name="' + name + '" type="text" inputmode="decimal" autocomplete="off" aria-label="' + esc(aria) + '" value="' + esc(value || "") + '"></label>';
   }
-  function gpUnitHtml(name, pct, dollarsLabel, pctLabel, aria) {
-    return '<span class="it-unit-toggle" role="group" aria-label="' + esc(aria) + '">' +
-      '<button type="button" data-act="gp-unit" data-u="usd" aria-pressed="' + (!pct) + '"' + (pct ? "" : ' class="on"') + ">" + dollarsLabel + "</button>" +
-      '<button type="button" data-act="gp-unit" data-u="pct" aria-pressed="' + (!!pct) + '"' + (pct ? ' class="on"' : "") + ">" + pctLabel + "</button></span>" +
-      '<input type="hidden" name="' + name + '" value="' + (pct ? "pct" : "usd") + '">';
+  function psUnit(which, pct) {
+    return '<span class="ps-unit" role="group" aria-label="Dollars a year or percent of income">' +
+      '<button type="button" data-act="ps-unit" data-which="' + which + '" data-u="usd" aria-pressed="' + (!pct) + '"' + (pct ? "" : ' class="on"') + ">$ a year</button>" +
+      '<button type="button" data-act="ps-unit" data-which="' + which + '" data-u="pct" aria-pressed="' + (!!pct) + '"' + (pct ? ' class="on"' : "") + ">% of income</button></span>";
   }
-  function gpTaxHelp(tax) {
-    if (tax === "post") return "Comes out after taxes (Roth-style).";
-    if (tax === "pre") return "Comes out before taxes, lowers taxable pay.";
-    return "Choose pre-tax or after-tax.";
-  }
-  function gpTaxHtml(name, tax, aria) {
-    var which = tax === "post" ? "post" : tax === "pre" ? "pre" : "";
-    return '<div class="gp-tax"><span class="gp-tax-label">Tax treatment</span>' +
-      '<input type="hidden" name="' + name + '" value="' + which + '">' +
-      '<span class="it-unit-toggle" role="group" aria-label="' + esc(aria || "Tax treatment") + '">' +
-      '<button type="button" data-act="gp-tax" data-tax="pre" aria-pressed="' + (which === "pre") + '"' + (which === "pre" ? ' class="on"' : "") + ">Pre-tax</button>" +
-      '<button type="button" data-act="gp-tax" data-tax="post" aria-pressed="' + (which === "post") + '"' + (which === "post" ? ' class="on"' : "") + ">After-tax</button></span>" +
-      '<p class="gp-tax-help" aria-live="polite">' + esc(gpTaxHelp(which)) + "</p></div>";
-  }
-  function gpAmtRow(name, value, pct, unitName, pctLabel, aria) {
-    return '<div class="it-amt-row" data-gp-amt="1"><span class="it-amt-unit" aria-hidden="true">' + (pct ? "%" : "$") + "</span>" +
-      '<input name="' + name + '" type="text" inputmode="decimal" autocomplete="off" aria-label="' + esc(aria) + '" value="' + esc(gpFmt(value, pct)) + '">' +
-      gpUnitHtml(unitName, pct, "$ a year", pctLabel, aria) + "</div>";
-  }
-  function gpCheck(name, on, label) {
-    return '<label class="gp-check"><input type="checkbox" name="' + name + '"' + (on ? " checked" : "") + "> <span>" + label + "</span></label>";
+  function psSaveRow(title, name, value, pct, which, pctDefault) {
+    var mark = pct ? "%" : "$";
+    return '<div class="ps-save-card"><div class="ps-ded-top"><strong>' + esc(title) + "</strong></div>" +
+      '<div class="ps-amt-row"><label class="ps-money"><span>' + mark + '</span><input name="' + name + '" type="text" inputmode="decimal" autocomplete="off" aria-label="' + esc(title) + '" value="' + esc(value || "") + '"></label>' +
+      (which === "hsa" ? '<span class="ps-unit"><button type="button" class="on" disabled>$ a year</button></span>' : psUnit(which, pctDefault ? pct : pct)) +
+      "</div></div>";
   }
   function gpIncomeHtml(d) {
-    var opts = [[52, "Weekly (52)"], [26, "Every 2 weeks (26)"], [24, "Twice a month (24)"], [12, "Monthly (12)"]];
-    return '<p class="gp-period">One year</p><p class="caption">Start with yearly pay. Retirement and employer match default to % of pay. Leave a line blank if it does not apply.</p>' +
-      '<label class="field"><span>Paychecks a year</span><select name="checks" aria-label="Paychecks a year">' + opts.map(function (o) { return '<option value="' + o[0] + '"' + (Number(d.checks) === o[0] ? " selected" : "") + ">" + o[1] + "</option>"; }).join("") + "</select></label>" +
-      '<p class="caption">Paychecks a year decide how much of this year falls in a month. A month with 3 paychecks counts 3.</p>' +
-      '<label class="field"><span>Salary</span><input name="salary" type="text" inputmode="decimal" autocomplete="off" aria-label="Salary, dollars a year" value="' + esc(gpFmt(d.salary, false)) + '"></label>' +
-      '<p class="section-label">Bonus</p>' + gpAmtRow("bonus", d.bonus, d.bonusPct, "bonusUnit", "% of salary", "Bonus, dollars a year or percent of salary") +
-      '<p class="section-label">Other gross income</p>' + gpAmtRow("other", d.other, d.otherPct, "otherUnit", "% of salary", "Other gross income, dollars a year or percent of salary") +
-      '<button type="button" class="it-upload-link" data-act="it-true-flat">All on one page</button>';
+    return '<h2 class="ps-title">How often are you paid?</h2><p class="ps-lead">Pick what matches your paycheck. You can change it later.</p>' +
+      PS_FREQ.map(function (o) {
+        var on = Number(d.checks) === o.checks;
+        return '<button type="button" class="ps-choice' + (on ? " on" : "") + '" data-act="ps-freq" data-checks="' + o.checks + '" aria-pressed="' + on + '"><span>' + esc(o.label) + '</span><span class="ps-radio" aria-hidden="true"></span></button>';
+      }).join("");
   }
-  function gpRetHtml(d) {
-    return '<p class="caption">Workplace retirement and similar accounts. New contributions count toward the savings rate until you uncheck them. Traditional workplace accounts start pre-tax. Roth accounts start after-tax. Pension and custom ask you to choose.</p>' +
-      d.retire.map(function (row, i) {
-        var custom = row.type === "custom";
-        return '<div class="gp-line">' +
-          '<label class="field"><span>Account</span><select name="retType' + i + '" data-act="gp-type" data-i="' + i + '" aria-label="Retirement account type">' +
-          GP_TYPES.map(function (t) { return '<option value="' + t.id + '"' + (row.type === t.id ? " selected" : "") + ">" + (t.name || "Custom") + "</option>"; }).join("") + "</select></label>" +
-          (custom ? '<label class="field"><span>Name</span><input name="retName' + i + '" type="text" autocomplete="off" aria-label="Custom retirement name" value="' + esc(row.name || "") + '"></label>' : '<input type="hidden" name="retName' + i + '" value="' + esc(row.name || "") + '">') +
-          gpAmtRow("retAmt" + i, row.amount, row.pct, "retUnit" + i, "% of yearly gross", "Retirement amount") +
-          gpTaxHtml("retTax" + i, row.tax, "Tax treatment") +
-          gpCheck("retSave" + i, row.saves, "Count toward savings rate") +
-          '<button type="button" class="it-upload-link" data-act="gp-remove" data-which="ret" data-i="' + i + '">Remove</button></div>';
-      }).join("") +
-      '<button type="button" class="it-add-line" data-act="gp-add" data-which="ret">+ Add a retirement contribution</button>';
-  }
-  function gpErHtml(d) {
-    return '<p class="caption">Money your employer adds on top of your pay. It is counted in savings and in the pay those savings are divided by. Your own contributions stay on the retirement step.</p>' +
-      '<p class="section-label">Employer match</p>' + gpAmtRow("erMatch", d.erMatch, d.erMatchPct, "erMatchUnit", "% of yearly gross", "Employer match") +
-      '<p class="section-label">Employer base contribution</p>' + gpAmtRow("erBase", d.erBase, d.erBasePct, "erBaseUnit", "% of yearly gross", "Employer base contribution") +
-      gpCheck("erCount", d.erCount, "Count toward savings rate");
+  function gpSalaryHtml(d) {
+    return '<h2 class="ps-title">What\'s your yearly salary?</h2><p class="ps-lead">Your gross pay for one year, before taxes or anything else comes out.</p>' +
+      '<span class="ps-field-label">Salary for the year</span>' + psMoney("salary", d.salary, "Salary for the year") +
+      (psPaycheckHint(d) ? '<p class="ps-hint">' + esc(psPaycheckHint(d)) + "</p>" : '<p class="ps-hint"> </p>') +
+      '<span class="ps-field-label">Bonus or other pay this year <span style="font-weight:500;color:var(--muted)">(optional)</span></span>' +
+      psMoney("bonus", d.bonus, "Bonus or other pay this year");
   }
   function gpDedHtml(d) {
-    var modes = '<div class="gp-modes" role="group" aria-label="How to enter other deductions">' +
-      '<button type="button" data-act="gp-mode" data-mode="lines" aria-pressed="' + (d.otherMode !== "totals") + '"' + (d.otherMode !== "totals" ? ' class="on"' : "") + ">Add deductions individually</button>" +
-      '<button type="button" data-act="gp-mode" data-mode="totals" aria-pressed="' + (d.otherMode === "totals") + '"' + (d.otherMode === "totals" ? ' class="on"' : "") + ">Enter totals</button></div>" +
-      '<p class="caption">The plan saves the list or the two totals, whichever is selected. The other stays on this page until you leave without saving. It is not added on top.</p>';
-    if (d.otherMode === "totals") {
-      return modes + '<p class="caption">Two totals. New totals are not counted toward the savings rate until you check them.</p>' +
-        '<p class="section-label">Pre-tax total</p>' + gpAmtRow("totPre", d.totPre, d.totPrePct, "totPreUnit", "% of yearly gross", "Pre-tax total") +
-        gpCheck("totPreSave", d.totPreSave, "Count toward savings rate") +
-        '<p class="section-label">After-tax total</p>' + gpAmtRow("totPost", d.totPost, d.totPostPct, "totPostUnit", "% of yearly gross", "After-tax total") +
-        gpCheck("totPostSave", d.totPostSave, "Count toward savings rate");
-    }
-    return modes + '<p class="caption">Healthcare, dental, life insurance, or anything else. Choose pre-tax or after-tax. New deductions are not counted toward the savings rate until you check them.</p>' +
-      d.lines.map(function (row, i) {
-        var custom = row.kind === "custom";
-        return '<div class="gp-line">' +
-          '<label class="field"><span>Deduction</span><select name="dedKind' + i + '" data-act="gp-kind" data-i="' + i + '" aria-label="Deduction type">' +
-          GP_KINDS.map(function (k) { return '<option value="' + k.id + '"' + (row.kind === k.id ? " selected" : "") + ">" + (k.name || "Custom") + "</option>"; }).join("") + "</select></label>" +
-          (custom ? '<label class="field"><span>Name</span><input name="dedName' + i + '" type="text" autocomplete="off" aria-label="Custom deduction name" value="' + esc(row.name || "") + '"></label>' : '<input type="hidden" name="dedName' + i + '" value="' + esc(row.name || "") + '">') +
-          gpAmtRow("dedAmt" + i, row.amount, row.pct, "dedUnit" + i, "% of yearly gross", "Deduction amount") +
-          gpTaxHtml("dedTax" + i, row.tax, "Tax treatment") +
-          gpCheck("dedSave" + i, row.saves, "Count toward savings rate") +
-          '<button type="button" class="it-upload-link" data-act="gp-remove" data-which="ded" data-i="' + i + '">Remove</button></div>';
+    var used = {};
+    d.deds.forEach(function (r) { used[r.id] = 1; });
+    var chips = PS_DEDS.filter(function (x) { return x.id === "other" || !used[x.id]; }).map(function (x) {
+      return '<button type="button" class="ps-chip" data-act="ps-add-ded" data-id="' + x.id + '">+ ' + esc(x.id === "other" ? "Something else" : x.name.replace("Long-term disability (LTD)", "LTD").replace("Medical insurance", "Medical").replace("Life insurance", "Life insurance")) + "</button>";
+    }).join("");
+    return '<h2 class="ps-title">What comes out of your paycheck?</h2><p class="ps-lead">Add things like health insurance or disability coverage. Taxes are worked out for you, so skip those.</p>' +
+      d.deds.map(function (row, i) {
+        return '<div class="ps-ded"><div class="ps-ded-top"><strong>' + esc(row.name || psDedName(row.id)) + '</strong><button type="button" class="ps-ded-x" data-act="ps-del-ded" data-i="' + i + '" aria-label="Remove">×</button></div>' +
+          (row.id === "other" ? '<label class="field"><span>Name</span><input name="dedName' + i + '" type="text" autocomplete="off" value="' + esc(row.name || "") + '"></label>' : "") +
+          '<div class="ps-ded-row">' + psMoney("dedAmt" + i, row.amount, (row.name || "Deduction") + " per paycheck") + '<span class="ps-per">per paycheck</span></div></div>';
       }).join("") +
-      '<button type="button" class="it-add-line" data-act="gp-add" data-which="ded">+ Add a deduction</button>';
+      '<div class="ps-chips">' + chips + "</div>" +
+      '<p class="ps-note">Use the amount from one paycheck. Leave anything you don\'t have blank or skip this step.</p>';
+  }
+  function gpSaveHtml(d) {
+    return '<h2 class="ps-title">How much do you save from your pay?</h2><p class="ps-lead">Enter each one as a percent of your income. Switch to dollars if that\'s easier.</p>' +
+      '<p class="ps-sec">What you put in</p>' +
+      psSaveRow("401k", "k401", d.k401, d.k401Pct, "k401", true) +
+      psSaveRow("Roth 401k", "roth", d.roth, d.rothPct, "roth", true) +
+      psSaveRow("HSA", "hsa", d.hsa, false, "hsa", false) +
+      '<button type="button" class="ps-chip" data-act="ps-add-save">+ Add another</button>' +
+      '<p class="ps-sec">What your employer adds</p>' +
+      psSaveRow("Employer match", "erMatch", d.erMatch, d.erMatchPct, "erMatch", true) +
+      psSaveRow("Employer extra", "erBase", d.erBase, d.erBasePct, "erBase", true);
   }
   function gpReviewRow(label, value) { return '<div class="row"><span>' + esc(label) + '</span><span class="mono">' + esc(value) + "</span></div>"; }
-  function gpPiece(amount, pct, base, ofLabel) {
-    var n = gpAmt(amount); if (!(n > 0)) return "";
-    if (!pct) return formatMoney(n, 0) + " a year";
-    return (Math.round(n * 100) / 100) + "% of " + ofLabel + " · " + formatMoney(roundCents(base * n / 100), 0) + " a year";
+  function psYearAmt(amount, pct, salary) {
+    var n = gpAmt(amount); if (!(n > 0)) return 0;
+    return pct ? roundCents(salary * n / 100) : n;
   }
   function gpReviewHtml(d) {
-    var cash = gpCash(d), sal = gpAmt(d.salary), html = '<p class="gp-period">One year · ' + (Number(d.checks) || 26) + " paychecks</p>" +
-      gpReviewRow("Salary", formatMoney(sal, 0)) +
-      (gpAmt(d.bonus) > 0 ? gpReviewRow("Bonus", gpPiece(d.bonus, d.bonusPct, sal, "salary")) : "") +
-      (gpAmt(d.other) > 0 ? gpReviewRow("Other gross", gpPiece(d.other, d.otherPct, sal, "salary")) : "") +
-      gpReviewRow("Gross pay for the year", formatMoney(cash, 0));
-    html += '<p class="sheet-label">Retirement</p>';
-    var anyR = false;
-    d.retire.forEach(function (row) {
-      if (!(gpAmt(row.amount) > 0)) return; anyR = true;
-      var nm = row.type === "custom" ? (row.name || "Custom") : ((gpTypeById(row.type) || {}).name || "Retirement");
-      html += gpReviewRow(nm, gpPiece(row.amount, row.pct, cash, "yearly gross") + " · " + (row.tax === "post" ? "After-tax" : "Pre-tax") + " · " + (row.saves ? "Counts" : "Not counted"));
+    var sal = gpAmt(d.salary), n = Number(d.checks) || 26;
+    var freq = n === 52 ? "every week" : n === 26 ? "every 2 weeks" : n === 24 ? "twice a month" : "once a month";
+    var html = '<h2 class="ps-title">Does this look right?</h2><p class="ps-lead">Nothing is saved until you tap Save.</p>';
+    html += '<div class="ps-review"><div class="ps-review-h"><span>Pay</span><button type="button" data-act="ps-edit" data-step="0">Edit</button></div>' +
+      gpReviewRow("Salary", formatMoney(sal, 0) + " a year") +
+      gpReviewRow("Paid", freq) +
+      (gpAmt(d.bonus) > 0 ? gpReviewRow("Bonus or other pay", formatMoney(gpAmt(d.bonus), 0) + " a year") : "") + "</div>";
+    html += '<div class="ps-review"><div class="ps-review-h"><span>What comes out</span><button type="button" data-act="ps-edit" data-step="2">Edit</button></div>';
+    if (!d.deds.length) html += gpReviewRow("None added", "—");
+    d.deds.forEach(function (row) {
+      html += gpReviewRow(row.name || psDedName(row.id), gpAmt(row.amount) > 0 ? formatMoney(gpAmt(row.amount), 0) + " per paycheck" : "Blank");
     });
-    if (!anyR) html += '<p class="caption">None.</p>';
-    html += '<p class="sheet-label">Employer</p>';
-    if (gpAmt(d.erMatch) > 0) html += gpReviewRow("Match", gpPiece(d.erMatch, d.erMatchPct, cash, "yearly gross"));
-    if (gpAmt(d.erBase) > 0) html += gpReviewRow("Base contribution", gpPiece(d.erBase, d.erBasePct, cash, "yearly gross"));
-    html += gpReviewRow("Employer additions", (gpAmt(d.erMatch) > 0 || gpAmt(d.erBase) > 0) ? (d.erCount ? "Count toward the savings rate" : "Not counted") : "None");
-    html += '<p class="sheet-label">Other deductions</p>';
-    if (d.otherMode === "totals") {
-      if (gpAmt(d.totPre) > 0) html += gpReviewRow("Pre-tax total", gpPiece(d.totPre, d.totPrePct, cash, "yearly gross") + " · " + (d.totPreSave ? "Counts" : "Not counted"));
-      if (gpAmt(d.totPost) > 0) html += gpReviewRow("After-tax total", gpPiece(d.totPost, d.totPostPct, cash, "yearly gross") + " · " + (d.totPostSave ? "Counts" : "Not counted"));
-      if (!(gpAmt(d.totPre) > 0) && !(gpAmt(d.totPost) > 0)) html += '<p class="caption">None.</p>';
-      html += '<p class="caption">Saving the two totals. The individual list is not part of this save.</p>';
-    } else {
-      var anyD = false;
-      d.lines.forEach(function (row) {
-        if (!(gpAmt(row.amount) > 0)) return; anyD = true;
-        var nm = row.kind === "custom" ? (row.name || "Deduction") : ((gpKindById(row.kind) || {}).name || "Deduction");
-        html += gpReviewRow(nm, gpPiece(row.amount, row.pct, cash, "yearly gross") + " · " + (row.tax === "post" ? "After-tax" : "Pre-tax") + " · " + (row.saves ? "Counts" : "Not counted"));
-      });
-      if (!anyD) html += '<p class="caption">None.</p>';
-      html += '<p class="caption">Saving the individual deductions. The two totals are not part of this save.</p>';
-    }
+    html += "</div>";
+    var kY = psYearAmt(d.k401, d.k401Pct, sal), rY = psYearAmt(d.roth, d.rothPct, sal), hY = gpAmt(d.hsa);
+    var mY = psYearAmt(d.erMatch, d.erMatchPct, sal), bY = psYearAmt(d.erBase, d.erBasePct, sal);
+    var saved = kY + rY + hY;
+    html += '<div class="ps-review"><div class="ps-review-h"><span>Savings and match</span><button type="button" data-act="ps-edit" data-step="3">Edit</button></div>';
+    if (gpAmt(d.k401) > 0) html += gpReviewRow("401k", (d.k401Pct ? gpAmt(d.k401) + "% of income · " : "") + formatMoney(kY, 0) + " a year");
+    if (gpAmt(d.roth) > 0) html += gpReviewRow("Roth 401k", (d.rothPct ? gpAmt(d.roth) + "% of income · " : "") + formatMoney(rY, 0) + " a year");
+    if (hY > 0) html += gpReviewRow("HSA", formatMoney(hY, 0) + " a year");
+    if (gpAmt(d.erMatch) > 0) html += gpReviewRow("Employer match", (d.erMatchPct ? gpAmt(d.erMatch) + "% of income · " : "") + formatMoney(mY, 0) + " a year");
+    if (gpAmt(d.erBase) > 0) html += gpReviewRow("Employer extra", (d.erBasePct ? gpAmt(d.erBase) + "% of income · " : "") + formatMoney(bY, 0) + " a year");
+    html += gpReviewRow("Saved from pay", (sal > 0 ? Math.round(saved / sal * 100) + "% of income · " : "") + formatMoney(saved, 0) + " a year");
+    html += "</div>";
     return html;
   }
   function gpRender() {
     var d = gpDraft; if (!d) return;
-    var body = d.step === 0 ? gpIncomeHtml(d) : d.step === 1 ? gpRetHtml(d) : d.step === 2 ? gpErHtml(d) : d.step === 3 ? gpDedHtml(d) : gpReviewHtml(d);
+    var body = d.step === 0 ? gpIncomeHtml(d) : d.step === 1 ? gpSalaryHtml(d) : d.step === 2 ? gpDedHtml(d) : d.step === 3 ? gpSaveHtml(d) : gpReviewHtml(d);
     var modal = document.getElementById("modal");
     captureModalReturnScreenTop();
     modal.hidden = false;
-    modal.innerHTML = '<form class="sheet it-sheet gp-sheet" data-act="gp-step"><div class="sheet-top"><h3>Enter pay manually</h3>' +
+    var bars = GP_STEPS.map(function (_, i) { return '<i class="' + (i <= d.step ? "on" : "") + '"></i>'; }).join("");
+    modal.innerHTML = '<form class="sheet it-sheet gp-sheet ps-sheet" data-act="gp-step"><div class="sheet-top"><h3>Paycheck setup</h3>' +
       '<button type="button" class="sheet-x" data-act="close-modal" aria-label="Close">✕</button></div>' +
-      '<p class="gp-step">Step ' + (d.step + 1) + " of " + GP_STEPS.length + " · " + GP_STEPS[d.step] + "</p>" +
+      '<div class="sheet-scroll">' +
+      '<p class="ps-kicker"><span>Step ' + (d.step + 1) + " of 5</span><span>" + esc(GP_STEPS[d.step]) + "</span></p>" +
+      '<div class="ps-progress" aria-hidden="true">' + bars + "</div>" +
       (d.err ? '<p class="gp-err" role="alert">' + esc(d.err) + "</p>" : "") + body +
+      "</div>" +
       '<div class="sheet-actions">' +
-      (d.step === 0 ? '<button type="button" data-act="close-modal">Cancel</button>' : '<button type="button" data-act="gp-back">Back</button>') +
+      (d.step === 0 ? "<span></span>" : '<button type="button" data-act="gp-back">Back</button>') +
+      '<button type="button" class="ps-skip" data-act="ps-skip">Skip for now</button>' +
       (d.step === GP_STEPS.length - 1 ? '<button class="primary" type="button" data-act="gp-save">Save</button>' : '<button class="primary" type="button" data-act="gp-next">Next</button>') +
       "</div></form>";
     var form = gpForm();
@@ -15765,21 +15948,20 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       form.addEventListener("focusin", function (e) {
         if (e.target.matches && e.target.matches("input, select, textarea")) itWatchField(e.target, true);
       });
-      form.addEventListener("change", function (e) {
-        var act = e.target.getAttribute && e.target.getAttribute("data-act");
-        if (act !== "gp-type" && act !== "gp-kind") return;
-        gpRead();
-        var i = Number(e.target.getAttribute("data-i"));
-        if (act === "gp-type" && d.retire[i]) {
-          var t = gpTypeById(d.retire[i].type) || GP_TYPES[0];
-          d.retire[i].tax = t.tax;
-          if (t.name) d.retire[i].name = t.name;
+      form.addEventListener("input", function (e) {
+        if (d.step === 1 && e.target && e.target.name === "salary") {
+          gpRead();
+          var hint = form.querySelector(".ps-hint");
+          if (hint) hint.textContent = psPaycheckHint(d) || " ";
         }
-        gpRender();
       });
     }
     armSheetA11y(modal, { skipFocus: true });
     itFit();
+    var hint = document.querySelector(".ps-sheet .ps-hint");
+    if (hint && d.step === 1 && hint.textContent.trim()) {
+      try { hint.scrollIntoView({ block: "nearest", inline: "nearest" }); } catch (e) { itRevealField(hint, false); }
+    }
   }
   function gpMove(delta) {
     if (!gpDraft) return;
@@ -15792,107 +15974,81 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     gpDraft.step = Math.max(0, Math.min(GP_STEPS.length - 1, gpDraft.step + delta));
     gpRender();
   }
-  function gpAdd(which) {
-    gpRead();
-    if (which === "ret") gpDraft.retire.push(gpNewRet()); else gpDraft.lines.push(gpNewDed());
-    gpRender();
-  }
-  function gpRemove(which, i) {
-    gpRead();
-    var list = which === "ret" ? gpDraft.retire : gpDraft.lines;
-    if (list[i]) list.splice(i, 1);
-    if (!list.length) list.push(which === "ret" ? gpNewRet() : gpNewDed());
-    gpRender();
-  }
-  function gpMode(mode) {
-    gpRead();
-    gpDraft.otherMode = mode === "totals" ? "totals" : "lines";
-    gpDraft.err = "";
-    gpRender();
-  }
-  function gpToggle(btn) {
-    var line = btn.closest(".gp-line, .field, .gp-sheet");
-    var act = btn.getAttribute("data-act");
-    if (act === "gp-unit") {
-      var box = btn.closest("[data-gp-amt]");
-      if (!box) return;
-      var hid = box.querySelector('input[type="hidden"]');
-      var u = btn.getAttribute("data-u") === "pct" ? "pct" : "usd";
-      if (hid) hid.value = u;
-      var mark = box.querySelector(".it-amt-unit"); if (mark) mark.textContent = u === "pct" ? "%" : "$";
-      [].forEach.call(box.querySelectorAll("[data-act=gp-unit]"), function (b) { var on = b === btn; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on ? "true" : "false"); });
-      return;
-    }
-    var tax = btn.getAttribute("data-tax") === "post" ? "post" : "pre";
-    var wrap = btn.closest(".gp-tax") || line;
-    var hold = wrap && wrap.querySelector('input[type="hidden"][name^="retTax"], input[type="hidden"][name^="dedTax"]');
-    if (!hold && wrap) hold = wrap.querySelector('input[type="hidden"][name*="Tax"]');
-    if (hold) hold.value = tax;
-    var group = btn.parentNode;
-    [].forEach.call(group.querySelectorAll("[data-act=gp-tax]"), function (b) { var on = b === btn; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on ? "true" : "false"); });
-    var help = wrap && wrap.querySelector(".gp-tax-help");
-    if (help) help.textContent = gpTaxHelp(tax);
-  }
   function gpCommit() {
     var d = gpDraft;
     var c = state.compensation = migrateCompensation(state.compensation || defaultCompensation());
     c.baseSalary = roundCents(gpAmt(d.salary));
     applyPayFrequency(frequencyFromChecks(Number(d.checks) || 26));
     c = state.compensation;
-    c.compRows = gpCompRows(d);
-    c.preTax.forEach(function (r) { var sp = PRETAX_SPECS.filter(function (x) { return x.id === r.id; })[0]; if (sp) r.name = sp.name; r.value = 0; r.on = false; delete r.perCheck; delete r.checkAmt; });
+    var bonus = gpAmt(d.bonus);
+    c.compRows = bonus > 0 ? [{ id: "gp-bonus", kind: "bonus", name: "Bonus", method: "fixed", value: bonus, when: "yearly", on: true }] : [];
+    var checks = Number(c.paychecksPerYear) || 26;
+    c.preTax.forEach(function (r) {
+      var sp = PRETAX_SPECS.filter(function (x) { return x.id === r.id; })[0];
+      if (sp) r.name = sp.name;
+      r.value = 0; r.on = false; delete r.perCheck; delete r.checkAmt;
+    });
     c.preTax = c.preTax.filter(function (r) { return PRETAX_SPECS.some(function (sp) { return sp.id === r.id; }); });
     c.postTax = [];
-    var claimed = {}, order = [];
-    function put(row, tax, gp, gpType, slot) {
-      if (!(gpAmt(row.amount) > 0)) return;
-      var id = "", rec = null;
-      if (tax === "pre" && slot && !claimed[slot]) { claimed[slot] = true; id = slot; rec = c.preTax.filter(function (r) { return r.id === slot; })[0]; }
-      if (!rec) {
-        id = row.id && row.id !== "401k" && row.id !== "hsa" && !claimed[row.id] ? row.id : ("tl" + nextId());
-        claimed[id] = true;
-        rec = { id: id };
-        if (tax === "pre") c.preTax.push(rec); else c.postTax.push(rec);
+    var order = [];
+    d.deds.forEach(function (row) {
+      var per = gpAmt(row.amount);
+      var slot = PRETAX_SPECS.filter(function (sp) { return sp.id === row.id; })[0];
+      var rec;
+      if (slot) {
+        rec = c.preTax.filter(function (r) { return r.id === slot.id; })[0];
+      } else {
+        rec = { id: "tl" + nextId() };
+        c.preTax.push(rec);
       }
-      rec.name = row.name || (gp === "tot" ? (tax === "post" ? "After-tax deductions" : "Pre-tax deductions") : "Deduction");
-      rec.method = row.pct ? "percentGross" : "fixed";
-      rec.value = gpAmt(row.amount);
+      rec.name = row.name || psDedName(row.id);
+      rec.method = "fixed";
+      rec.perCheck = true;
+      rec.checkAmt = per;
+      rec.value = roundCents(per * checks);
       rec.on = true;
-      order.push({ id: rec.id, tax: tax, saves: !!row.saves, gp: gp, gpType: gpType || "" });
-    }
-    d.retire.forEach(function (row) {
-      var type = gpTypeById(row.type) || GP_TYPES[GP_TYPES.length - 1];
-      var name = row.type === "custom" ? (row.name || "Custom") : (type.name || row.name);
-      var slot = row.tax === "pre" && row.type === "401k-trad" ? "401k" : (row.tax === "pre" && row.type === "hsa" ? "hsa" : "");
-      put({ id: row.id, name: name, amount: row.amount, pct: row.pct, saves: row.saves }, row.tax === "post" ? "post" : "pre", "ret", row.type, slot);
+      order.push({ id: rec.id, tax: "pre", saves: false, gp: "ded", gpType: row.id });
     });
-    if (d.otherMode === "totals") {
-      put({ id: "gp-tot-pre", name: "Pre-tax deductions", amount: d.totPre, pct: d.totPrePct, saves: d.totPreSave }, "pre", "tot", "", "");
-      put({ id: "gp-tot-post", name: "After-tax deductions", amount: d.totPost, pct: d.totPostPct, saves: d.totPostSave }, "post", "tot", "", "");
-    } else {
-      d.lines.forEach(function (row) {
-        var kind = gpKindById(row.kind);
-        var name = row.kind === "custom" ? (row.name || "Deduction") : ((kind && kind.name) || row.name || "Deduction");
-        put({ id: row.id, name: name, amount: row.amount, pct: row.pct, saves: row.saves }, row.tax === "post" ? "post" : "pre", "ded", row.kind, "");
-      });
+    function putSave(id, name, amount, pct, tax) {
+      if (!(gpAmt(amount) > 0)) return;
+      var rec;
+      if (tax === "pre") {
+        rec = c.preTax.filter(function (r) { return r.id === id; })[0];
+        if (!rec) { rec = { id: id }; c.preTax.push(rec); }
+      } else {
+        rec = { id: id };
+        c.postTax.push(rec);
+      }
+      rec.name = name;
+      rec.method = pct ? "percentGross" : "fixed";
+      rec.value = gpAmt(amount);
+      rec.on = true;
+      order.push({ id: rec.id, tax: tax, saves: true, gp: "ret", gpType: id });
     }
+    putSave("401k", "401k", d.k401, d.k401Pct, "pre");
+    putSave("hsa", "HSA", d.hsa, false, "pre");
+    putSave("roth401", "Roth 401k", d.roth, d.rothPct, "post");
     c.trueLines = order;
-    c.k401Type = "traditional"; c.k401Since = "";
+    c.k401Type = gpAmt(d.roth) > 0 && !(gpAmt(d.k401) > 0) ? "roth" : "traditional";
+    c.k401Since = "";
     var erM = gpAmt(d.erMatch), erB = gpAmt(d.erBase);
     c.employerMatchKnown = erM > 0;
     c.employer401kMatch = erM; c.employer401kMatchIsPercent = !!d.erMatchPct;
     c.employer401kBase = erB; c.employer401kBaseIsPercent = !!d.erBasePct;
-    c.erSaves = c.erSaves || {}; c.erSaves.er401k = !!d.erCount;
+    c.erSaves = c.erSaves || {}; c.erSaves.er401k = true;
     c.trueManual = true;
+    c.paycheckSetupDone = true;
     var td = new Date(); c.trueUpdatedAt = td.getFullYear() + "-" + ("0" + (td.getMonth() + 1)).slice(-2) + "-" + ("0" + td.getDate()).slice(-2);
     state.compensation = migrateCompensation(c);
+    addedAutoCache = {}; contribCache = {};
     return "";
   }
   function gpSave() {
     if (!gpDraft) return;
     gpRead();
-    var keep = gpDraft.step, s, err = "";
-    for (s = 0; s <= 3; s++) { gpDraft.step = s; err = gpStepError(); if (err) break; }
+    var keep = gpDraft.step, err = "";
+    gpDraft.step = 1; err = gpStepError();
+    if (!err) { gpDraft.step = 3; err = gpStepError(); }
     if (err) { gpDraft.err = err; gpRender(); return; }
     gpDraft.step = keep;
     gpCommit();
@@ -15900,13 +16056,34 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     payStubBasisCache = {};
     saveState();
     closeModal();
-    state.tab = "stats"; state.statsDoor = "paystubs";
     render();
   }
   function openGuidedPay() {
-    gpDraft = gpFromPlan(state.compensation);
+    gpDraft = psFromPlan(state.compensation);
     gpRender();
   }
+  function paycheckSetupPartsDone() {
+    var c = state.compensation || {};
+    var n = 0;
+    if (Number(c.paychecksPerYear) > 0) n++;
+    if (Number(c.baseSalary) > 0) n++;
+    var hasDed = (c.preTax || []).some(function (r) { return r && r.on && r.id !== "401k" && r.id !== "hsa" && Number(r.value) > 0; });
+    if (hasDed || c.paycheckSetupDone) n++;
+    var hasSav = (c.preTax || []).some(function (r) { return r && (r.id === "401k" || r.id === "hsa") && Number(r.value) > 0; }) ||
+      (c.postTax || []).some(function (r) { return r && /roth\s*401/i.test(r.name || "") && Number(r.value) > 0; }) ||
+      Number(c.employer401kMatch) > 0 || Number(c.employer401kBase) > 0;
+    if (hasSav) n++;
+    return n;
+  }
+  function paycheckSetupComplete() {
+    var c = state.compensation || {};
+    return !!(c.paycheckSetupDone || (c.trueManual && Number(c.baseSalary) > 0));
+  }
+  function paycheckNudgeHidden() {
+    var at = Number(state.paycheckNudgeHiddenAt) || 0;
+    return at > 0 && (Date.now() - at) < 30 * 24 * 60 * 60 * 1000;
+  }
+
   function openItTrueSetup() {
     var modal = document.getElementById("modal");
     captureModalReturnScreenTop();
@@ -16116,22 +16293,25 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   function itRevealField(el, smooth) {
     var sh = el && el.closest ? el.closest(".it-sheet") : null;
     if (!sh || !el || !document.body.contains(el)) return;
+    var scroller = sh.querySelector(".sheet-scroll") || sh;
     var vv = window.visualViewport;
     var topBar = sh.querySelector(".sheet-top");
-    var sr = sh.getBoundingClientRect(), er = el.getBoundingClientRect();
+    var foot = sh.querySelector(".sheet-actions");
+    var sr = scroller.getBoundingClientRect(), er = el.getBoundingClientRect();
     var visTop = sr.top + 8;
     if (topBar) visTop = Math.max(visTop, topBar.getBoundingClientRect().bottom + 8);
     var visBottom = sr.bottom - 14;
+    if (foot) visBottom = Math.min(visBottom, foot.getBoundingClientRect().top - 10);
     if (vv) visBottom = Math.min(visBottom, vv.offsetTop + vv.height - 14);
     var delta = 0;
     if (er.bottom > visBottom) delta = er.bottom - visBottom;
     else if (er.top < visTop) delta = er.top - visTop;
     if (Math.abs(delta) < 2) return;
-    var top = Math.max(0, sh.scrollTop + delta);
-    if (smooth && !itReducedMotion() && sh.scrollTo) {
-      try { sh.scrollTo({ top: top, behavior: "smooth" }); return; } catch (e) {}
+    var top = Math.max(0, scroller.scrollTop + delta);
+    if (smooth && !itReducedMotion() && scroller.scrollTo) {
+      try { scroller.scrollTo({ top: top, behavior: "smooth" }); return; } catch (e) {}
     }
-    sh.scrollTop = top;
+    scroller.scrollTop = top;
   }
   var itRevealEl = null, itRevealTimer = null;
   function itWatchField(el, smooth) {
@@ -16169,6 +16349,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     var visible = kb ? vv.height : vv.height + (vv.offsetTop || 0);
     var room = Math.min(visible - pt - 8, phoneH - 8);
     sh.style.maxHeight = Math.max(220, Math.min(room, vv.height - 8, 640)) + "px";
+    if (sh.classList.contains("ps-sheet")) sh.style.height = sh.style.maxHeight;
   }
   if (window.visualViewport) {
     window.visualViewport.addEventListener("resize", function () { itFit(); if (itRevealEl && document.activeElement === itRevealEl) itRevealField(itRevealEl, false); });
@@ -17507,7 +17688,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
         debtTypeSelect("loanDebtType", found.line.loanDebtType || "", found.line.name) +
         '<p class="caption">Assigned is this month’s payment. Balance, APR, min, and type persist on the line. In the spirit of Money Guy’s Financial Order of Operations — estimates, not advice.</p>';
     }
-    if (found.cat && /^savings$/i.test(found.cat.name)) lineFields += feedsAccountFieldHtml(found.line.name);
+    if (found.line && found.line.system !== "checking") lineFields += feedsAccountFieldHtml(found.line.name);
     openSheet(found.cat ? lineLabel(found.cat, found.line) : found.line.name,
       lineFields +
       lineSpendList(month, found.line.id) +
@@ -20464,9 +20645,10 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     var named = kind === "postTax" || PRETAX_SPECS.every(function (x) { return x.id !== row.id; });
     var attrs = ' data-kind="' + kind + '" data-id="' + esc(row.id) + '"';
     var perCheckVal = row.perCheck ? Number(row.checkAmt) || 0 : roundCents((Number(row.value) || 0) / checks);
+    var blankAmt = !(Number(row.value) > 0) && !(row.perCheck && Number(row.checkAmt) > 0);
     var input = pct
-      ? '<span class="pay-ded-pct"><input data-act="pay-ded" data-field="value"' + attrs + ' inputmode="decimal" type="text" value="' + esc(row.value || "") + '" placeholder="0" aria-label="Percent">%</span>'
-      : '<input class="cents-input" data-dollars="1" data-act="pay-ded" data-field="value"' + attrs + ' inputmode="numeric" autocomplete="off" type="text" value="' + esc(moneyEntry(perCheckVal)) + '" aria-label="Dollars per check">';
+      ? '<span class="pay-ded-pct"><input data-act="pay-ded" data-field="value"' + attrs + ' inputmode="decimal" type="text" value="' + esc(blankAmt ? "" : (row.value || "")) + '" aria-label="Percent">%</span>'
+      : '<input class="cents-input" data-dollars="1" data-allow-blank="1" data-act="pay-ded" data-field="value"' + attrs + ' inputmode="numeric" autocomplete="off" type="text" value="' + esc(blankAmt ? "" : moneyEntry(perCheckVal)) + '" aria-label="Dollars per check">';
     return '<div class="pay-ded"' + attrs + '>' +
       (named ? '<input class="pay-ded-name" data-act="pay-ded" data-field="name"' + attrs + ' type="text" placeholder="Name" value="' + esc(row.name || "") + '">'
         : '<span class="pay-ded-name">' + esc(row.id === "medical" ? "Medical" : row.id === "ltd" ? "LTD" : row.id === "commuter" ? "Commuter" : row.id === "life" ? "Life" : row.name) + "</span>") +
@@ -23402,7 +23584,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   }
 
   /* V37.5.14 Profile › Data: Excel, PDF report, full backup / restore (all local) ---- */
-  var APP_VERSION = "37.5.207";
+  var APP_VERSION = "37.5.208";
   /* Feedback is a plain mailto: the user's own email app sends it; nothing is tracked or sent by the app. */
   function feedbackMailto() {
     var body = "What were you doing?\n\n\nWhat happened?\n\n\nWhat did you expect?\n\n";
@@ -25002,7 +25184,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   function render() {
     try { recurCatchUp(); } catch (e) {}
     if (weekSig === null) { try { weekSig = booksSignature(); } catch (e) {} }
-    addedAutoCache = {};
+    addedAutoCache = {}; contribCache = {};
     /* Insights merged into the Dashboard; an old "insights" tab lands there. */
     if (state.tab === "insights") { state.tab = "stats"; state.statsDoor = "dash"; }
     /* Cards that used to live on the Dashboard: a saved tab or #dash-ret link opens Calculators. */
@@ -25561,7 +25743,8 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     Array.prototype.forEach.call(root.querySelectorAll("[data-cents]:not([data-whole]), [data-dollars]:not([data-whole])"), function (el) {
       if (el.dataset.moneyBound === "1") return;
       el.dataset.moneyBound = "1";
-      el.setAttribute("placeholder", "$0.00");
+      if (el.getAttribute("data-allow-blank") === "1") el.removeAttribute("placeholder");
+      else el.setAttribute("placeholder", "$0.00");
       // Enter in a money field submits the sheet form.
       el.addEventListener("keydown", function (event) {
         if (event.key !== "Enter") return;
@@ -26746,14 +26929,89 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       gpMove(-1);
     } else if (act === "gp-save") {
       gpSave();
-    } else if (act === "gp-add") {
-      gpAdd(actEl.getAttribute("data-which"));
-    } else if (act === "gp-remove") {
-      gpRemove(actEl.getAttribute("data-which"), Number(actEl.getAttribute("data-i")));
-    } else if (act === "gp-mode") {
-      gpMode(actEl.getAttribute("data-mode"));
-    } else if (act === "gp-unit" || act === "gp-tax") {
-      gpToggle(actEl);
+    } else if (act === "ps-skip") {
+      gpDraft = null;
+      closeModal();
+    } else if (act === "ps-freq") {
+      if (gpDraft) { gpRead(); gpDraft.checks = Number(actEl.getAttribute("data-checks")) || 26; gpRender(); }
+    } else if (act === "ps-add-ded") {
+      if (gpDraft) {
+        gpRead();
+        var did = actEl.getAttribute("data-id") || "other";
+        gpDraft.deds.push({ id: did, name: did === "other" ? "" : psDedName(did), amount: "" });
+        gpRender();
+      }
+    } else if (act === "ps-del-ded") {
+      if (gpDraft) { gpRead(); gpDraft.deds.splice(Number(actEl.getAttribute("data-i")), 1); gpRender(); }
+    } else if (act === "ps-unit") {
+      if (gpDraft) {
+        gpRead();
+        var which = actEl.getAttribute("data-which"), pct = actEl.getAttribute("data-u") === "pct";
+        if (which === "k401") gpDraft.k401Pct = pct;
+        if (which === "roth") gpDraft.rothPct = pct;
+        if (which === "erMatch") gpDraft.erMatchPct = pct;
+        if (which === "erBase") gpDraft.erBasePct = pct;
+        gpRender();
+      }
+    } else if (act === "ps-edit") {
+      if (gpDraft) { gpRead(); gpDraft.step = Number(actEl.getAttribute("data-step")) || 0; gpRender(); }
+    } else if (act === "ps-add-save") {
+      if (gpDraft) { gpRead(); gpRender(); }
+    } else if (act === "pay-nudge-hide") {
+      state.paycheckNudgeHiddenAt = Date.now();
+      saveState();
+      render();
+    } else if (act === "wrap-contrib-add") {
+      openContribAddList(state.year);
+    } else if (act === "contrib-complete") {
+      var cy = Number(actEl.getAttribute("data-year")) || state.year;
+      state.contribComplete = state.contribComplete || {};
+      state.contribComplete[cy] = true;
+      saveState();
+      closeModal();
+      render();
+    } else if (act === "contrib-legacy-keep") {
+      closeModal();
+    } else if (act === "contrib-legacy-auto") {
+      var lid = actEl.getAttribute("data-id"), ly = Number(actEl.getAttribute("data-year"));
+      var ll = (state.worth.lines || []).filter(function (l) { return l.id === lid; })[0];
+      if (ll && ll.addedLegacy) delete ll.addedLegacy[ly];
+      addedAutoCache = {}; contribCache = {};
+      saveState();
+      closeModal();
+      render();
+    } else if (act === "added-break") {
+      openAddedBreakdown(actEl.getAttribute("data-id"), Number(actEl.getAttribute("data-year")));
+    } else if (act === "feed-suggest-yes") {
+      setLineFeed(actEl.getAttribute("data-name"), actEl.getAttribute("data-acct"));
+      addedAutoCache = {}; contribCache = {};
+      saveState();
+      render();
+    } else if (act === "added-type-total") {
+      var tl = (state.worth.lines || []).filter(function (l) { return l.id === actEl.getAttribute("data-id"); })[0];
+      var ty = Number(actEl.getAttribute("data-year"));
+      var box = document.querySelector('#modal input[name="addedTotal"]');
+      if (tl && box) {
+        var typed = readWholeDollars(box);
+        if (!tl.additions) tl.additions = {};
+        tl.additions[ty] = typed == null ? 0 : typed;
+        tl.addedFull = tl.addedFull || {};
+        tl.addedFull[ty] = true;
+        if (tl.addedLegacy) delete tl.addedLegacy[ty];
+        addedAutoCache = {}; contribCache = {};
+        saveState();
+        openAddedBreakdown(tl.id, ty);
+      }
+    } else if (act === "added-full") {
+      var fl = (state.worth.lines || []).filter(function (l) { return l.id === actEl.getAttribute("data-id"); })[0];
+      var fy = Number(actEl.getAttribute("data-year"));
+      if (fl) {
+        fl.addedFull = fl.addedFull || {};
+        if (fl.addedFull[fy]) delete fl.addedFull[fy]; else fl.addedFull[fy] = true;
+        addedAutoCache = {}; contribCache = {};
+        saveState();
+        openAddedBreakdown(fl.id, fy);
+      }
     } else if (act === "it-toggle") {
       var g = actEl.getAttribute("data-g");
       itOpenGrp[g] = !itOpenGrp[g];
@@ -27580,6 +27838,18 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
         af += '<label class="field">Group<select name="group">' + ag.map(function (o) {
           return '<option value="' + o[0] + '"' + (o[0] === acur ? " selected" : "") + ">" + o[1] + "</option>";
         }).join("") + '</select></label><p class="caption">Investments get a › with Added (+/− for money taken out) and Return for every year.</p>';
+        var at = acctTypeOf(al);
+        var types = [["401k", "401k"], ["roth401k", "Roth 401k"], ["hsa", "HSA"], ["ira", "IRA"], ["rothIra", "Roth IRA"], ["brokerage", "Brokerage"], ["other", "Other"]];
+        af += '<label class="field acct-type-pick">Account type<select name="acctType">' + types.map(function (o) {
+          return '<option value="' + o[0] + '"' + (o[0] === at ? " selected" : "") + ">" + o[1] + "</option>";
+        }).join("") + '</select></label><p class="caption">Paycheck savings go to the account of this type. The name is only a suggestion.</p>';
+        var same = accountsOfType(at);
+        if (same.length > 1 && (at === "401k" || at === "roth401k" || at === "hsa")) {
+          var pick = (state.payrollTo && state.payrollTo[at]) || same[0].id;
+          af += '<label class="field">Paycheck money goes to<select name="payrollTo">' + same.map(function (l) {
+            return '<option value="' + esc(l.id) + '"' + (l.id === pick ? " selected" : "") + ">" + esc(l.name) + "</option>";
+          }).join("") + "</select></label>";
+        }
       }
       af += yearlyGrowthLineHtml(al);
       af += deleteBtnHtml("delete-nw-line", "Delete " + esc(al.name), ' data-id="' + esc(al.id) + '"');
@@ -27679,7 +27949,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
           debtTypeSelect("loanDebtType", "", "") +
           '<p class="caption">All optional — fill in what you know, change it any time. Payment is this month’s assigned amount. A balance adds this loan to Net worth as a liability (and keeps it in step when you edit or delete the line).</p>';
       }
-      if (addCat && /^savings$/i.test(addCat.name)) addFields += feedsAccountFieldHtml("");
+      if (addCat) addFields += feedsAccountFieldHtml("");
       openSheet("Add item",
         addFields +
         '<input type="hidden" name="categoryId" value="' + esc(actEl.getAttribute("data-id")) + '">',
@@ -28496,7 +28766,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
           if (rawAdd == null || rawAdd === "") return;
           addedAcct.additions[y] = roundCents(centsFromDigits(rawAdd));
         });
-        addedAutoCache = {};
+        addedAutoCache = {}; contribCache = {};
       }
     } else if (act === "save-nw-account") {
       if (!state.worth.lines) state.worth.lines = [];
@@ -28562,6 +28832,12 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
         if (data.group && !sl.vehicle && sl.kind !== "liability" && sl.group !== "debt" &&
             ["cash", "retirement", "retirementAfterTax", "taxable", "realEstate", "lifestyle"].indexOf(data.group) >= 0 &&
             !(sl.group === "investment" && data.group === "taxable")) sl.group = data.group;
+        if (data.acctType) sl.acctType = data.acctType;
+        if (data.payrollTo && data.acctType) {
+          state.payrollTo = state.payrollTo || {};
+          state.payrollTo[data.acctType] = data.payrollTo;
+        }
+        addedAutoCache = {}; contribCache = {};
         if (sl.kind === "liability" && typeof syncNwLiabilityToVault === "function") syncNwLiabilityToVault(sl);
         saveState();
       }
@@ -28912,7 +29188,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       state.compensation = migrateCompensation(state.compensation || defaultCompensation());
       if (el.getAttribute("data-act") === "comp-401k-type") state.compensation.k401Type = el.value === "roth" || el.value === "traditional" ? el.value : "";
       else state.compensation.k401Since = /^\d{4}-\d{2}-\d{2}$/.test(el.value) ? el.value : "";
-      payStubBasisCache = {}; addedAutoCache = {};
+      payStubBasisCache = {}; addedAutoCache = {}; contribCache = {};
       saveState();
       render();
     } else if (el.getAttribute("data-act") === "annual-hsa-coverage") {
@@ -29286,6 +29562,12 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     growthSinceStartFromPoints: function (points) { return growthSinceStartFromPoints(points); },
     yearBudgetSpending: function (year) { return yearBudgetSpending(year); },
     budgetMonthsInYear: function (year) { return budgetMonthsInYear(year); },
+    accountYearContrib: function (id, year) {
+      var line = ((state.worth && state.worth.lines) || []).filter(function (l) { return String(l.id) === String(id); })[0];
+      return line ? accountYearContrib(line, year) : null;
+    },
+    wrapYearContrib: function (year) { return wrapYearContrib(year); },
+    yearPayrollParts: function (year) { return yearPayrollParts(year); },
     savingsReconcile: function () {
       var c = currentYearMonth(), mr = monthSavingsRates(ensureMonth(c.year, c.month)), d = dashMonthlySavings(), ytd = ytdSavingsRate(c.year, c.month);
       var yearSet = retireMoneySet(c.year, 1, 12), thY = annualTakeHomeFor(c.year), sumMonths = 0;

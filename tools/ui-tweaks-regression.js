@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* Narrow checks for the sheet tweaks through 37.5.207. Synthetic demo numbers only.
+/* Narrow checks for the sheet tweaks through 37.5.208. Synthetic demo numbers only.
  * Savings rows line up with other envelopes until the count toggle opens.
  * Transactions has one add control. The transaction sheet puts the budget
  * item above the note and keeps its frame steady.
@@ -163,7 +163,7 @@ function versionLockstep() {
   const a = (app.match(/APP_VERSION = "([^"]+)"/) || [])[1];
   const s = (sw.match(/VERSION = "([^"]+)"/) || [])[1];
   const h = [...new Set(html.match(/(?<![\d.])37\.\d+\.\d+(?:\.\d+)?(?!\d|\.\d)/g) || [])];
-  return { app: a, sw: s, index: h, ok: a === "37.5.207" && a === s && h.length === 1 && h[0] === a };
+  return { app: a, sw: s, index: h, ok: a === "37.5.208" && a === s && h.length === 1 && h[0] === a };
 }
 
 (async () => {
@@ -1586,34 +1586,33 @@ function versionLockstep() {
       if (!seg) return false;
       return Math.abs(seg.inner - (seg.radius - seg.pad - seg.border)) <= 0.6 && seg.btnBorder === 0;
     }
-    out.payIncome = await segBox();
-    const inc = out.payIncome && out.payIncome.unit;
-    if (!inc || inc.inputH == null || Math.abs(inc.h - inc.inputH) > 1 || !insetOk(inc) || !radiusOk(inc) || inc.clipped || inc.on !== "$ a year") fail.push("income unit toggle " + JSON.stringify(inc));
-    await cdp.eval(`(() => { const s = document.querySelector('[name="salary"]'); s.value = "90000"; })()`);
+    out.paySetup = await cdp.eval(`(() => {
+      const sheet = document.querySelector(".gp-sheet");
+      const text = sheet ? sheet.innerText : "";
+      const foot = sheet && sheet.querySelector(".sheet-actions");
+      const scroll = sheet && sheet.querySelector(".sheet-scroll");
+      return {
+        text: text.replace(/\\s+/g, " ").trim(),
+        step: /Step 1 of 5/.test(text),
+        freq: /Every 2 weeks/.test(text),
+        split: !!(foot && scroll),
+        footPos: foot ? getComputedStyle(foot).position : ""
+      };
+    })()`);
+    if (!out.paySetup || !out.paySetup.step || !out.paySetup.freq || !out.paySetup.split || out.paySetup.footPos === "sticky") fail.push("paycheck setup step 1 " + JSON.stringify(out.paySetup));
     await cdp.eval(`document.querySelector('[data-act="gp-next"]').click()`);
-    await sleep(200);
-    out.payPre = await segBox();
-    if (SHOTS) await snap("pay-pretax.png");
-    const pre = out.payPre;
-    const tax = pre && pre.tax;
-    const unit = pre && pre.unit;
-    const halves = tax && tax.widths.length === 2 && Math.abs(tax.widths[0] - tax.widths[1]) <= 1;
-    const full = tax && pre.rowW && Math.abs(tax.w - pre.rowW) <= 2;
-    if (!pre || !/Retirement/.test(pre.step) || pre.label !== "Tax treatment" || pre.help !== "Comes out before taxes, lowers taxable pay." || !unit || Math.abs(unit.h - unit.inputH) > 1 || !insetOk(unit) || !radiusOk(unit) || unit.clipped || (unit.labels || []).join("|") !== "$ a year|% of yearly gross" || unit.on !== "% of yearly gross" || !tax || tax.clipped || !halves || !full || !insetOk(tax) || !radiusOk(tax) || tax.on !== "Pre-tax") fail.push("retirement pretax " + JSON.stringify(pre));
-    const beforeToggle = pre.tops;
-    await cdp.eval(`document.querySelector('.gp-tax [data-tax="post"]').click()`);
-    await sleep(60);
-    out.payPost = await segBox();
-    if (SHOTS) await snap("pay-aftertax.png");
-    const moved = beforeToggle && out.payPost && out.payPost.tops && Object.keys(beforeToggle).filter((k) => beforeToggle[k] != null && Math.abs(beforeToggle[k] - out.payPost.tops[k]) > 1);
-    if (!out.payPost || out.payPost.help !== "Comes out after taxes (Roth-style)." || out.payPost.tax.on !== "After-tax" || (moved && moved.length)) fail.push("after-tax toggle " + JSON.stringify({ help: out.payPost && out.payPost.help, on: out.payPost && out.payPost.tax && out.payPost.tax.on, moved, before: beforeToggle, after: out.payPost && out.payPost.tops }));
-    await cdp.eval(`(() => { const s = document.querySelector('select[name="retType0"]'); s.value = "hsa"; s.dispatchEvent(new Event("change", { bubbles: true })); })()`);
-    await sleep(200);
-    out.payHsa = await segBox();
-    if (SHOTS) await snap("pay-hsa.png");
-    const hsa = out.payHsa;
-    const hsaName = await cdp.eval(`(document.querySelector('select[name="retType0"]') || {}).value || ""`);
-    if (hsaName !== "hsa" || !hsa || !hsa.unit || Math.abs(hsa.unit.h - hsa.unit.inputH) > 1 || !insetOk(hsa.unit) || !radiusOk(hsa.unit) || hsa.unit.clipped || hsa.unit.on !== "% of yearly gross" || hsa.tax.on !== "Pre-tax") fail.push("hsa toggle " + JSON.stringify({ hsaName, hsa }));
+    await sleep(120);
+    await cdp.eval(`(() => { const s = document.querySelector('[name="salary"]'); if (s) s.value = "90000"; })()`);
+    await cdp.eval(`document.querySelector('[data-act="gp-next"]').click()`);
+    await sleep(120);
+    await cdp.eval(`document.querySelector('[data-act="gp-next"]').click()`);
+    await sleep(120);
+    out.paySave = await cdp.eval(`(() => {
+      const on = document.querySelector('.ps-unit button.on');
+      return { text: (document.querySelector(".gp-sheet") || {}).innerText || "", on: on ? on.textContent : "" };
+    })()`);
+    if (!out.paySave || !/How much do you save/.test(out.paySave.text) || out.paySave.on !== "% of income") fail.push("savings default percent " + JSON.stringify(out.paySave));
+    if (SHOTS) await snap("pay-savings.png");
 
     out.quarterMath = await cdp.eval(`(() => {
       const t = PaperTrailPreview.seasonFxTiming();

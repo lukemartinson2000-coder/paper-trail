@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* Guided manual pay. Synthetic demo numbers only.
+/* Paycheck setup. Synthetic demo numbers only.
  * Usage: node tools/guided-pay-regression.js [--base URL] [--shots dir]
  */
 "use strict";
@@ -61,7 +61,7 @@ class CDP {
   }
   async shot(name) {
     if (!SHOTS) return;
-    await this.eval(`(() => { const s = document.querySelector(".gp-sheet"); if (s) s.scrollTop = 0; return true; })()`);
+    await this.eval(`(() => { const s = document.querySelector(".gp-sheet .sheet-scroll, .gp-sheet"); if (s) s.scrollTop = 0; return true; })()`);
     await sleep(280);
     const r = await this.send("Page.captureScreenshot", { format: "png" });
     fs.writeFileSync(SHOTS + "/" + name, Buffer.from(r.data, "base64"));
@@ -159,126 +159,68 @@ const FETCH_STUB = `(() => {
     await click(".sav-pay-link");
     check(await cdp.eval(`!!document.querySelector('[data-act="vault-add-paystub"]') && !!document.querySelector('[data-act="it-true-flat"]')`), "upload and one-page edit stay available");
     await click('[data-act="it-true-manual"]');
-    out.income0 = await text();
-    check(/one year/i.test(out.income0) && /salary/i.test(out.income0) && /bonus/i.test(out.income0) && /other gross income/i.test(out.income0) && /gross pay, before anything comes out/i.test(out.income0), "income page is one year of gross");
+    out.step1 = await text();
+    check(/Step 1 of 5/.test(out.step1) && /How often are you paid/.test(out.step1) && /Every 2 weeks/.test(out.step1), "step 1 is how often you are paid");
+    check(await cdp.eval(`!!document.querySelector('.ps-choice.on[data-checks="26"]')`), "every 2 weeks starts selected");
+    await cdp.shot("sav-guided-income.png");
     await click('[data-act="gp-next"]');
-    check(/Enter salary for the year/.test(await text()), "salary is required");
-    await cdp.eval(`(() => { document.querySelector('[name=checks]').value = '12'; document.querySelector('[name=salary]').value = '48000'; })()`);
+    out.step2 = await text();
+    check(/What's your yearly salary/.test(out.step2) && /Salary for the year/.test(out.step2), "step 2 is yearly salary");
+    await click('[data-act="gp-next"]');
+    check(/Enter your salary for the year/.test(await text()), "salary is required");
+    await cdp.eval(`(() => { document.querySelector('[name=salary]').value = '48000'; document.querySelector('[name=salary]').dispatchEvent(new Event('input', { bubbles: true })); })()`);
     await click('[data-act="gp-next"]');
     await click('[data-act="gp-back"]');
     out.salaryKept = await cdp.eval(`document.querySelector('[name=salary]').value`);
     check(/48,?000/.test(out.salaryKept || ""), "back keeps the salary " + out.salaryKept);
-    await cdp.shot("sav-guided-income.png");
     await click('[data-act="gp-next"]');
-    out.retDefaults = await cdp.eval(`(() => {
-      const box = document.querySelector('[name=retSave0]');
-      const pre = document.querySelector('.gp-line [data-tax=pre]');
-      const sel = document.querySelector('[name=retType0]');
-      return { checked: !!(box && box.checked), pre: pre && pre.getAttribute('aria-pressed'), type: sel && sel.value };
-    })()`);
-    check(out.retDefaults.checked === true && out.retDefaults.pre === "true" && out.retDefaults.type === "401k-trad", "new retirement counts and starts pre-tax " + JSON.stringify(out.retDefaults));
-    await cdp.eval(`document.querySelector('[name=retAmt0]').value = '2400'`);
-    await click('[data-act="gp-add"]');
-    await cdp.eval(`(() => { const s = document.querySelector('[name=retType1]'); s.value = 'custom'; s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
-    await sleep(50);
-    await cdp.eval(`(() => { document.querySelector('[name=retName1]').value = 'Side plan'; document.querySelector('[name=retAmt1]').value = '600'; })()`);
-    await click('[data-act="gp-next"]');
-    check(/Choose pre-tax or after-tax for Side plan/.test(await text()), "custom retirement does not assume pre-tax");
-    await cdp.eval(`(() => { const line = document.querySelectorAll('.gp-line')[1]; line.querySelector('[data-tax=post]').click(); document.querySelector('[name=retSave1]').checked = false; })()`);
-    await cdp.shot("sav-guided-retire.png");
-    await click('[data-act="gp-next"]');
-    out.erDefault = await cdp.eval(`!!document.querySelector('[name=erCount]').checked`);
-    check(out.erDefault === true, "employer additions count by default");
-    await cdp.eval(`(() => { const row = document.querySelector('[name=erMatch]').closest('[data-gp-amt]'); row.querySelector('[data-u=pct]').click(); document.querySelector('[name=erMatch]').value = '3'; })()`);
-    await click('[data-act="gp-next"]');
-    out.dedDefault = await cdp.eval(`!!document.querySelector('[name=dedSave0]').checked`);
-    check(out.dedDefault === false, "new other deductions do not count");
-    await cdp.eval(`(() => { const s = document.querySelector('[name=dedKind0]'); s.value = 'health'; s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
-    await sleep(40);
-    await cdp.eval(`document.querySelector('[name=dedAmt0]').value = '600'`);
-    await click('[data-act="gp-next"]');
-    check(/Choose pre-tax or after-tax for Healthcare/.test(await text()), "healthcare tax is not inferred");
-    await cdp.eval(`document.querySelector('.gp-line [data-tax=pre]').click()`);
-    await click('[data-act="gp-add"]');
-    await cdp.eval(`(() => { document.querySelector('[name=dedName1]').value = 'Parking'; document.querySelector('[name=dedAmt1]').value = '1200'; document.querySelectorAll('.gp-line')[1].querySelector('[data-tax=pre]').click(); document.querySelector('[name=dedSave1]').checked = true; })()`);
+    out.step3 = await text();
+    check(/What comes out of your paycheck/.test(out.step3) && /\+ Dental/.test(out.step3), "step 3 is what comes out");
+    await click('[data-act="ps-add-ded"][data-id="ltd"]');
+    out.ltdBlank = await cdp.eval(`(() => { const el = document.querySelector('[name=dedAmt0]'); return el ? { value: el.value, ph: el.getAttribute("placeholder") || "" } : null; })()`);
+    check(out.ltdBlank && out.ltdBlank.value === "" && !/\$0/.test(out.ltdBlank.ph), "LTD starts blank " + JSON.stringify(out.ltdBlank));
+    await cdp.eval(`document.querySelector('[name=dedAmt0]').value = '40'`);
+    await click('[data-act="ps-add-ded"][data-id="medical"]');
+    await cdp.eval(`document.querySelector('[name=dedAmt1]').value = '85'`);
     await cdp.shot("sav-guided-other.png");
-    await click('[data-mode="totals"]');
-    await cdp.eval(`(() => { document.querySelector('[name=totPre]').value = '360'; document.querySelector('[name=totPost]').value = '240'; })()`);
-    await cdp.shot("sav-guided-totals.png");
-    await click('[data-mode="lines"]');
-    out.keptLines = await cdp.eval(`(() => ({ park: (document.querySelector('[name=dedName1]') || {}).value || '', amt: (document.querySelector('[name=dedAmt1]') || {}).value || '', save: document.querySelector('[name=dedSave1]').checked, health: (document.querySelector('[name=dedAmt0]') || {}).value || '' }))()`);
-    check(out.keptLines.park === "Parking" && /1200|1,200/.test(out.keptLines.amt) && out.keptLines.save === true && /600/.test(out.keptLines.health), "switching back keeps the individual lines " + JSON.stringify(out.keptLines));
-    await click('[data-mode="totals"]');
-    out.keptTot = await cdp.eval(`({ pre: document.querySelector('[name=totPre]').value, post: document.querySelector('[name=totPost]').value, preSave: document.querySelector('[name=totPreSave]').checked })`);
-    check(/360/.test(out.keptTot.pre) && /240/.test(out.keptTot.post) && out.keptTot.preSave === false, "totals stay put and do not count by default " + JSON.stringify(out.keptTot));
-    await click('[data-mode="lines"]');
+    await click('[data-act="gp-next"]');
+    out.step4 = await text();
+    check(/How much do you save from your pay/.test(out.step4) && /% of income/.test(out.step4) && /\$ a year/.test(out.step4), "step 4 defaults savings to percent of income");
+    await cdp.eval(`(() => { document.querySelector('[name=k401]').value = '6'; document.querySelector('[name=roth]').value = '2'; document.querySelector('[name=hsa]').value = '1200'; document.querySelector('[name=erMatch]').value = '4'; })()`);
     await click('[data-act="gp-next"]');
     out.review = await text();
-    check(/One year · 12 paychecks/.test(out.review) && /Gross pay for the year/.test(out.review) && /\$48,000/.test(out.review), "review states the year and gross");
-    check(/Traditional 401k/.test(out.review) && /Counts/.test(out.review) && /Side plan/.test(out.review) && /Not counted/.test(out.review), "review lists retirement inclusion");
-    check(/Parking/.test(out.review) && /Healthcare/.test(out.review) && /individual deductions/.test(out.review) && !/Pre-tax total/.test(out.review), "review saves the list, not the totals as well");
+    check(/Does this look right/.test(out.review) && /Nothing is saved until you tap Save/.test(out.review) && /\$48,000/.test(out.review), "review states salary and that nothing is saved yet");
+    check(/401k/.test(out.review) && /Roth 401k/.test(out.review) && /Employer match/.test(out.review), "review lists savings and match");
     await cdp.shot("sav-guided-review.png");
-    await click('[data-act="gp-back"]');
-    out.backDed = await cdp.eval(`({ mode: (document.querySelector('[data-mode="lines"]') || {}).getAttribute && document.querySelector('[data-mode="lines"]').getAttribute('aria-pressed'), park: (document.querySelector('[name=dedName1]') || {}).value || '' })`);
-    check(out.backDed.mode === "true" && out.backDed.park === "Parking", "back returns to the individual list " + JSON.stringify(out.backDed));
-    await click('[data-act="gp-next"]');
     await click('[data-act="gp-save"]');
     await sleep(300);
     out.saved = await rate();
     const s = out.saved;
-    check(s && s.source === "typed" && s.label === "Savings rate · gross pay", "typed-in pay beats the stub");
-    check(s && near(s.gross, 4000) && near(s.paycheck, 300) && near(s.employer, 120) && near(s.budget, 400) && near(s.savings, 820) && near(s.divisor, 4120), "401k + marked parking + 3% employer on both sides, others out " + JSON.stringify(s && { g: s.gross, p: s.paycheck, e: s.employer, b: s.budget, sv: s.savings, d: s.divisor }));
-    check(s && s.paycheckItems.some((it) => it.name === "Parking") && !s.paycheckItems.some((it) => /Side plan|Healthcare/.test(it.name)), "only checked lines are in the paycheck group");
-    out.budgetLines = await cdp.eval(`(async () => { document.querySelector('[data-tab="budget"]').click(); await new Promise((r) => setTimeout(r, 250)); return document.querySelector('.envelope') ? document.querySelector('.envelope').innerText : ''; })()`);
-    check(/Checking/.test(out.budgetLines) && !/Traditional 401k|Parking/.test(out.budgetLines), "payroll savings are not budget lines");
+    out.plan = await cdp.eval(`(() => { const c = JSON.parse(localStorage.getItem("PaperTrail.preview.v6")).compensation; return { salary: c.baseSalary, done: !!c.paycheckSetupDone, k: (c.preTax||[]).filter(r => r.id==="401k")[0] }; })()`);
+    check(out.plan && out.plan.salary === 48000 && out.plan.done && out.plan.k && Number(out.plan.k.value) === 6, "save writes salary and 401k into the existing pay plan " + JSON.stringify(out.plan));
+    check(s && s.paycheck > 0, "saved paycheck setup counts toward the savings rate " + JSON.stringify(s && { g: s.gross, p: s.paycheck, e: s.employer, src: s.source }));
 
     await cdp.eval(`document.querySelector('[data-tab="stats"]').click()`);
     await sleep(250);
     await click('[data-door="review"]');
     await click('[data-door="paystubs"]');
     await click('[data-act="it-true-manual"]');
-    out.round = await cdp.eval(`(async () => {
-      const salary = document.querySelector('[name=salary]').value;
-      document.querySelector('[data-act="gp-next"]').click();
-      await new Promise((r) => setTimeout(r, 40));
-      const ret = { type: document.querySelector('[name=retType0]').value, save: document.querySelector('[name=retSave0]').checked, amt: document.querySelector('[name=retAmt0]').value, sideSave: document.querySelector('[name=retSave1]').checked, sideTax: document.querySelector('[name=retTax1]').value, sideName: document.querySelector('[name=retName1]').value };
-      document.querySelector('[data-act="gp-next"]').click();
-      await new Promise((r) => setTimeout(r, 40));
-      document.querySelector('[data-act="gp-next"]').click();
-      await new Promise((r) => setTimeout(r, 40));
-      const ded = { name: document.querySelector('[name=dedName1]').value, save: document.querySelector('[name=dedSave1]').checked, healthSave: document.querySelector('[name=dedSave0]').checked };
-      document.querySelector('[name=salary]') ;
-      return { salary, ret, ded };
-    })()`);
-    check(/48,?000/.test(out.round.salary) && out.round.ret.save === true && out.round.ret.sideSave === false && out.round.ret.sideTax === "post" && out.round.ret.sideName === "Side plan", "edit round trip keeps retirement marks and tax " + JSON.stringify(out.round));
-    check(out.round.ded.name === "Parking" && out.round.ded.save === true && out.round.ded.healthSave === false, "edit round trip keeps the custom parking mark");
+    await click('[data-act="gp-next"]');
+    out.round = await cdp.eval(`document.querySelector('[name=salary]').value`);
+    check(/48,?000/.test(out.round || ""), "edit round trip keeps the salary " + out.round);
     await click('[data-act="close-modal"]');
     await sleep(150);
     out.afterCancel = await rate();
-    check(near(out.afterCancel.savings, 820) && near(out.afterCancel.divisor, 4120), "closing without save leaves the plan");
+    check(out.afterCancel && out.afterCancel.paycheck > 0, "closing without save leaves the plan");
 
     await click('[data-act="it-true-manual"]');
+    await click('[data-act="gp-next"]');
     await cdp.eval(`document.querySelector('[name=salary]').value = '1000'`);
     await click('[data-act="close-modal"]');
     await sleep(100);
     out.still = await rate();
-    check(near(out.still.gross, 4000), "cancel does not overwrite salary");
-
-    await click('[data-act="it-true-manual"]');
-    await click('[data-act="gp-next"]');
-    await click('[data-act="gp-next"]');
-    await cdp.eval(`document.querySelector('[name=erCount]').checked = false`);
-    await click('[data-act="gp-next"]');
-    await click('[data-mode="totals"]');
-    await cdp.eval(`(() => { document.querySelector('[name=totPre]').value = '600'; document.querySelector('[name=totPost]').value = '0'; document.querySelector('[name=totPreSave]').checked = true; })()`);
-    await click('[data-act="gp-next"]');
-    out.reviewTot = await text();
-    check(/Pre-tax total/.test(out.reviewTot) && /Saving the two totals/.test(out.reviewTot) && !/Parking/.test(out.reviewTot), "totals review does not also list the individual lines");
-    await click('[data-act="gp-save"]');
-    await sleep(300);
-    out.totals = await rate();
-    const t = out.totals;
-    check(t && near(t.employer, 0) && near(t.divisor, 4000) && near(t.paycheck, 250) && !t.paycheckItems.some((it) => it.name === "Parking") && t.paycheckItems.some((it) => it.name === "Pre-tax deductions"), "totals replace the list and an unchecked employer drops off both sides " + JSON.stringify(t && { e: t.employer, d: t.divisor, p: t.paycheck, names: t.paycheckItems.map((i) => i.name) }));
+    out.stillPlan = await cdp.eval(`JSON.parse(localStorage.getItem("PaperTrail.preview.v6")).compensation.baseSalary`);
+    check(out.stillPlan === 48000, "cancel does not overwrite salary " + out.stillPlan);
 
     out.smoke = await cdp.eval(`(async () => {
       document.querySelector('[data-tab="budget"]').click();
