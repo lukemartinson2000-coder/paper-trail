@@ -12717,13 +12717,92 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     if (gm().isRetirementName(nm)) return { counts: true, linked: false, why: "not linked — counted by name" };
     return { counts: false, linked: false, why: "not linked — skipped" };
   }
+  function feedsAccountChoices() {
+    return ((state.worth && state.worth.lines) || []).filter(function (l) { return l.kind !== "liability" && l.group !== "debt" && !l.vehicle && l.group !== "vehicles"; });
+  }
+  function feedsAccountLabel(id) {
+    if (!id) return "Not linked";
+    var hit = feedsAccountChoices().filter(function (l) { return l.id === id; })[0];
+    return hit ? hit.name + " · " + nwGroupTitle(hit.group) : "Not linked";
+  }
   function feedsAccountFieldHtml(lineName) {
     var cur = state.lineFeeds && lineName ? state.lineFeeds[nwNorm(lineName)] || "" : "";
-    var accts = ((state.worth && state.worth.lines) || []).filter(function (l) { return l.kind !== "liability" && l.group !== "debt" && !l.vehicle && l.group !== "vehicles"; });
-    return '<label class="field feeds-account">Feeds account ' + helpQ("Pick the Net worth account this line pays into. An account in the Retirement group counts toward your savings rate; any other group doesn’t. Not linked: a line named Roth, IRA, HSA or retirement still counts until you link it.") +
-      '<select name="feedsAccount"><option value="">Not linked</option>' +
-      accts.map(function (l) { return '<option value="' + esc(l.id) + '"' + (l.id === cur ? " selected" : "") + ">" + esc(l.name) + " · " + esc(nwGroupTitle(l.group)) + "</option>"; }).join("") +
-      "</select></label>";
+    return '<div class="field feeds-account">Feeds account ' + helpQ("Pick the Net worth account this line pays into. An account in the Retirement group counts toward your savings rate; any other group doesn’t. Not linked: a line named Roth, IRA, HSA or retirement still counts until you link it.") +
+      '<input type="hidden" name="feedsAccount" value="' + esc(cur) + '">' +
+      '<button type="button" class="feeds-pick-btn" data-act="feeds-pick">' + esc(feedsAccountLabel(cur)) + "</button></div>";
+  }
+  var feedsReturn = null;
+  var pendingFeedsRestore = null;
+  function stashFeedsReturn() {
+    var form = document.querySelector("#modal form.sheet");
+    if (!form) return null;
+    var data = {};
+    Array.prototype.forEach.call(form.elements, function (el) {
+      if (!el.name) return;
+      data[el.name] = el.value;
+      if (el.dataset && el.dataset.digits != null) data["__digits_" + el.name] = el.dataset.digits;
+    });
+    return {
+      act: form.getAttribute("data-act") || "",
+      lineId: data.id || "",
+      categoryId: data.categoryId || "",
+      lineName: data.name || "",
+      draft: data
+    };
+  }
+  function applySheetDraft(draft) {
+    var form = document.querySelector("#modal form.sheet");
+    if (!form || !draft) return;
+    Array.prototype.forEach.call(form.elements, function (el) {
+      if (!el.name || !Object.prototype.hasOwnProperty.call(draft, el.name)) return;
+      el.value = draft[el.name];
+      if (draft["__digits_" + el.name] != null) el.dataset.digits = draft["__digits_" + el.name];
+    });
+    bindMoneyInputs(form);
+    var btn = form.querySelector(".feeds-pick-btn");
+    var hid = form.querySelector('input[name="feedsAccount"]');
+    if (btn && hid) btn.textContent = feedsAccountLabel(hid.value);
+  }
+  function restoreFeedsLineSheet(ret) {
+    if (!ret) return;
+    if (ret.act === "save-new-line" && ret.categoryId) openAddLineSheet(ret.categoryId);
+    else if (ret.lineId) openLineItemSheet(ret.lineId);
+    else return;
+    applySheetDraft(ret.draft);
+  }
+  function openFeedsPickSheet() {
+    feedsReturn = stashFeedsReturn();
+    var cur = feedsReturn && feedsReturn.draft ? feedsReturn.draft.feedsAccount || "" : "";
+    var html = '<div class="feeds-pick-list">' +
+      '<button type="button" class="feeds-pick-row' + (!cur ? " on" : "") + '" data-act="feeds-choose" data-id="">Not linked</button>' +
+      feedsAccountChoices().map(function (l) {
+        return '<button type="button" class="feeds-pick-row' + (l.id === cur ? " on" : "") + '" data-act="feeds-choose" data-id="' + esc(l.id) + '">' +
+          esc(l.name) + " · " + esc(nwGroupTitle(l.group)) + "</button>";
+      }).join("") +
+      '<button type="button" class="feeds-pick-row feeds-pick-new" data-act="feeds-new-account">+ New account</button></div>';
+    openSheet("Feeds account", html, "feeds-pick-close");
+    var actions = document.querySelector("#modal .sheet-actions");
+    if (actions) actions.innerHTML = '<button type="button" data-act="feeds-pick-close">Done</button>';
+  }
+  function nwAccountTypeOptions(selected) {
+    return [["401k", "401k"], ["roth401k", "Roth 401k"], ["hsa", "HSA"], ["ira", "IRA"], ["rothIra", "Roth IRA"], ["brokerage", "Brokerage"], ["other", "Other"]].map(function (o) {
+      return '<option value="' + o[0] + '"' + (o[0] === selected ? " selected" : "") + ">" + o[1] + "</option>";
+    }).join("");
+  }
+  function openNwAddAccountSheet() {
+    var balYear = nwBalanceYear();
+    openSheet("Add account",
+      field("Name", "name", "") +
+      '<label class="field">Group<select name="group">' +
+      [["cash", "Cash"], ["taxable", "Investments · brokerage / taxable"], ["retirement", "Investments · retirement (401k, IRA, HSA)"], ["retirementAfterTax", "Investments · retirement after-tax (Roth IRA)"],
+        ["realEstate", "Property · home / real estate"], ["lifestyle", "Property · other"]].map(function (o) {
+        return '<option value="' + o[0] + '">' + o[1] + "</option>";
+      }).join("") + "</select></label>" +
+      '<label class="field acct-type-pick">Account type<select name="acctType">' + nwAccountTypeOptions("other") +
+      '</select></label><p class="caption">Paycheck savings go to the account of this type. The name is only a suggestion.</p>' +
+      '<label class="field">Balance<input name="balance" class="cents-input" data-dollars="1" data-whole="1" data-allow-blank="1" inputmode="numeric" autocomplete="off" type="text" value="" placeholder="Optional"></label>' +
+      '<p class="caption">Opening balance for ' + balYear + ". Leave it blank to type each year on the grid.</p>",
+      "save-nw-account");
   }
   function setLineFeed(lineName, id, priorName) {
     if (!state.lineFeeds || typeof state.lineFeeds !== "object") state.lineFeeds = {};
@@ -15301,24 +15380,11 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     }
     screen.classList.add("nw-pinned");
     screen.style.setProperty("--nw-pin-h", pin.offsetHeight + "px");
-    stickNwYearHead();
+    sgFloatAll();
     if (!screen._nwPinScroll) {
       screen._nwPinScroll = true;
-      screen.addEventListener("scroll", stickNwYearHead, { passive: true });
+      screen.addEventListener("scroll", sgFloatAll, { passive: true });
     }
-  }
-  function stickNwYearHead() {
-    var screen = document.getElementById("screen");
-    var pin = screen && screen.querySelector(".nw-pin");
-    var head = screen && screen.querySelector(".nw-grid thead");
-    if (!pin || !head) return;
-    head.style.transform = "";
-    var pinBottom = pin.getBoundingClientRect().bottom;
-    var headTop = head.getBoundingClientRect().top;
-    var shift = headTop < pinBottom ? Math.round(pinBottom - headTop) : 0;
-    head.style.transform = shift ? "translateY(" + shift + "px)" : "";
-    head.style.position = shift ? "relative" : "";
-    head.style.zIndex = shift ? "7" : "";
   }
   function sgAfterRender() {
     if (!sgEdit) document.body.classList.remove("sg-editing");
@@ -15405,7 +15471,8 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     /* No visualViewport offset here: #screen is the sticky container, so shifting the clone by the page pan
      * moved it twice (the duplicate header in the keyboard bug). kb-fit keeps the pan at 0 instead. */
     fl.firstChild.style.transform = "";
-    var top = fl.getBoundingClientRect().top;
+    var pin = screen.querySelector(".nw-pin");
+    var top = pin ? pin.getBoundingClientRect().bottom : fl.getBoundingClientRect().top;
     var hr = head.getBoundingClientRect(), wr = wrap.getBoundingClientRect();
     var show = hr.top < top - 0.5 && wr.bottom > top + hr.height + 8;
     fl.classList.toggle("on", show);
@@ -17670,6 +17737,30 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     if (lineSpendReturn) { incomeSpendReturn = ""; restoreLineSpendSheet(); return; }
     restoreIncomeSpendSheet();
   }
+  function openAddLineSheet(catId, month) {
+    month = month || ensureMonth(state.year, state.month);
+    var addCat = month.categories.filter(function (c) { return c.id === catId; })[0];
+    if (!addCat) return;
+    var addFlat = isFlat(addCat);
+    var addFields = field("Name", "name", "") +
+      field(addCat && /^debt$/i.test(addCat.name) ? "This month’s payment" : "Assigned",
+        "assigned", addFlat ? String(Number(addCat.lines[0].assigned) || 0) : "0", "number") +
+      (addFlat ? '<p class="caption">' + esc(addCat.name) + "’s " + esc(money(addCat.lines[0].assigned)) + " and its transactions move into this subcategory.</p>" : "");
+    if (addCat && /^debt$/i.test(addCat.name)) {
+      addFields += field("Balance", "loanBalance", "0", "number") +
+        '<label class="field">APR % <span class="caption">(optional)</span><input name="loanApr" inputmode="decimal" type="text" value="" placeholder="e.g. 6.5"></label>' +
+        field("Min payment", "loanMinPayment", "0", "number") +
+        field("Original balance", "loanOriginalBalance", "0", "number") +
+        debtTypeSelect("loanDebtType", "", "") +
+        '<p class="caption">All optional — fill in what you know, change it any time. Payment is this month’s assigned amount. A balance adds this loan to Net worth as a liability (and keeps it in step when you edit or delete the line).</p>';
+    }
+    addFields += feedsAccountFieldHtml("");
+    openSheet("Add item",
+      addFields +
+      '<input type="hidden" name="categoryId" value="' + esc(catId) + '">',
+      "save-new-line");
+  }
+
   function openLineItemSheet(lineId, month, focusAssigned) {
     month = month || ensureMonth(state.year, state.month);
     var found = findLine(month, lineId);
@@ -23584,7 +23675,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   }
 
   /* V37.5.14 Profile › Data: Excel, PDF report, full backup / restore (all local) ---- */
-  var APP_VERSION = "37.5.208";
+  var APP_VERSION = "37.5.209";
   /* Feedback is a plain mailto: the user's own email app sends it; nothing is tracked or sent by the app. */
   function feedbackMailto() {
     var body = "What were you doing?\n\n\nWhat happened?\n\n\nWhat did you expect?\n\n";
@@ -27699,6 +27790,12 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     else if (act === "close-modal") {
       if (closeSavesSheet(actEl)) return;
       if (txEditorForm() && actEl.closest && actEl.closest('form[data-act="save-spend-sheet"]')) return;
+      if (feedsReturn && document.querySelector('#modal form[data-act="save-nw-account"], #modal form[data-act="feeds-pick-close"]')) {
+        var back = feedsReturn;
+        feedsReturn = null;
+        restoreFeedsLineSheet(back);
+        return;
+      }
       if (document.querySelector(".year-end-sheet")) dismissYearEndPrompt();
       pendingScreenUi = captureScreenUi();
       closeModal();
@@ -27934,26 +28031,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       if (!cat) return;
       openEnvelopeDetail(cat, month);
     } else if (act === "add-line") {
-      var addCat = month.categories.filter(function (c) { return c.id === actEl.getAttribute("data-id"); })[0];
-      var addFlat = isFlat(addCat);
-      var addFields = field("Name", "name", "") +
-        field(addCat && /^debt$/i.test(addCat.name) ? "This month’s payment" : "Assigned",
-          "assigned", addFlat ? String(Number(addCat.lines[0].assigned) || 0) : "0", "number") +
-        (addFlat ? '<p class="caption">' + esc(addCat.name) + "’s " + esc(money(addCat.lines[0].assigned)) + " and its transactions move into this subcategory.</p>" : "");
-      if (addCat && /^debt$/i.test(addCat.name)) {
-        /* v37.5.74: every loan detail right here (all optional) — no second trip in for the rate. */
-        addFields += field("Balance", "loanBalance", "0", "number") +
-          '<label class="field">APR % <span class="caption">(optional)</span><input name="loanApr" inputmode="decimal" type="text" value="" placeholder="e.g. 6.5"></label>' +
-          field("Min payment", "loanMinPayment", "0", "number") +
-          field("Original balance", "loanOriginalBalance", "0", "number") +
-          debtTypeSelect("loanDebtType", "", "") +
-          '<p class="caption">All optional — fill in what you know, change it any time. Payment is this month’s assigned amount. A balance adds this loan to Net worth as a liability (and keeps it in step when you edit or delete the line).</p>';
-      }
-      if (addCat) addFields += feedsAccountFieldHtml("");
-      openSheet("Add item",
-        addFields +
-        '<input type="hidden" name="categoryId" value="' + esc(actEl.getAttribute("data-id")) + '">',
-        "save-new-line");
+      openAddLineSheet(actEl.getAttribute("data-id"), month);
     } else if (act === "edit-line-item") {
       var renameCard = actEl.closest && actEl.closest(".b-card");
       if (budgetRenameCard && renameCard && renameCard.getAttribute("data-card") === budgetRenameCard && actEl.classList.contains("line-name")) {
@@ -28156,19 +28234,26 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       openSheet("Money added each year", addFields, "save-nw-added");
     } else if (act === "nw-add-menu") { openNwAddMenu(); }
     else if (act === "add-nw-account") {
-      /* Name + group only, same as the Account edit sheet. No per-year amount: balances are typed by
-       * tapping the account's cell in a year on the grid. A new account starts blank (—) in every year, not $0. */
-      var balYear = nwBalanceYear();
-      openSheet("Add account",
-        field("Name", "name", "") +
-        '<label class="field">Group<select name="group">' +
-        [["cash", "Cash"], ["taxable", "Investments · brokerage / taxable"], ["retirement", "Investments · retirement (401k, IRA, HSA)"], ["retirementAfterTax", "Investments · retirement after-tax (Roth IRA)"],
-          ["realEstate", "Property · home / real estate"], ["lifestyle", "Property · other"]].map(function (o) {
-          return '<option value="' + o[0] + '">' + o[1] + "</option>";
-        }).join("") + "</select></label>" +
-        '<label class="field">Balance<input name="balance" class="cents-input" data-dollars="1" data-whole="1" data-allow-blank="1" inputmode="numeric" autocomplete="off" type="text" value="" placeholder="Optional"></label>' +
-        '<p class="caption">Opening balance for ' + balYear + '. Leave it blank to type each year on the grid.</p>',
-        "save-nw-account");
+      feedsReturn = null;
+      openNwAddAccountSheet();
+    } else if (act === "feeds-pick") {
+      openFeedsPickSheet();
+    } else if (act === "feeds-choose") {
+      var pickId = actEl.getAttribute("data-id") || "";
+      var pickBack = feedsReturn;
+      feedsReturn = null;
+      if (pickBack) {
+        pickBack.draft = pickBack.draft || {};
+        pickBack.draft.feedsAccount = pickId;
+        restoreFeedsLineSheet(pickBack);
+      }
+    } else if (act === "feeds-new-account") {
+      if (!feedsReturn) feedsReturn = stashFeedsReturn();
+      openNwAddAccountSheet();
+    } else if (act === "feeds-pick-close") {
+      var doneBack = feedsReturn;
+      feedsReturn = null;
+      restoreFeedsLineSheet(doneBack);
     } else if (act === "add-nw-loan") {
       openSheet("Add loan",
         field("Name", "name", "") +
@@ -28267,6 +28352,12 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     event.preventDefault();
     var act = form.getAttribute("data-act");
     if (act === "close-modal") { closeModal(); return; }
+    if (act === "feeds-pick-close") {
+      var doneBack = feedsReturn;
+      feedsReturn = null;
+      restoreFeedsLineSheet(doneBack);
+      return;
+    }
     if (act === "gp-step") { gpMove(1); return; }
     var data = {};
     Array.prototype.forEach.call(form.elements, function (el) {
@@ -28786,11 +28877,12 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
         acctAmounts[balY] = openBal;
         if (state.worth.blankYears && openBal) delete state.worth.blankYears[balY];
       }
-      state.worth.lines.push({
+      var newAcct = {
         id: nextId(),
         name: acctName,
         kind: "asset",
         group: acctGroup,
+        acctType: data.acctType || "",
         sortOrder: state.worth.lines.length,
         amounts: acctAmounts,
         additions: acctAdditions,
@@ -28801,7 +28893,21 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
         loanMinPayment: 0,
         loanOriginalBalance: 0,
         loanDebtType: ""
-      });
+      };
+      if (!newAcct.acctType) newAcct.acctType = acctTypeGuess(newAcct);
+      state.worth.lines.push(newAcct);
+      if (feedsReturn) {
+        var feedName = (feedsReturn.lineName || (feedsReturn.draft && feedsReturn.draft.name) || "").replace(/^\s+|\s+$/g, "");
+        if (!feedName && feedsReturn.lineId) {
+          var feedFound = findLine(ensureMonth(state.year, state.month), feedsReturn.lineId);
+          if (feedFound) feedName = feedFound.line.name;
+        }
+        if (feedName) setLineFeed(feedName, newAcct.id);
+        feedsReturn.draft = feedsReturn.draft || {};
+        feedsReturn.draft.feedsAccount = newAcct.id;
+        pendingFeedsRestore = feedsReturn;
+        feedsReturn = null;
+      }
     } else if (act === "save-nw-loan") {
       var loanName = (data.name || "").replace(/^\s+|\s+$/g, "") || "Loan";
       var loanBal = Number(data.loanBalance) || 0;
@@ -28939,6 +29045,11 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     render();
     restoreSpendOrigin();
     applyPendingFocusRestore();
+    if (pendingFeedsRestore) {
+      var feedRestore = pendingFeedsRestore;
+      pendingFeedsRestore = null;
+      restoreFeedsLineSheet(feedRestore);
+    }
     if (pendingClockAdvance) maybeAdvanceMonthFromClock();
   }
 
@@ -29319,6 +29430,12 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       event.preventDefault();
       if (txEditorForm()) {
         if (edUi && edUi.picker) edCancelPicker(ensureMonth(state.year, state.month));
+        return;
+      }
+      if (feedsReturn && document.querySelector('#modal form[data-act="save-nw-account"], #modal form[data-act="feeds-pick-close"]')) {
+        var escBack = feedsReturn;
+        feedsReturn = null;
+        restoreFeedsLineSheet(escBack);
         return;
       }
       pendingScreenUi = captureScreenUi();

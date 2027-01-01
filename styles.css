@@ -4890,8 +4890,8 @@ body.no-banner .phone { margin-top: 0; }
 .sg-wrap{position:relative;overflow-x:auto;-webkit-overflow-scrolling:touch;margin:6px -16px 0;border-top:1px solid rgba(127,127,127,.18);overscroll-behavior-x:contain}
 .sg-grid{border-collapse:separate;border-spacing:0;font-size:calc(14px * var(--fs-scale));min-width:100%}
 .sg-grid th,.sg-grid td{padding:0 8px;height:44px;white-space:nowrap;border-bottom:1px solid rgba(127,127,127,.14);font-weight:400}
-.sg-grid .sg-name{position:sticky;left:0;z-index:2;background:var(--paper);text-align:left;min-width:124px;max-width:124px;overflow:hidden;text-overflow:ellipsis;padding-left:16px;font-family:var(--serif);font-size:calc(13.5px * var(--fs-scale));color:var(--ink);box-shadow:6px 0 8px -8px rgba(0,0,0,.28)}
-.sg-grid thead th{position:sticky;top:0;background:var(--paper);font:600 calc(13px * var(--fs-scale)) var(--serif);color:var(--muted);text-align:right;z-index:1}
+.sg-grid .sg-name{position:sticky;left:0;z-index:2;background-color:var(--paper);background-clip:border-box;text-align:left;min-width:124px;max-width:124px;overflow:hidden;text-overflow:ellipsis;padding-left:16px;font-family:var(--serif);font-size:calc(13.5px * var(--fs-scale));color:var(--ink);box-shadow:1px 0 0 var(--paper),6px 0 8px -8px rgba(0,0,0,.28)}
+.sg-grid thead th{position:sticky;top:0;background-color:var(--paper);font:600 calc(13px * var(--fs-scale)) var(--serif);color:var(--muted);text-align:right;z-index:1}
 .sg-grid thead th.sg-name{z-index:3;color:var(--muted)}
 .sg-grid thead th small{display:block;font:500 calc(10px * var(--fs-scale)) var(--serif);color:var(--muted)}
 .sg-grid thead th.on{color:var(--ink)}
@@ -4948,9 +4948,10 @@ body.no-banner .phone { margin-top: 0; }
 .goal-src-field > span{display:flex;align-items:center;gap:6px}
 .goal-suggest{margin-top:4px}
 /* Frozen year header for statement grids */
-.sg-float{position:sticky;top:-8px;height:0;z-index:7;margin:0 -16px}
-.sg-float-in{position:absolute;left:0;top:0;overflow:hidden;visibility:hidden;pointer-events:none;background:var(--paper);box-shadow:0 6px 10px -8px rgba(0,0,0,.35)}
+.sg-float{position:sticky;top:-8px;height:0;z-index:8;margin:0 -16px}
+.sg-float-in{position:absolute;left:0;top:0;overflow:hidden;visibility:hidden;pointer-events:none;background-color:var(--paper);border-bottom:1px solid var(--rule);box-shadow:0 6px 10px -8px rgba(0,0,0,.35)}
 .sg-float.on .sg-float-in{visibility:visible;pointer-events:auto}
+.sg-float thead th,.sg-float .sg-name{background-color:var(--paper)}
 .sg-float table{border-collapse:separate;border-spacing:0;table-layout:fixed}
 /* #screen has no side padding here, so the grid, its frozen header and edit bar sit flush (were 16px off the left edge) */
 .sg-wrap{margin-left:0;margin-right:0}
@@ -5041,9 +5042,9 @@ body.night .sg-goal-tap .sg-goal-input { color: var(--gold); border-color: var(-
 .sg-goal-tap.empty { font-style: normal; font-size: calc(13px * var(--fs-scale)); }
 .sg-grid td .sg-goal-tap { margin-right: 0 !important; margin-left: auto; }
 /* Goal column right of the newest year. */
-.sg-grid td.sg-goalcol, .sg-grid th.sg-goalcol { padding: 0 16px 0 10px !important; color: var(--plum); font-style: italic; border-left: 1px dashed color-mix(in srgb, var(--plum) 40%, transparent); background: color-mix(in srgb, var(--plum) 4%, transparent); }
+.sg-grid td.sg-goalcol, .sg-grid th.sg-goalcol { padding: 0 16px 0 10px !important; color: var(--plum); font-style: italic; border-left: 1px dashed color-mix(in srgb, var(--plum) 40%, transparent); background-color: var(--paper); background-image: linear-gradient(color-mix(in srgb, var(--plum) 8%, transparent), color-mix(in srgb, var(--plum) 8%, transparent)); }
 .sg-grid th.sg-goalh { font-weight: 600; text-align: right; white-space: nowrap; }
-body.night .sg-grid td.sg-goalcol, body.night .sg-grid th.sg-goalcol { color: var(--gold); border-left-color: color-mix(in srgb, var(--gold) 40%, transparent); background: color-mix(in srgb, var(--gold) 5%, transparent); }
+body.night .sg-grid td.sg-goalcol, body.night .sg-grid th.sg-goalcol { color: var(--gold); border-left-color: color-mix(in srgb, var(--gold) 40%, transparent); background-color: var(--paper); background-image: linear-gradient(color-mix(in srgb, var(--gold) 10%, transparent), color-mix(in srgb, var(--gold) 10%, transparent)); }
 .sg-grid td.sg-goalcol.sg-goal-tap { cursor: pointer; text-align: right; font-family: var(--mono); font-size: calc(13px * var(--fs-scale)); min-width: 76px; }
 .sg-grid td.sg-goalcol.empty { opacity: 1; font-style: normal; }
 .sg-grid td.sg-goalcol.empty { color: color-mix(in srgb, var(--plum) 45%, transparent); }
@@ -6613,8 +6614,9 @@ body.night .ed-pad .ed-done { color: rgb(18, 19, 21); }
 .view-switch button { flex: 1; border: 0; border-radius: 9px; background: transparent; color: var(--muted); font: 650 calc(13px * var(--fs-scale)) var(--ui); padding: 8px 6px; cursor: pointer; }
 .view-switch button.on { background: var(--card); color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.08); }
 .nw-pin { position: sticky; top: 0; z-index: 12; background: var(--paper); padding: 8px 16px; border-bottom: 1px solid var(--rule); box-shadow: 0 -10px 0 var(--paper), 0 8px 0 var(--paper); }
-.screen.nw-pinned .sg-wrap.nw-grid .sg-grid thead th { background: var(--paper); }
-.screen.nw-pinned .sg-wrap.nw-grid .sg-grid thead { background: var(--paper); }
+.screen.nw-pinned .sg-wrap.nw-grid .sg-grid thead th { background-color: var(--paper); }
+.screen.nw-pinned .sg-wrap.nw-grid .sg-grid thead { background-color: var(--paper); }
+.screen.nw-pinned .sg-float { top: var(--nw-pin-h, 0px); z-index: 11; }
 .nw-pin-row { display: flex; justify-content: space-between; gap: 8px; font: 500 calc(13px * var(--fs-scale)) var(--ui); }
 .nw-pin-row strong { font-variant-numeric: tabular-nums; }
 .goal-avg { display: block; margin-top: 2px; font: 500 calc(11px * var(--fs-scale)) var(--ui); color: var(--muted); }
@@ -6713,4 +6715,75 @@ body.night .ps-unit button.on { color: rgb(12, 20, 17); }
 .feed-suggest p { margin: 0 0 8px; font: 500 calc(13px * var(--fs-scale)) var(--ui); }
 .legacy-ask { margin: 8px 16px; padding: 10px 12px; border: 1px solid var(--rule); border-radius: 12px; background: var(--card); }
 .acct-type-pick { margin: 8px 0 12px; }
+
+/* v37.5.209 sticky year headers, solid name column, Feeds account picker */
+.sg-grid .sg-name,
+.sg-grid thead th,
+.sg-float thead th,
+.sg-float .sg-name {
+  background-color: var(--paper);
+  background-clip: border-box;
+}
+.sg-grid .sg-name {
+  overflow: hidden;
+  isolation: isolate;
+}
+.sg-grid .sg-name::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: -1px;
+  bottom: 0;
+  width: 3px;
+  background: var(--paper);
+  pointer-events: none;
+}
+.sg-grid thead th.sg-goalcol,
+.sg-float thead th.sg-goalcol,
+.sg-grid td.sg-goalcol {
+  background-color: var(--paper);
+  background-image: linear-gradient(color-mix(in srgb, var(--plum) 8%, transparent), color-mix(in srgb, var(--plum) 8%, transparent));
+}
+body.night .sg-grid thead th.sg-goalcol,
+body.night .sg-float thead th.sg-goalcol,
+body.night .sg-grid td.sg-goalcol {
+  background-color: var(--paper);
+  background-image: linear-gradient(color-mix(in srgb, var(--gold) 10%, transparent), color-mix(in srgb, var(--gold) 10%, transparent));
+}
+.sg-float.on .sg-float-in {
+  background-color: var(--paper);
+  border-bottom: 1px solid var(--rule);
+  box-shadow: 0 4px 8px -6px var(--shadow);
+}
+.feeds-pick-btn {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+  padding: 8px 10px;
+  border: 1px solid var(--rule);
+  border-radius: 3px;
+  background: var(--card);
+  color: var(--ink);
+  font: 500 16px var(--ui);
+  text-align: left;
+  cursor: pointer;
+}
+.feeds-pick-list { display: flex; flex-direction: column; }
+.feeds-pick-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 2px;
+  border: 0;
+  border-bottom: 1px solid var(--rule);
+  background: none;
+  color: var(--ink);
+  font: 500 calc(15px * var(--fs-scale)) var(--ui);
+  text-align: left;
+  cursor: pointer;
+}
+.feeds-pick-row.on { color: var(--moss); font-weight: 650; }
+.feeds-pick-new { color: var(--moss); font-weight: 650; border-bottom: 0; }
 
