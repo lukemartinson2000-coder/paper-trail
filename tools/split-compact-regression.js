@@ -97,7 +97,7 @@ const SEED = `(() => {
       fs.writeFileSync(path.join(SHOTS, name), Buffer.from(r.data, "base64"));
     }
     async function openSplits() {
-      await ev(`document.querySelector(".bar-add-tx").click()`);
+      await ev(`(() => { document.getElementById("fab-add").click(); const n = document.querySelector('[data-act="fab-new-tx"]'); if (n) n.click(); })()`);
       await sleep(300);
       await ev(`["1","0","0","0","0"].forEach((k) => document.querySelector('[data-ed="key"][data-k="' + k + '"]').click())`);
       await sleep(80);
@@ -122,7 +122,7 @@ const SEED = `(() => {
     await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
     await send("Page.addScriptToEvaluateOnNewDocument", { source: SEED });
     await send("Page.navigate", { url: BASE });
-    for (let i = 0; i < 40; i++) { if (await ev("!!document.querySelector('.bar-add-tx')")) break; await sleep(150); }
+    for (let i = 0; i < 40; i++) { if (await ev("(() => { const f = document.getElementById('fab-add'); return !!(f && !f.hidden); })()")) break; await sleep(150); }
     await sleep(400);
     await openSplits();
     const laid = await ev(`(() => {

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* Narrow checks for the sheet tweaks through 37.5.205. Synthetic demo numbers only.
+/* Narrow checks for the sheet tweaks through 37.5.206. Synthetic demo numbers only.
  * Savings rows line up with other envelopes until the count toggle opens.
  * Transactions has one add control. The transaction sheet puts the budget
  * item above the note and keeps its frame steady.
@@ -163,7 +163,7 @@ function versionLockstep() {
   const a = (app.match(/APP_VERSION = "([^"]+)"/) || [])[1];
   const s = (sw.match(/VERSION = "([^"]+)"/) || [])[1];
   const h = [...new Set(html.match(/(?<![\d.])37\.\d+\.\d+(?:\.\d+)?(?!\d|\.\d)/g) || [])];
-  return { app: a, sw: s, index: h, ok: a === "37.5.205" && a === s && h.length === 1 && h[0] === a };
+  return { app: a, sw: s, index: h, ok: a === "37.5.206" && a === s && h.length === 1 && h[0] === a };
 }
 
 (async () => {
@@ -306,7 +306,7 @@ function versionLockstep() {
     out.tx = await cdp.eval(`(async () => {
       document.querySelector('[data-tab="spend"]').click();
       await new Promise((r) => setTimeout(r, 300));
-      const adds = [...document.querySelectorAll('[data-act="add-spend"]')].filter((el) => !el.hidden && el.offsetParent !== null);
+      const adds = [...document.querySelectorAll('[data-act="fab-add"], [data-act="add-spend"]')].filter((el) => !el.hidden && el.offsetParent !== null);
       const labeled = [...document.querySelectorAll("button")].filter((b) => b.offsetParent && b.textContent.trim() === "Add");
       return {
         n: adds.length,
@@ -502,9 +502,10 @@ function versionLockstep() {
       document.querySelector('[data-tab="budget"]').click();
       await new Promise((r) => setTimeout(r, 200));
       const bar = document.querySelector(".bar-add-tx");
-      return { bar: !!(bar && bar.offsetParent), fabHidden: document.getElementById("fab-add").hidden };
+      const fab = document.getElementById("fab-add");
+      return { bar: !!(bar && bar.offsetParent), fabHidden: !fab || fab.hidden };
     })()`);
-    if (!out.budgetAdd || !out.budgetAdd.bar || !out.budgetAdd.fabHidden) fail.push("budget add changed " + JSON.stringify(out.budgetAdd));
+    if (!out.budgetAdd || out.budgetAdd.bar || out.budgetAdd.fabHidden) fail.push("budget add changed " + JSON.stringify(out.budgetAdd));
 
     out.sheet = await cdp.eval(`(async () => {
       const samples = [];
@@ -518,7 +519,7 @@ function versionLockstep() {
         if (!stop) requestAnimationFrame(tick);
       };
       requestAnimationFrame(tick);
-      document.querySelector(".bar-add-tx").click();
+      (() => { document.getElementById("fab-add").click(); const n = document.querySelector('[data-act="fab-new-tx"]'); if (n) n.click(); })();
       await new Promise((r) => setTimeout(r, 450));
       stop = true;
       let maxTop = 0, maxH = 0;
@@ -769,7 +770,7 @@ function versionLockstep() {
 
     await cdp.send("Page.navigate", { url: BASE.replace(/\/$/, "") + "/index.html?nosplash=1" });
     await sleep(1500);
-    await cdp.eval(`document.querySelector(".bar-add-tx").click()`);
+    await cdp.eval(`(() => { document.getElementById("fab-add").click(); const n = document.querySelector('[data-act="fab-new-tx"]'); if (n) n.click(); })()`);
     await sleep(350);
     out.splitEmpty = await cdp.eval(`(() => {
       const sh = document.querySelector("form.sheet.ed-add");
@@ -931,7 +932,7 @@ function versionLockstep() {
     async function openAddSheet() {
       await cdp.eval(`document.querySelector('[data-tab="budget"]').click()`);
       await sleep(180);
-      await cdp.eval(`document.querySelector(".bar-add-tx").click()`);
+      await cdp.eval(`(() => { document.getElementById("fab-add").click(); const n = document.querySelector('[data-act="fab-new-tx"]'); if (n) n.click(); })()`);
       await sleep(280);
     }
     await closeEd();
@@ -1035,7 +1036,7 @@ function versionLockstep() {
     if (SHOTS) {
       await cdp.send("Page.navigate", { url: BASE.replace(/\/$/, "") + "/index.html?nosplash=1" });
       await sleep(1500);
-      await cdp.eval(`document.querySelector(".bar-add-tx").click()`);
+      await cdp.eval(`(() => { document.getElementById("fab-add").click(); const n = document.querySelector('[data-act="fab-new-tx"]'); if (n) n.click(); })()`);
       await sleep(350);
       fs.mkdirSync(path.join(SHOTS, "frames"), { recursive: true });
       const clip0 = await phoneClip();
@@ -1223,7 +1224,7 @@ function versionLockstep() {
       await cdp.send("Emulation.setDeviceMetricsOverride", { width: 390, height: height, deviceScaleFactor: 1, mobile: true });
       await cdp.send("Page.navigate", { url: BASE.replace(/\/$/, "") + "/index.html?nosplash=1" });
       await sleep(1500);
-      await cdp.eval(`document.querySelector(".bar-add-tx").click()`);
+      await cdp.eval(`(() => { document.getElementById("fab-add").click(); const n = document.querySelector('[data-act="fab-new-tx"]'); if (n) n.click(); })()`);
       await sleep(300);
       const info = await cdp.eval(`(async () => {
         const vis = ${keyboard};
@@ -1308,7 +1309,7 @@ function versionLockstep() {
     await cdp.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
     await cdp.send("Page.navigate", { url: BASE.replace(/\/$/, "") + "/index.html?nosplash=1" });
     await sleep(1500);
-    await cdp.eval(`document.querySelector(".bar-add-tx").click()`);
+    await cdp.eval(`(() => { document.getElementById("fab-add").click(); const n = document.querySelector('[data-act="fab-new-tx"]'); if (n) n.click(); })()`);
     await sleep(300);
     if (SHOTS) await snap("add-close-844.png");
     const rowTops = () => cdp.eval(`(() => {
@@ -1370,7 +1371,7 @@ function versionLockstep() {
       x.click();
       await new Promise((r) => setTimeout(r, 250));
       const gone = document.getElementById("modal").hidden;
-      document.querySelector(".bar-add-tx").click();
+      (() => { document.getElementById("fab-add").click(); const n = document.querySelector('[data-act="fab-new-tx"]'); if (n) n.click(); })();
       await new Promise((r) => setTimeout(r, 250));
       const fresh = document.querySelector('[data-ed-in="payee"]').value;
       document.querySelector(".ed-close").click();
@@ -1435,7 +1436,7 @@ function versionLockstep() {
 
     await cdp.eval(`(() => { const m = document.getElementById("modal"); if (m) { m.hidden = true; m.innerHTML = ""; } document.body.classList.remove("ed-add-open", "tx-editor-open", "ed-typing"); })()`);
     await sleep(80);
-    await cdp.eval(`document.querySelector(".bar-add-tx").click()`);
+    await cdp.eval(`(() => { document.getElementById("fab-add").click(); const n = document.querySelector('[data-act="fab-new-tx"]'); if (n) n.click(); })()`);
     await sleep(250);
     const tops = () => cdp.eval(`(() => {
       const t = (sel) => Math.round(document.querySelector(sel).getBoundingClientRect().top);
@@ -1465,7 +1466,7 @@ function versionLockstep() {
     if (!out.autoSingle || out.autoSingle.item.trim() !== "Groceries" || !still) fail.push("single auto " + JSON.stringify({ auto: out.autoSingle, still: out.autoStill }));
     await cdp.eval(`document.querySelector(".ed-close").click()`);
     await sleep(220);
-    await cdp.eval(`document.querySelector(".bar-add-tx").click()`);
+    await cdp.eval(`(() => { document.getElementById("fab-add").click(); const n = document.querySelector('[data-act="fab-new-tx"]'); if (n) n.click(); })()`);
     await sleep(250);
     await cdp.eval(`(() => {
       const pay = document.querySelector('[data-ed-in="payee"]');
@@ -1491,7 +1492,7 @@ function versionLockstep() {
     await sleep(80);
     await cdp.eval(`document.querySelector(".ed-close").click()`);
     await sleep(220);
-    await cdp.eval(`document.querySelector(".bar-add-tx").click()`);
+    await cdp.eval(`(() => { document.getElementById("fab-add").click(); const n = document.querySelector('[data-act="fab-new-tx"]'); if (n) n.click(); })()`);
     await sleep(250);
     await cdp.eval(`document.querySelector('[data-ed="picker"]').click()`);
     await sleep(80);
@@ -1598,7 +1599,7 @@ function versionLockstep() {
     const unit = pre && pre.unit;
     const halves = tax && tax.widths.length === 2 && Math.abs(tax.widths[0] - tax.widths[1]) <= 1;
     const full = tax && pre.rowW && Math.abs(tax.w - pre.rowW) <= 2;
-    if (!pre || !/Retirement/.test(pre.step) || pre.label !== "Tax treatment" || pre.help !== "Comes out before taxes, lowers taxable pay." || !unit || Math.abs(unit.h - unit.inputH) > 1 || !insetOk(unit) || !radiusOk(unit) || unit.clipped || (unit.labels || []).join("|") !== "$ a year|% of yearly gross" || unit.on !== "$ a year" || !tax || tax.clipped || !halves || !full || !insetOk(tax) || !radiusOk(tax) || tax.on !== "Pre-tax") fail.push("retirement pretax " + JSON.stringify(pre));
+    if (!pre || !/Retirement/.test(pre.step) || pre.label !== "Tax treatment" || pre.help !== "Comes out before taxes, lowers taxable pay." || !unit || Math.abs(unit.h - unit.inputH) > 1 || !insetOk(unit) || !radiusOk(unit) || unit.clipped || (unit.labels || []).join("|") !== "$ a year|% of yearly gross" || unit.on !== "% of yearly gross" || !tax || tax.clipped || !halves || !full || !insetOk(tax) || !radiusOk(tax) || tax.on !== "Pre-tax") fail.push("retirement pretax " + JSON.stringify(pre));
     const beforeToggle = pre.tops;
     await cdp.eval(`document.querySelector('.gp-tax [data-tax="post"]').click()`);
     await sleep(60);
@@ -1612,7 +1613,7 @@ function versionLockstep() {
     if (SHOTS) await snap("pay-hsa.png");
     const hsa = out.payHsa;
     const hsaName = await cdp.eval(`(document.querySelector('select[name="retType0"]') || {}).value || ""`);
-    if (hsaName !== "hsa" || !hsa || !hsa.unit || Math.abs(hsa.unit.h - hsa.unit.inputH) > 1 || !insetOk(hsa.unit) || !radiusOk(hsa.unit) || hsa.unit.clipped || hsa.unit.on !== "$ a year" || hsa.tax.on !== "Pre-tax") fail.push("hsa toggle " + JSON.stringify({ hsaName, hsa }));
+    if (hsaName !== "hsa" || !hsa || !hsa.unit || Math.abs(hsa.unit.h - hsa.unit.inputH) > 1 || !insetOk(hsa.unit) || !radiusOk(hsa.unit) || hsa.unit.clipped || hsa.unit.on !== "% of yearly gross" || hsa.tax.on !== "Pre-tax") fail.push("hsa toggle " + JSON.stringify({ hsaName, hsa }));
 
     out.quarterMath = await cdp.eval(`(() => {
       const t = PaperTrailPreview.seasonFxTiming();
@@ -1622,7 +1623,7 @@ function versionLockstep() {
     })()`);
     const qm = out.quarterMath;
     const lastQ = qm && qm.list && qm.list[qm.list.length - 1];
-    if (!qm || qm.t.normalMs !== 4000 || qm.t.slowMs !== 8000 || qm.p0.rate !== 1 || qm.p0.fade || qm.p4.dead || qm.p4.fade || Math.abs(qm.p4.rate - 1) > 0.02 || Math.abs(qm.p20.rate) > 0.001 || !qm.p20.dead || !qm.p40.dead || !lastQ || lastQ.year !== 2026 || lastQ.q !== 3) fail.push("quarter or fall timing " + JSON.stringify(qm));
+    if (!qm || qm.t.normalMs !== 4000 || qm.t.slowMs !== 1200 || qm.p0.rate !== 1 || qm.p0.fade || qm.p4.dead || qm.p4.fade || Math.abs(qm.p4.rate - 1) > 0.02 || Math.abs(qm.p20.rate) > 0.001 || !qm.p20.dead || !qm.p40.dead || !lastQ || lastQ.year !== 2026 || lastQ.q !== 3) fail.push("quarter or fall timing " + JSON.stringify(qm));
 
     await cdp.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
     await cdp.eval(`(() => { const x = document.querySelector(".gp-sheet .sheet-x"); if (x) x.click(); })()`);

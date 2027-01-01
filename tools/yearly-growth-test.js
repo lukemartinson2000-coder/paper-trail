@@ -95,6 +95,15 @@ function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
     ])`);
     if (employer == null || Math.abs(employer - 0.10) > 0.005) fail.push("employer-as-added 10k+5k→16k should be ~10%, got " + employer);
 
+    const since = await ev(`window.PaperTrailPreview.growthSinceStartFromPoints([
+      {year:2022,balance:10000,added:0},
+      {year:2023,balance:12000,added:1700},
+      {year:2024,balance:15500,added:2700},
+      {year:2025,balance:19800,added:3200},
+      {year:2026,balance:26000,added:4000}
+    ])`);
+    if (since == null || Math.abs(since - 0.075) > 0.008) fail.push("growth since start should be ~7.5%, got " + since);
+
     if (fail.length) {
       console.error("yearly-growth-test FAILED");
       fail.forEach((f) => console.error(" - " + f));

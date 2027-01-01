@@ -147,7 +147,7 @@ function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
     await boot(844);
 
     out.budget = await cdp.eval(`(() => {
-      const row = document.querySelector(".budget-left-spend");
+      const row = document.getElementById("budget-left-spend");
       const hero = document.querySelector(".budget-hero");
       const bar = document.querySelector(".mode-toggle");
       const screen = document.getElementById("screen");
@@ -167,7 +167,7 @@ function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
 
     /* Leftover line still pins (not part of this fix) — measure only. */
     out.category = await cdp.eval(`(async () => {
-      document.querySelector('[data-act="add-spend"]').click();
+      (() => { const fab = document.getElementById("fab-add"); if (fab) fab.click(); const n = document.querySelector('[data-act="fab-new-tx"]'); if (n) n.click(); else { const b = document.querySelector('[data-act="add-spend"]'); if (b) b.click(); } })();
       await new Promise((r) => setTimeout(r, 250));
       const sh = document.querySelector(".sheet.ed-add");
       sh.scrollTop = 160;

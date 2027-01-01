@@ -67,6 +67,7 @@ const state = {
 const SEED = `(() => {
   localStorage.setItem("PaperTrail.preview.v6", ${JSON.stringify(JSON.stringify(state))});
   localStorage.setItem("PaperTrail.tourSeen.stats", "1");
+  window.PT_TEST_TODAY = "2026-12-13";
   localStorage.setItem("PaperTrail.tourSeen.spend", "1");
   localStorage.setItem("PaperTrail.cloud.session", JSON.stringify({
     access_token: "t", refresh_token: "t", expires_at: Math.floor(Date.now()/1000)+86400,
@@ -204,6 +205,8 @@ const SEED = `(() => {
 
     await ev(`document.querySelector('.tab[data-tab="budget"]').click()`);
     await sleep(200);
+    await ev(`(() => { const more = document.querySelector('[data-act="income-more"]'); if (more) more.click(); })()`);
+    await sleep(120);
     await ev(`document.querySelector('[data-act=open-budget-trend][data-kind=income]').click()`);
     await sleep(200);
     await ev(`document.querySelector('[data-act=trend-span][data-span="6m"]').click()`);
@@ -269,12 +272,14 @@ const SEED = `(() => {
     big.months["2026-12"].categories[0].lines = [500, 400, 300, 200, 150, 100, 80, 40, 20].map((amt, i) => ({
       id: "line" + i, name: "Line " + (i + 1), assigned: amt, sortOrder: i
     }));
-    const bigSeed = `(() => { localStorage.setItem("PaperTrail.preview.v6", ${JSON.stringify(JSON.stringify(big))}); })();`;
+    const bigSeed = `(() => { window.PT_TEST_TODAY = "2026-12-13"; localStorage.setItem("PaperTrail.preview.v6", ${JSON.stringify(JSON.stringify(big))}); })();`;
     await send("Page.addScriptToEvaluateOnNewDocument", { source: bigSeed });
     await send("Page.navigate", { url: BASE });
     for (let i = 0; i < 40; i++) { if (await ev("!!document.querySelector('[data-act=envelope-mode]')")) break; await sleep(150); }
     await ev(`document.querySelector('[data-act=envelope-mode][data-mode=spent]').click()`);
     await sleep(200);
+    await ev(`(() => { const more = document.querySelector('[data-act="income-more"]'); if (more) more.click(); })()`);
+    await sleep(120);
     await ev(`document.querySelector('[data-act=open-budget-trend][data-kind=income]').click()`);
     await sleep(200);
     await ev(`document.querySelector('[data-act=trend-span][data-span="6m"]').click()`);

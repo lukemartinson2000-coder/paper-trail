@@ -155,13 +155,13 @@ function seed(data) {
     const collapsed = await gap();
     console.log("collapsed", JSON.stringify(collapsed));
     if (!collapsed || collapsed.mode !== "Planned" || collapsed.stamp || collapsed.open.length || collapsed.bars) fail.push("collapsed chrome " + JSON.stringify(collapsed));
-    if (!collapsed || collapsed.text !== "$3,160.00 left to spend") fail.push("left to spend " + JSON.stringify(collapsed));
+    if (!collapsed || collapsed.text !== "$3,040.00 left to budget") fail.push("left to budget " + JSON.stringify(collapsed));
     const buf = await ev(`(() => { const card = document.querySelector('[data-card="buf"]'); const amt = card && card.querySelector(".b-card-head .mono"); return amt ? amt.textContent.trim() : ""; })()`);
     if (buf !== "$0.00") fail.push("empty group amount " + buf);
     await crop(".mode-toggle", "plan-collapsed-light.png", 220);
     await theme("dark");
     const collapsedD = await gap();
-    if (!collapsedD || collapsedD.text !== "$3,160.00 left to spend" || collapsedD.stamp) fail.push("dark left to spend " + JSON.stringify(collapsedD));
+    if (!collapsedD || collapsedD.text !== "$3,040.00 left to budget" || collapsedD.stamp) fail.push("dark left to budget " + JSON.stringify(collapsedD));
     await crop(".mode-toggle", "plan-collapsed-dark.png", 220);
     await theme("light");
 
@@ -196,7 +196,7 @@ function seed(data) {
       const font = (el) => el ? getComputedStyle(el).fontFamily : "";
       return {
         amounts, chevs, linePens,
-        penAfterName: pen && name ? pen.getBoundingClientRect().left > name.getBoundingClientRect().left + 8 : false,
+        groupPencil: !!pen,
         nameFont: font(lineName),
         addFont: font(add),
         nameColor: lineName ? getComputedStyle(lineName).color : ""
@@ -206,7 +206,7 @@ function seed(data) {
     if (!align || Math.max.apply(null, align.amounts) - Math.min.apply(null, align.amounts) > 1) fail.push("amount edges " + JSON.stringify(align && align.amounts));
     if (!align || Math.max.apply(null, align.chevs) - Math.min.apply(null, align.chevs) > 1) fail.push("chevrons shifted " + JSON.stringify(align && align.chevs));
     if (!align || align.linePens.length < 2 || Math.max.apply(null, align.linePens) - Math.min.apply(null, align.linePens) > 1) fail.push("line pencils " + JSON.stringify(align && align.linePens));
-    if (!align || !align.penAfterName) fail.push("group pencil still in front of the name");
+    if (!align || align.groupPencil) fail.push("group pencil still on the header");
     if (!align || !/serif|Iowan|Palatino|Georgia/i.test(align.nameFont + " " + align.addFont)) fail.push("line font " + JSON.stringify(align));
     if (align && align.nameColor === "rgb(46, 108, 106)") fail.push("line name still teal");
     if (!opened || opened.rot === "none") fail.push("chevron did not turn " + JSON.stringify(opened));
@@ -238,25 +238,23 @@ function seed(data) {
     await boot(oneGroup(1000, 1800));
     const over = await gap();
     console.log("over", JSON.stringify(over));
-    if (!over || over.text !== "Based on your categories, $1,800.00 left to spend" || over.stamp) fail.push("unassigned still has a stamp " + JSON.stringify(over));
-    const planOver = await ev(`((document.getElementById("budget-plan-gap") || {}).textContent || "").replace(/\\s+/g, " ").trim()`);
-    if (planOver !== "Over planned income by $800.00") fail.push("over planned income " + planOver);
+    if (!over || over.text !== "$800.00 over planned income" || over.stamp) fail.push("unassigned still has a stamp " + JSON.stringify(over));
     await crop("#budget-left-spend", "plan-over-light.png", 36);
     await theme("dark");
     const overD = await gap();
-    if (!overD || overD.text !== "Based on your categories, $1,800.00 left to spend" || overD.stamp) fail.push("dark unassigned " + JSON.stringify(overD));
+    if (!overD || overD.text !== "$800.00 over planned income" || overD.stamp) fail.push("dark unassigned " + JSON.stringify(overD));
     await crop("#budget-left-spend", "plan-over-dark.png", 36);
 
     await boot(oneGroup(500, 500));
     const full = await gap();
     console.log("full", JSON.stringify(full));
-    if (!full || full.text !== "$500.00 left to spend" || !full.stamp || full.mode !== "Planned") fail.push("full plan header " + JSON.stringify(full));
+    if (!full || full.text !== "$0.00 left to budget" || !full.stamp || full.mode !== "Planned") fail.push("full plan header " + JSON.stringify(full));
     const tight = await ev(`document.body.innerText.indexOf("left to plan") >= 0 || document.body.innerText.indexOf("over planned") >= 0`);
     if (tight) fail.push("left to plan came back");
     await crop(".mode-toggle", "plan-full-light.png", 160);
     await theme("dark");
     const fullD = await gap();
-    if (!fullD || fullD.text !== "$500.00 left to spend" || !fullD.stamp) fail.push("dark full plan header " + JSON.stringify(fullD));
+    if (!fullD || fullD.text !== "$0.00 left to budget" || !fullD.stamp) fail.push("dark full plan header " + JSON.stringify(fullD));
     await crop(".mode-toggle", "plan-full-dark.png", 160);
   } catch (e) {
     fail.push(String(e && e.stack || e));
