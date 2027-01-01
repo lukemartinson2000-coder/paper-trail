@@ -342,6 +342,24 @@ const SEED = `(() => {
         if (stats.date) fail.push("category stats showed a date " + info.id + " " + stats.text);
         if (stats.overflow || !stats.clearNav) fail.push("category stats layout " + info.id + " " + JSON.stringify(stats));
       }
+      if (info.id === "g-contrib") {
+        await sleep(1300);
+        const money = await ev(`(() => {
+          const s = document.querySelector(".wrap-slide");
+          const head = ((s.querySelector("h2") || {}).innerText || "").replace(/\\s+/g, " ").trim();
+          const text = (s.innerText || "").replace(/\\s+/g, " ");
+          const contrib = (text.match(/Contributions\\s+(\\$[\\d,]+)/) || [])[1] || "";
+          const growthM = text.match(/Market (?:growth|loss)\\s+([+−\\-]?\\$[\\d,]+)/);
+          const span = text.match(/(\\$[\\d,]+) start of year → (\\$[\\d,]+) end/);
+          const n = (t) => Number(String(t || "").replace(/[^0-9.\\-−]/g, "").replace("−", "-")) || 0;
+          const growth = growthM ? n(growthM[1]) * (/loss/.test(growthM[0]) || /−|-/.test(growthM[1]) ? -1 : 1) : 0;
+          return { head, contrib, start: span ? n(span[1]) : 0, end: span ? n(span[2]) : 0, growth, text };
+        })()`);
+        const headN = Number(String(money.head || "").replace(/[^0-9]/g, ""));
+        const contribN = Number(String(money.contrib || "").replace(/[^0-9]/g, ""));
+        if (!headN || headN !== contribN) fail.push("money headline " + money.head + " vs contributions " + money.contrib);
+        if (money.start + contribN + money.growth !== money.end) fail.push("start + contributions + growth " + JSON.stringify(money));
+      }
       if (info.id === "stamps" && (info.title.replace(/\s/g, "") !== "9" || bits.stamps !== 9 || bits.miss !== 3)) fail.push("stamps " + info.title + " " + bits.stamps + "/" + bits.miss);
       if (info.id === "close" && (!/Transactions/.test(bits.card) || /Logged/.test(bits.card))) fail.push("share wording " + bits.card.replace(/\s+/g, " "));
       const more = await ev(`!!document.querySelector('[data-act=wrap-next]')`);

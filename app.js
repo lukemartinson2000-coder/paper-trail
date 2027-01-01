@@ -11312,9 +11312,10 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       var mkt = annualReturn(end, start, adds);
       var miss = W.miss;
       var retLine = "Market return " + (mkt == null ? "—" : wrapPct(mkt));
-      if (miss.incomplete) retLine += " · may be too high";
+      if (miss.incomplete) retLine += " · estimate";
       out.push({ id: "g-contrib", kicker: "Investments · " + Y, title: "Your contributions grew your investments by " + wrapPct(start ? adds / start : 0),
         lines: [retLine],
+        adds: adds,
         miss: miss.incomplete ? miss : null,
         graph: { type: "stack", segs: [
           { label: "Contributions", amount: Math.max(0, adds), ink: "var(--plum)" },
@@ -12354,10 +12355,8 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       }
       if (sl.id === "g-contrib") {
         sl.kicker = "Money making money";
-        var adds = 0;
-        (sl.graph && sl.graph.segs || []).forEach(function (seg) { if (seg.label === "Contributions") adds = seg.amount; });
-        if (!(adds > 0) && sl.graph && sl.graph.segs && sl.graph.segs[0]) adds = sl.graph.segs[0].amount;
-        sl.count = { value: Math.round(adds), kind: "money" };
+        var adds = Math.round(Number(sl.adds) || 0);
+        sl.count = { value: adds, kind: "money" };
         sl.title = "";
         sl.sub = sl.lines && sl.lines[0] ? sl.lines[0] : "contributions";
         if (sl.miss && sl.miss.incomplete) sl.missHtml = true;
@@ -14567,12 +14566,15 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     });
     html += '<div class="row"><span>Total added</span><span class="mono">' + moneyWhole(c.forGrowth) + "</span></div></div>";
     if (c.dups.length) html += '<p class="caption">A Budget line looks like paycheck savings already counted: ' + esc(c.dups.join(", ")) + ". It is flagged and not added again.</p>";
+    html += '<label class="field">Type the total<input name="addedTotal" class="cents-input" data-dollars="1" data-whole="1" data-allow-blank="1" inputmode="numeric" autocomplete="off" type="text" value="' + esc(c.forGrowth ? formatMoney(c.forGrowth, 0) : "") + '" aria-label="Total added"></label>';
+    html += '<button type="button" class="contrib-done" data-act="added-type-total" data-id="' + esc(line.id) + '" data-year="' + year + '">Save this total</button>';
     html += '<label class="gp-check"><input type="checkbox" data-act="added-full" data-id="' + esc(line.id) + '" data-year="' + year + '"' + (c.fullTotal && !c.legacy ? " checked" : "") + "> <span>This is the full total</span></label>";
     html += '<p class="caption">Leave this off to count a typed amount as extra on top of paycheck and Budget savings.</p>';
     html += legacyAskHtml(line);
     openSheet("Added", html, "close-modal");
     var ea = document.querySelector("#modal .sheet-actions");
     if (ea) ea.innerHTML = '<button type="button" data-act="close-modal">Close</button>';
+    bindMoneyInputs(document.getElementById("modal"));
   }
   function legacyAskHtml(line) {
     if (!line || !line.addedLegacy) return "";
@@ -14588,10 +14590,13 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     var html = '<p class="caption">Fill or confirm contributions for ' + y + ".</p>";
     wrapInvestLines().forEach(function (l) {
       var c = accountYearContrib(l, y);
-      html += '<button type="button" class="nw-edit-pick" data-act="added-break" data-id="' + esc(l.id) + '" data-year="' + y + '"><span>' + esc(l.name) + '</span><span class="mono">' + moneyWhole(c.forGrowth) + "</span></button>";
+      var status = !(c.forGrowth > 0) ? "needs amount" : (c.from.trad === "setup" || c.from.roth === "setup" || c.from.hsaYou === "setup" || c.from.erMatch === "setup" ? "from paycheck" : (c.from.trad === "stubs" || c.from.hsaYou === "stubs" ? "from pay stubs" : (c.budget ? "from Budget" : (c.extra ? "typed in" : "from your accounts"))));
+      html += '<button type="button" class="contrib-row" data-act="added-break" data-id="' + esc(l.id) + '" data-year="' + y + '">' +
+        '<span class="contrib-row-main"><strong>' + esc(l.name) + '</strong><span class="caption">' + esc(status) + "</span></span>" +
+        '<span class="mono">' + moneyWhole(c.forGrowth) + '</span><span class="chev" aria-hidden="true">›</span></button>';
     });
     html += feedSuggestHtml();
-    html += '<button type="button" class="text-btn" data-act="contrib-complete" data-year="' + y + '">This is complete</button>';
+    html += '<button type="button" class="contrib-done" data-act="contrib-complete" data-year="' + y + '">This is complete</button>';
     openSheet("Contributions", html, "close-modal");
     var ea = document.querySelector("#modal .sheet-actions");
     if (ea) ea.innerHTML = '<button type="button" data-act="close-modal">Close</button>';
@@ -15953,6 +15958,10 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     }
     armSheetA11y(modal, { skipFocus: true });
     itFit();
+    var hint = document.querySelector(".ps-sheet .ps-hint");
+    if (hint && d.step === 1 && hint.textContent.trim()) {
+      try { hint.scrollIntoView({ block: "nearest", inline: "nearest" }); } catch (e) { itRevealField(hint, false); }
+    }
   }
   function gpMove(delta) {
     if (!gpDraft) return;
@@ -16340,6 +16349,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     var visible = kb ? vv.height : vv.height + (vv.offsetTop || 0);
     var room = Math.min(visible - pt - 8, phoneH - 8);
     sh.style.maxHeight = Math.max(220, Math.min(room, vv.height - 8, 640)) + "px";
+    if (sh.classList.contains("ps-sheet")) sh.style.height = sh.style.maxHeight;
   }
   if (window.visualViewport) {
     window.visualViewport.addEventListener("resize", function () { itFit(); if (itRevealEl && document.activeElement === itRevealEl) itRevealField(itRevealEl, false); });
@@ -26977,6 +26987,21 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       addedAutoCache = {}; contribCache = {};
       saveState();
       render();
+    } else if (act === "added-type-total") {
+      var tl = (state.worth.lines || []).filter(function (l) { return l.id === actEl.getAttribute("data-id"); })[0];
+      var ty = Number(actEl.getAttribute("data-year"));
+      var box = document.querySelector('#modal input[name="addedTotal"]');
+      if (tl && box) {
+        var typed = readWholeDollars(box);
+        if (!tl.additions) tl.additions = {};
+        tl.additions[ty] = typed == null ? 0 : typed;
+        tl.addedFull = tl.addedFull || {};
+        tl.addedFull[ty] = true;
+        if (tl.addedLegacy) delete tl.addedLegacy[ty];
+        addedAutoCache = {}; contribCache = {};
+        saveState();
+        openAddedBreakdown(tl.id, ty);
+      }
     } else if (act === "added-full") {
       var fl = (state.worth.lines || []).filter(function (l) { return l.id === actEl.getAttribute("data-id"); })[0];
       var fy = Number(actEl.getAttribute("data-year"));
