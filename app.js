@@ -4123,8 +4123,11 @@
   }
   function lineMoneyAddedForGrowth(line, year) {
     if (!line) return 0;
-    if (is401k(line)) return k401AcctYear(line, year).amount;
-    return lineAddition(line, year);
+    /* Use the Added and Employer match figures shown on the grid. Legacy 401k
+     * years keep typed Added on screen; routed statement totals are a different number. */
+    var added = lineAddition(line, year);
+    if (is401k(line) || isHsaLine(line)) added += lineEmployerMatch(line, year) + lineEmployerBase(line, year);
+    return roundCents(added);
   }
   function lineHasMoneyAddedData(line) {
     return lineFilledBalanceYears(line).some(function (y) {
@@ -14213,7 +14216,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       html += '<section class="empty-card worth-empty"><p><strong>Your first Net worth starts here.</strong></p><p>Add what you own and what you owe. Each one becomes a row you can fill in by year.</p></section>';
     }
     html += vehicleDupHtml(lastFilled) +
-      '<div class="sg-wrap" data-sgk="nw"><table class="sg-grid">' + sgHead("nw", yearsG, sel, "add-prior-year", canAdd, "Year-end") + "<tbody>";
+      '<div class="sg-wrap nw-grid" data-sgk="nw"><table class="sg-grid">' + sgHead("nw", yearsG, sel, "add-prior-year", canAdd, "Year-end") + "<tbody>";
     if (assets.length) {
       html += sgGroup("Assets", yearsG);
       var lastSec = -1;
@@ -14253,7 +14256,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       '<div class="sg-title"><h2>Net worth</h2>' + helpQ("Net worth = assets minus debt.") + "</div>" +
       viewSwitchHtml("nw", "simple") +
       tipCardHtml("nw-edit", "Tap an amount to edit.") +
-      '<div class="sg-wrap" data-sgk="nw"><table class="sg-grid">' + sgHead("nw", yearsG, sel, "add-prior-year", canAdd, "Year-end") + "<tbody>";
+      '<div class="sg-wrap nw-grid" data-sgk="nw"><table class="sg-grid">' + sgHead("nw", yearsG, sel, "add-prior-year", canAdd, "Year-end") + "<tbody>";
     html += sgRow("Assets", yearsG, function (y) {
       if (y === "goal") return nwGoalCell("_assets", "Assets");
       var v = worthBlank(y) ? null : worthTotals(y).assets;
@@ -14738,8 +14741,8 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     var left = inc == null || exp == null ? null : roundCents(inc - exp);
     var months = budgetMonthsInYear(y);
     var fill = months >= 12
-      ? '<div class="is-fill"><p>All 12 months of ' + y + ' are on Budget.</p><button type="button" class="primary" data-act="is-fill-expenses" data-year="' + y + '">Fill expenses from my budget</button></div>'
-      : '<div class="is-fill"><p>Fill expenses from my budget</p><p class="caption">Needs all 12 months. ' + months + ' of 12 are on Budget.</p><button type="button" disabled>Fill expenses from my budget</button></div>';
+      ? '<div class="is-fill"><p>All 12 months of ' + y + ' are on Budget.</p><button type="button" class="is-fill-btn" data-act="is-fill-expenses" data-year="' + y + '">Fill expenses from my budget</button></div>'
+      : '<div class="is-fill"><p>Fill expenses from my budget</p><p class="caption">Needs all 12 months. ' + months + ' of 12 are on Budget.</p><button type="button" class="is-fill-btn" disabled>Fill expenses from my budget</button></div>';
     var avg = isAverageGrowth(book);
     return '<div class="sg-pass">' + statsSegmentHtml("statement") +
       '<div class="sg-title"><h2>Income statement</h2></div>' +
@@ -15006,6 +15009,36 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       }, 120);
     });
   })();
+  function syncNwPin() {
+    var screen = document.getElementById("screen");
+    var pin = screen && screen.querySelector(".nw-pin");
+    if (!screen) return;
+    if (!pin) {
+      screen.style.removeProperty("--nw-pin-h");
+      screen.classList.remove("nw-pinned");
+      return;
+    }
+    screen.classList.add("nw-pinned");
+    screen.style.setProperty("--nw-pin-h", pin.offsetHeight + "px");
+    stickNwYearHead();
+    if (!screen._nwPinScroll) {
+      screen._nwPinScroll = true;
+      screen.addEventListener("scroll", stickNwYearHead, { passive: true });
+    }
+  }
+  function stickNwYearHead() {
+    var screen = document.getElementById("screen");
+    var pin = screen && screen.querySelector(".nw-pin");
+    var head = screen && screen.querySelector(".nw-grid thead");
+    if (!pin || !head) return;
+    head.style.transform = "";
+    var pinBottom = pin.getBoundingClientRect().bottom;
+    var headTop = head.getBoundingClientRect().top;
+    var shift = headTop < pinBottom ? Math.round(pinBottom - headTop) : 0;
+    head.style.transform = shift ? "translateY(" + shift + "px)" : "";
+    head.style.position = shift ? "relative" : "";
+    head.style.zIndex = shift ? "7" : "";
+  }
   function sgAfterRender() {
     if (!sgEdit) document.body.classList.remove("sg-editing");
     [].forEach.call(document.querySelectorAll("#screen .sg-wrap"), function (wrap) {
@@ -23369,7 +23402,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   }
 
   /* V37.5.14 Profile › Data: Excel, PDF report, full backup / restore (all local) ---- */
-  var APP_VERSION = "37.5.206";
+  var APP_VERSION = "37.5.207";
   /* Feedback is a plain mailto: the user's own email app sends it; nothing is tracked or sent by the app. */
   function feedbackMailto() {
     var body = "What were you doing?\n\n\nWhat happened?\n\n\nWhat did you expect?\n\n";
@@ -25050,6 +25083,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     }
     lastPaintKey = key;
     sgAfterRender();
+    syncNwPin();
     requestAnimationFrame(function () {
       var scroller = document.querySelector("#screen .annual-scroll");
       var current = scroller && scroller.querySelector("th.is-current, th .is-current");
