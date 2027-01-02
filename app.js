@@ -1085,7 +1085,11 @@
       minimumFractionDigits: digits,
       maximumFractionDigits: digits
     });
-    return value < 0 ? "-" + formatted : formatted;
+    /* Word joiner keeps the minus with the amount, so prose cannot wrap "-$300.00" after the sign. */
+    return value < 0 ? "-\u2060" + formatted : formatted;
+  }
+  function moneyKeepHtml(n, digits) {
+    return '<span class="money-keep">' + esc(formatMoney(n, digits == null ? 2 : digits)) + "</span>";
   }
 
   function percent(ratio) {
@@ -5073,21 +5077,21 @@
     var label = MONTH_NAMES[month.month - 1] + " " + month.year, nxName = MONTH_NAMES[nx.month - 1];
     var body = "", actions = '<button type="button" data-act="close-modal">Not yet</button>';
     if (w.kind === "zero") {
-      body = "Every dollar has a job. Wrap up to close " + MONTH_NAMES[month.month - 1] + " and move to " + nxName + ".";
+      body = "Every dollar has a job. Wrap up to close " + esc(MONTH_NAMES[month.month - 1]) + " and move to " + esc(nxName) + ".";
       actions += '<button class="primary" type="button" data-act="wrap-month-go">Wrap up · go to ' + esc(nxName) + "</button>";
     } else if (w.kind === "add") {
-      body = formatMoney(w.left, 2) + " is still unassigned. Park it in " + ckName + " to zero out the month, then wrap up.";
+      body = moneyKeepHtml(w.left, 2) + " is still unassigned. Park it in " + esc(ckName) + " to zero out the month, then wrap up.";
       actions += '<button class="primary" type="button" data-act="wrap-add-checking">Add ' + esc(formatMoney(w.left, 2)) + " to " + esc(ckName) + " and wrap up</button>";
     } else if (w.kind === "cover") {
       var afterCk = roundCents(w.bal + w.left);
-      body = "You assigned " + formatMoney(-w.left, 2) + " more than came in. It comes out of " + ckName + ", which will be " + formatMoney(afterCk, 2) + " after this.";
+      body = "You assigned " + moneyKeepHtml(-w.left, 2) + " more than came in. It comes out of " + esc(ckName) + ", which will be " + moneyKeepHtml(afterCk, 2) + " after this.";
       actions += '<button class="primary" type="button" data-act="wrap-cover-checking">Take ' + esc(formatMoney(-w.left, 2)) + " from " + esc(ckName) + " and wrap up</button>";
     }
     captureModalReturnScreenTop();
     var modal = document.getElementById("modal");
     modal.hidden = false;
     modal.innerHTML = '<div class="sheet wrap-month-sheet"><h3>Wrap up ' + esc(label) + "?</h3>" +
-      '<p class="empty">' + esc(body) + "</p>" +
+      '<p class="empty">' + body + "</p>" +
       '<div class="wrap-month-preview"><div class="stamp-locked" aria-label="Stamp locked until you wrap up">' +
       '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>' +
       "<span>Your stamp is waiting</span></div></div>" +
@@ -17905,7 +17909,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     openSheet(found.cat ? lineLabel(found.cat, found.line) : found.line.name,
       lineFields +
       lineSpendList(month, found.line.id) +
-      (found.line.system === "checking" ? CHECKING_LOCK_NOTE + '<p class="caption' + (checkingBalance(month) < 0 ? " rust" : "") + '">Checking balance across months: ' + esc(formatMoney(checkingBalance(month), 2)) + ".</p>"
+      (found.line.system === "checking" ? CHECKING_LOCK_NOTE + '<p class="caption' + (checkingBalance(month) < 0 ? " rust" : "") + '">Checking balance across months: ' + moneyKeepHtml(checkingBalance(month), 2) + ".</p>"
         : lineFlat ? '<p class="caption">' + esc(found.cat.name) + " has no subcategories, so this is its planned amount. Tap + under it on Budget to add one.</p>"
         : deleteBtnHtml("delete-line", "Delete " + esc(found.line.name), ' data-id="' + esc(found.line.id) + '"')) +
       '<input type="hidden" name="id" value="' + esc(found.line.id) + '">',

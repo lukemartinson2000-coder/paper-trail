@@ -621,6 +621,7 @@ button.line-name span,
   font-size: calc(15px * var(--fs-scale));
   line-height: 1.4;
 }
+.money-keep { white-space: nowrap; }
 
 .pie-legend {
   display: flex;
