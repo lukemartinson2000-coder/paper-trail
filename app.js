@@ -2965,20 +2965,27 @@
     var stubs = confirmedPayStubs().length, c = state.compensation || {};
     var payData = stubs > 0 || !!c.trueManual;
     var wrapY = wrapPreviewYear();
+    var lockedY = wrapLockedYear();
+    var offerY = wrapOfferYear();
     var row = function (attrs, title, cap, quiet) {
       return '<li><button type="button" class="ar-row' + (quiet ? " ar-quiet" : "") + '" ' + attrs + '><span class="ar-txt"><strong>' + title + '</strong><span class="caption">' + cap + '</span></span><span class="chev" aria-hidden="true">›</span></button></li>';
     };
-    /* Permanent home for the year that is ready. Before the first year, a quiet note and no deck. */
-    var wrapRow = wrapY == null
-      ? '<li><div class="ar-row ar-quiet ar-wrap-load"><span class="ar-txt"><strong>Wrapped</strong><span class="caption">Your ' + WRAP_FIRST_YEAR + ' Wrapped opens Dec 24</span></span></div></li>'
-      : row('data-act="open-wrapped"', "Wrapped", "Your " + wrapY + " recap", false);
+    /* Permanent home for the year recap. Before the Wrapped season, a quiet note and no deck.
+     * During the season but before unlock, the locked card sits under the list. */
+    var wrapRow = wrapY != null
+      ? row('data-act="open-wrapped"', "Wrapped", "Your " + wrapY + " recap", false)
+      : (lockedY != null
+        ? ""
+        : '<li><div class="ar-row ar-quiet ar-wrap-load"><span class="ar-txt"><strong>Wrapped</strong><span class="caption">Your ' + (offerY || WRAP_FIRST_YEAR) + ' Wrapped unlocks when you wrap December and finish your year-end review</span></span></div></li>');
     return statsSegmentHtml("review") +
       '<section class="ar-list-wrap"><h2 class="ar-h">' + esc(ANNUAL_REVIEW_NAME) + '</h2>' +
       '<p class="caption ar-sub">Your year in one place.</p><ul class="ar-list">' +
       row('data-act="stats-door" data-door="worth"', "Net worth", "What you own minus what you owe", false) +
       row('data-act="stats-door" data-door="statement"', "Income statement", "What came in and went out this year", false) +
       row('data-act="stats-door" data-door="paystubs"', "Pay stubs", payData ? "Your pay, deductions and true savings rate" : "Add a pay stub to see your true savings rate", !payData) +
-      wrapRow + "</ul></section>";
+      wrapRow + "</ul>" +
+      (lockedY != null ? wrapLockedCardHtml(lockedY) : "") +
+      "</section>";
   }
 
   function calendarYearPickerHtml(act, years, selected, aria, opts) {
@@ -3155,6 +3162,7 @@
       recurring: [],
       recurringPending: [],
       wrapReady: {},
+      yearEndReview: {},
       trailStarted: null
     };
   }
@@ -3537,6 +3545,7 @@
       }
       parsed.wrapCadence = "year";
       if (!parsed.wrapReady || typeof parsed.wrapReady !== "object" || Array.isArray(parsed.wrapReady)) parsed.wrapReady = {};
+      if (!parsed.yearEndReview || typeof parsed.yearEndReview !== "object" || Array.isArray(parsed.yearEndReview)) parsed.yearEndReview = {};
       var started = deriveTrailStarted(parsed);
       if (!parsed.trailStarted || !(Number(parsed.trailStarted.year) >= 2000)) {
         if (started) parsed.trailStarted = { year: started.year, month: started.month };
@@ -5150,6 +5159,7 @@
         ensureMonth(state.year, state.month);
         saveState(); render();
         maybeOfferPlanCopy(rec, toYM);
+        try { maybeWrapReadyCard(); } catch (e2) {}
         var sc2 = document.getElementById("screen");
         if (sc2) {
           sc2.classList.remove("month-roll-out");
@@ -10880,14 +10890,52 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   }
   /* First year an annual Wrapped exists. Nothing before this is offered. */
   var WRAP_FIRST_YEAR = 2026;
-  /* Wrapped for year Y is ready on Dec 24 of Y and stays available after that.
-   * Before that date the ready year is last year, or null until WRAP_FIRST_YEAR.
-   * Tests set PT_TEST_TODAY ("2026-12-24"). */
-  function wrapReadyYear() {
+  /* Wrapped for year Y is offered from Dec 24 of Y through Dec 23 of Y+1.
+   * It unlocks when December of Y is wrapped up AND the year-end review for Y is done,
+   * or on January 7 of Y+1 (local date), whichever comes first.
+   * Tests set PT_TEST_TODAY ("2027-01-02"). dashToday / appNow read that hook. */
+  function wrapOfferYear() {
     var t = dashToday(), y = t.getFullYear();
-    var ready = (t.getMonth() === 11 && t.getDate() >= 24) ? y : (y - 1);
-    if (ready < WRAP_FIRST_YEAR) return null;
-    return ready;
+    var offer = (t.getMonth() === 11 && t.getDate() >= 24) ? y : (y - 1);
+    if (offer < WRAP_FIRST_YEAR) return null;
+    return offer;
+  }
+  function wrapDecemberWrapped(year) {
+    var rec = state && state.months && state.months[ymKey(Number(year), 12)];
+    return !!(rec && rec.closedAt);
+  }
+  function wrapYearEndReviewDone(year) {
+    if (!state || !state.yearEndReview || typeof state.yearEndReview !== "object") return false;
+    return !!state.yearEndReview[String(year)];
+  }
+  function wrapJan7Fallback(year, today) {
+    var t = today || dashToday();
+    year = Number(year);
+    if (!t || !isFinite(year)) return false;
+    var y = t.getFullYear(), m = t.getMonth() + 1, d = t.getDate();
+    if (y > year + 1) return true;
+    if (y < year + 1) return false;
+    return m > 1 || d >= 7;
+  }
+  function wrapYearUnlocked(year) {
+    year = Number(year);
+    if (!isFinite(year) || year < WRAP_FIRST_YEAR) return false;
+    if (wrapDecemberWrapped(year) && wrapYearEndReviewDone(year)) return true;
+    return wrapJan7Fallback(year);
+  }
+  function wrapReadyYear() {
+    var y = wrapOfferYear();
+    if (y == null || !wrapYearUnlocked(y)) return null;
+    return y;
+  }
+  function wrapLockedYear() {
+    var y = wrapOfferYear();
+    if (y == null || wrapYearUnlocked(y)) return null;
+    return y;
+  }
+  function wrapYearEndSlidesHeld(year) {
+    year = Number(year);
+    return wrapJan7Fallback(year) && !wrapYearEndReviewDone(year);
   }
   function wrapPreviewYear() { return wrapReadyYear(); }
   function annualWrapYear() { return wrapReadyYear(); }
@@ -10896,6 +10944,53 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     year = Number(year);
     if (ready == null || !isFinite(year) || year < WRAP_FIRST_YEAR || year > ready) return null;
     return year;
+  }
+  function wrapLockedNextStep(year) {
+    return wrapDecemberWrapped(year) ? "review" : "december";
+  }
+  function wrapLockedCardHtml(year) {
+    year = Number(year);
+    var step = wrapLockedNextStep(year);
+    var act = step === "review" ? "wrap-lock-review" : "wrap-lock-december";
+    var label = step === "review" ? "Start year-end review" : "Wrap December";
+    return '<section class="wrap-lock-card" id="wrap-lock-card" role="status">' +
+      '<p class="kicker">Wrapped</p>' +
+      '<p class="wrap-lock-copy">Your ' + year + " Wrapped unlocks when you wrap December and finish your year-end review</p>" +
+      '<p class="caption wrap-lock-when">or on Jan 7, whichever comes first</p>' +
+      '<button type="button" class="primary wrap-lock-go" data-act="' + act + '" data-year="' + year + '">' + label + "</button></section>";
+  }
+  function markYearEndReviewDone(year) {
+    year = Number(year);
+    if (!isFinite(year)) return;
+    if (!state.yearEndReview || typeof state.yearEndReview !== "object" || Array.isArray(state.yearEndReview)) state.yearEndReview = {};
+    state.yearEndReview[String(year)] = true;
+    try { saveState(); } catch (e) {}
+  }
+  function openYearEndReview(year) {
+    year = Number(year) || wrapOfferYear();
+    if (year == null) return;
+    var modal = document.getElementById("modal");
+    modal.hidden = false;
+    modal.classList.remove("wrap-ready-open", "wrap-open");
+    modal.innerHTML = '<div class="sheet year-end-review-sheet" role="dialog" aria-label="Year-end review">' +
+      '<div class="sheet-top"><h3>Year-end review</h3><button type="button" class="sheet-x" data-act="close-modal" aria-label="Close">✕</button></div>' +
+      '<p class="caption" id="year-end-review-copy">Look over your ' + year + " numbers, especially what you own and what you owe. When that looks right, finish the review.</p>" +
+      '<div class="acct-actions"><button class="primary" type="button" data-act="year-end-review-worth" data-year="' + year + '">Open Net worth</button>' +
+      '<button class="text-btn" type="button" data-act="year-end-review-done" data-year="' + year + '">I\'ve finished my year-end review</button></div></div>';
+    armSheetA11y(modal);
+  }
+  function goWrapDecember(year) {
+    year = Number(year) || wrapOfferYear();
+    if (year == null) return;
+    closeModal();
+    state.tab = "budget";
+    state.year = year;
+    state.month = 12;
+    ensureMonth(year, 12);
+    saveState();
+    render();
+    var rec = monthRecord();
+    if (rec && !rec.closedAt) openWrapMonth();
   }
   /* January 1 through today while year Y is still in progress, including December month-to-date.
    * After the year ends, the window is the full year. Recomputed from state on every open. */
@@ -10937,6 +11032,8 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   }
   function wrapReadyBannerHtml() {
     if (!state || state.tab !== "budget") return "";
+    var locked = wrapLockedYear();
+    if (locked != null) return wrapLockedCardHtml(locked);
     var y = wrapReadyYear();
     if (y == null || wrapBannerHideYear === y) return "";
     /* Viewing Wrapped does not hide this banner. The year recap stays openable for the whole Wrapped window. */
@@ -10980,6 +11077,8 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   }
   function wrapEntryHtml() {
     state.wrapCadence = "year";
+    var locked = wrapLockedYear();
+    if (locked != null) return wrapLockedCardHtml(locked);
     var Y = annualWrapYear();
     /* Quarterly check-in is the door under Vault, so this card is only the year recap. */
     if (Y == null) return "";
@@ -11298,6 +11397,13 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     var out = [];
     var hasY = years.indexOf(Y) >= 0;
     var priorHas = years.indexOf(P) >= 0 && ((state.worth.lines || []).some(function (l) { return !nwLeftOut(l) && lineAmount(l, P) !== 0; }));
+    if (wrapYearEndSlidesHeld(Y)) {
+      out.push({ id: "g-networth-hold", kicker: "Net worth · " + Y, title: "Finish your year-end review to see this",
+        lines: ["Year-end balances go here after that review."], tidy: true });
+      out.push({ id: "g-contrib-hold", kicker: "Investments · " + Y, title: "Finish your year-end review to see this",
+        lines: ["Contributions and growth wait until that review is done."], tidy: true });
+      return out;
+    }
     if (hasY && priorHas) {
       var s = worthTotals(P).equity, e = worthTotals(Y).equity, d = e - s;
       out.push({ id: "g-networth", kicker: "Net worth · " + Y, title: "Your net worth changed by " + wrapSigned(d) + " this year",
@@ -12457,6 +12563,12 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       stampGrid: stampGrid,
       help: "A month earns the Trail Set stamp after wrap-up, when planned income is above zero and every dollar is assigned, so $0 is left to budget. Same stamp as on Budget. " + stampGrid.earned + " of " + stampGrid.total + " months in " + year + "." });
     wrapGraphSlides(month).forEach(function (sl) {
+      if (sl.id === "g-networth-hold" || sl.id === "g-contrib-hold") {
+        sl.tidy = true; sl.keepKicker = true;
+        sl.sub = (sl.lines && sl.lines[0]) || "Finish your year-end review to see this";
+        slides.push(sl);
+        return;
+      }
       if (sl.id !== "g-networth" && sl.id !== "g-networth-empty" && sl.id !== "g-contrib") return;
       sl.tidy = true; sl.keepKicker = true;
       if (sl.id === "g-networth" && sl.graph) {
@@ -12482,8 +12594,14 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       }
       slides.push(sl);
     });
-    var cmp = compareWrapSlides(month).filter(function (sl) { return sl.id === "cmp-nw"; })[0];
-    if (cmp) { cmp.keepKicker = true; slides.push(cmp); }
+    if (wrapYearEndSlidesHeld(year)) {
+      slides.push({ id: "cmp-nw-hold", tidy: true, keepKicker: true, kicker: "You vs the median American",
+        title: "Finish your year-end review to see this",
+        sub: "This comparison needs your year-end numbers." });
+    } else {
+      var cmp = compareWrapSlides(month).filter(function (sl) { return sl.id === "cmp-nw"; })[0];
+      if (cmp) { cmp.keepKicker = true; slides.push(cmp); }
+    }
     var life = lifetimeWrapSlide(year);
     if (life) slides.push(life);
     var topCat = cats[0] ? cats[0].name : (facts.categoryName || "—");
@@ -12573,7 +12691,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     opts = opts || {};
     var y = wrapYearOpenable(month && month.year != null ? month.year : wrapReadyYear());
     if (y == null) return;
-    if (!opts.skipWorthPrompt && wrapWorthSkipYear !== y && wrapYearWorthBlank(y)) {
+    if (!opts.skipWorthPrompt && wrapWorthSkipYear !== y && wrapYearWorthBlank(y) && !wrapYearEndSlidesHeld(y)) {
       openWrapWorthPrompt(y, month);
       return;
     }
@@ -14512,12 +14630,15 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     return lines.map(function (l, i) { var k = nwAssetRank(l); return { l: l, s: k.sec, r: k.r, i: i }; })
       .sort(function (a, b) { return a.s - b.s || a.r - b.r || a.i - b.i; }).map(function (x) { return x.l; });
   }
-  /* Current calendar year stays off the Net worth grid until Wrapped opens for that year (Dec 24). */
+  /* Current calendar year stays off the Net worth grid until the year-end review window (Dec 20)
+   * or the Wrapped season (Dec 24), so year-end balances can be filled before Wrapped unlocks. */
   function worthGridShowsYear(y) {
     var cy = currentYearMonth().year;
     y = Number(y);
     if (y !== cy) return true;
-    return wrapReadyYear() === cy;
+    if (wrapOfferYear() === cy) return true;
+    var t = dashToday();
+    return t.getFullYear() === cy && t.getMonth() === 11 && t.getDate() >= 20;
   }
   function renderWorthGrid(years) {
     var cy = currentYearMonth().year;
@@ -16690,10 +16811,15 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     return renderIncomeGrid(book, years);
   }
 
+  function yearEndReviewBarHtml() {
+    var y = wrapOfferYear();
+    if (y == null || wrapYearEndReviewDone(y) || wrapYearUnlocked(y)) return "";
+    return '<p class="year-end-review-bar"><button type="button" class="text-btn" data-act="year-end-review-done" data-year="' + y + '">I\'ve finished my year-end review</button></p>';
+  }
   function renderWorth() {
-    if (state.nwAccountId) return renderNwAccountScreen(state.nwAccountId);
+    if (state.nwAccountId) return yearEndReviewBarHtml() + renderNwAccountScreen(state.nwAccountId);
     var years = state.worth.years.slice().sort(function (a, b) { return a - b; });
-    if (years.length) return renderWorthGrid(years);
+    if (years.length) return yearEndReviewBarHtml() + renderWorthGrid(years);
     if (state.worthDetails) return renderWorthDetails(years);
     var shell = statsSegmentHtml("worth");
     if (!years.length) {
@@ -23803,7 +23929,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   }
 
   /* V37.5.14 Profile › Data: Excel, PDF report, full backup / restore (all local) ---- */
-  var APP_VERSION = "37.5.211";
+  var APP_VERSION = "37.5.212";
   /* Feedback is a plain mailto: the user's own email app sends it; nothing is tracked or sent by the app. */
   function feedbackMailto() {
     var body = "What were you doing?\n\n\nWhat happened?\n\n\nWhat did you expect?\n\n";
@@ -27333,6 +27459,25 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       markWrapCardSeen(wrapReadyYear());
       closeModal();
       render();
+    } else if (act === "wrap-lock-december") {
+      goWrapDecember(Number(actEl.getAttribute("data-year")) || wrapLockedYear());
+    } else if (act === "wrap-lock-review") {
+      openYearEndReview(Number(actEl.getAttribute("data-year")) || wrapLockedYear());
+    } else if (act === "year-end-review-worth") {
+      var reviewY = Number(actEl.getAttribute("data-year")) || wrapOfferYear();
+      closeModal();
+      state.tab = "stats";
+      state.statsDoor = "worth";
+      state.worthDetails = true;
+      if (reviewY) state.worthYear = reviewY;
+      saveState();
+      render();
+    } else if (act === "year-end-review-done") {
+      var doneY = Number(actEl.getAttribute("data-year")) || wrapOfferYear();
+      markYearEndReviewDone(doneY);
+      closeModal();
+      render();
+      try { maybeWrapReadyCard(); } catch (e3) {}
     } else if (act === "wrap-nw-fill") {
       var fillY = Number(actEl.getAttribute("data-year")) || wrapReadyYear();
       wrapWorthSkipYear = 0;
@@ -29823,6 +29968,23 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       return line ? accountYearContrib(line, year) : null;
     },
     wrapYearContrib: function (year) { return wrapYearContrib(year); },
+    wrapUnlockState: function (year) {
+      var offer = wrapOfferYear();
+      var y = year != null ? Number(year) : offer;
+      return {
+        today: dashIso(dashToday()),
+        offerYear: offer,
+        readyYear: wrapReadyYear(),
+        lockedYear: wrapLockedYear(),
+        year: y,
+        decemberWrapped: y != null ? wrapDecemberWrapped(y) : false,
+        yearEndReviewDone: y != null ? wrapYearEndReviewDone(y) : false,
+        jan7Fallback: y != null ? wrapJan7Fallback(y) : false,
+        unlocked: y != null ? wrapYearUnlocked(y) : false,
+        yearEndSlidesHeld: y != null ? wrapYearEndSlidesHeld(y) : false,
+        nextStep: y != null ? wrapLockedNextStep(y) : null
+      };
+    },
     yearPayrollParts: function (year) { return yearPayrollParts(year); },
     savingsReconcile: function () {
       var c = currentYearMonth(), mr = monthSavingsRates(ensureMonth(c.year, c.month)), d = dashMonthlySavings(), ytd = ytdSavingsRate(c.year, c.month);

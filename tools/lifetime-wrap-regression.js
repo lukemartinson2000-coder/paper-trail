@@ -41,8 +41,11 @@ const state = {
     "2024-6": month(2024, 6, "ed-import", 99999, 8000),
     "2025-6": month(2025, 6, "ed-import", 50000, 4000),
     "2026-6": month(2026, 6, "", 12000, 1000),
-    "2027-6": month(2027, 6, "", 6000, 2500)
+    "2026-12": { year: 2026, month: 12, closedAt: "2026-12-28T12:00:00.000Z", incomes: [], categories: [{ id: "food26", name: "Food", sortOrder: 0, lines: [{ id: "g26", name: "Groceries", assigned: 1, sortOrder: 0 }] }], transactions: [] },
+    "2027-6": month(2027, 6, "", 6000, 2500),
+    "2027-12": { year: 2027, month: 12, closedAt: "2027-12-28T12:00:00.000Z", incomes: [], categories: [{ id: "food27", name: "Food", sortOrder: 0, lines: [{ id: "g27", name: "Groceries", assigned: 1, sortOrder: 0 }] }], transactions: [] }
   },
+  yearEndReview: { "2026": true, "2027": true },
   annualStatement: { years: { "2024": { salary: 200000 }, "2027": { salary: 50000 } } },
   worth: {
     years: [2024, 2025, 2026, 2027],

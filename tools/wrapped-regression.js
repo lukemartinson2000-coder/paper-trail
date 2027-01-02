@@ -53,7 +53,7 @@ for (let m = 1; m <= 12; m++) {
   const everyday = m <= 9 ? 3000 - (food + 150 + fun + 40 + 30 + saved + giftAssigned) : 0;
   months["2026-" + m] = {
     year: 2026, month: m,
-    closedAt: m <= 9 ? iso(2026, m, 28) + "T12:00:00.000Z" : undefined,
+    closedAt: m <= 9 || m === 12 ? iso(2026, m, 28) + "T12:00:00.000Z" : undefined,
     incomes: [{ id: "pay", name: "Paycheck 1", amount: 3000, date: iso(2026, m, 1) }],
     categories: [
       { id: "food", name: "Food", sortOrder: 0, lines: [{ id: "groc", name: "Groceries", assigned: food, sortOrder: 0 }] },
@@ -79,7 +79,8 @@ const state = {
   worth: {
     years: [2025, 2026], notes: {}, income: {},
     lines: [{ id: "brok", name: "Brokerage", kind: "asset", group: "taxable", amounts: { 2025: 20000, 2026: 25000 }, additions: { 2026: 3000 } }]
-  }
+  },
+  yearEndReview: { "2026": true }
 };
 const SEED = `(() => {
   const orig = window.fetch;
@@ -182,7 +183,7 @@ const SEED = `(() => {
       };
     })()`);
     if (!dec6Review || dec6Review.door || dec6Review.deck || dec6Review.card || dec6Review.banner) fail.push("Dec 6 review still offers a deck " + JSON.stringify(dec6Review));
-    if (!dec6Review || /2025/.test(dec6Review.list) || !/Your 2026 Wrapped opens Dec 24/.test(dec6Review.list)) fail.push("Dec 6 review row " + (dec6Review && dec6Review.list));
+    if (!dec6Review || /2025/.test(dec6Review.list) || !/Your 2026 Wrapped unlocks when you wrap December and finish your year-end review/.test(dec6Review.list)) fail.push("Dec 6 review row " + (dec6Review && dec6Review.list));
     await shotFile(path.join(SHOTS, "wrap-v183-review-dec6.png"));
     await ev(`(() => {
       sessionStorage.setItem("pt-wrap-keep", "1");
@@ -484,7 +485,19 @@ const SEED = `(() => {
       banner: ((document.querySelector(".wrap-ready-banner") || {}).innerText || "").replace(/\\s+/g, " ").trim()
     }))()`);
     if (!june || !/Your 2026 recap/.test(june.row) || /2025|2027/.test(june.list + june.card + june.banner)) fail.push("2027-06-01 " + JSON.stringify(june));
-    await reopen("2027-12-24");
+    await ev(`(() => {
+      sessionStorage.setItem("pt-wrap-keep", "1");
+      sessionStorage.setItem("pt-wrap-today", "2027-12-24");
+      const key = "PaperTrail.preview.v6";
+      const book = JSON.parse(localStorage.getItem(key));
+      book.months["2027-12"] = { year: 2027, month: 12, closedAt: "2027-12-28T12:00:00.000Z", incomes: [{ id: "pay", name: "Paycheck 1", amount: 3000, date: "2027-12-01" }], categories: [], transactions: [] };
+      book.yearEndReview = Object.assign({}, book.yearEndReview || {}, { "2027": true });
+      localStorage.setItem(key, JSON.stringify(book));
+      return true;
+    })()`);
+    await send("Page.navigate", { url: BASE });
+    for (let i = 0; i < 40; i++) { if (await ev("!!document.querySelector('.tab')")) break; await sleep(150); }
+    await sleep(1600);
     const dec27 = await ev(`((document.querySelector(".wrap-ready") || {}).innerText || "").replace(/\\s+/g, " ").trim()`);
     if (!/Your 2027 is ready/.test(dec27) || /2025/.test(dec27)) fail.push("2027-12-24 card " + dec27);
   } catch (e) {
