@@ -15460,7 +15460,13 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     }
     var inner = fl.firstChild;
     inner.style.width = wrap.clientWidth + "px";
+    var headH = Math.ceil(theadHeight(wrap));
+    if (headH) fl.style.setProperty("--sg-head-h", headH + "px");
     sgFloatSync(wrap);
+  }
+  function theadHeight(wrap) {
+    var head = wrap.querySelector("thead");
+    return head ? head.getBoundingClientRect().height : 44;
   }
   function sgFloatSync(wrap) {
     var fl = wrap.previousElementSibling;
@@ -23675,7 +23681,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   }
 
   /* V37.5.14 Profile › Data: Excel, PDF report, full backup / restore (all local) ---- */
-  var APP_VERSION = "37.5.209";
+  var APP_VERSION = "37.5.210";
   /* Feedback is a plain mailto: the user's own email app sends it; nothing is tracked or sent by the app. */
   function feedbackMailto() {
     var body = "What were you doing?\n\n\nWhat happened?\n\n\nWhat did you expect?\n\n";

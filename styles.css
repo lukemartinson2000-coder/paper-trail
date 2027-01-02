@@ -4891,8 +4891,8 @@ body.no-banner .phone { margin-top: 0; }
 .sg-grid{border-collapse:separate;border-spacing:0;font-size:calc(14px * var(--fs-scale));min-width:100%}
 .sg-grid th,.sg-grid td{padding:0 8px;height:44px;white-space:nowrap;border-bottom:1px solid rgba(127,127,127,.14);font-weight:400}
 .sg-grid .sg-name{position:sticky;left:0;z-index:2;background-color:var(--paper);background-clip:border-box;text-align:left;min-width:124px;max-width:124px;overflow:hidden;text-overflow:ellipsis;padding-left:16px;font-family:var(--serif);font-size:calc(13.5px * var(--fs-scale));color:var(--ink);box-shadow:1px 0 0 var(--paper),6px 0 8px -8px rgba(0,0,0,.28)}
-.sg-grid thead th{position:sticky;top:0;background-color:var(--paper);font:600 calc(13px * var(--fs-scale)) var(--serif);color:var(--muted);text-align:right;z-index:1}
-.sg-grid thead th.sg-name{z-index:3;color:var(--muted)}
+.sg-grid thead th{position:sticky;top:0;background-color:var(--paper);font:600 calc(13px * var(--fs-scale)) var(--serif);color:var(--muted);text-align:right;z-index:4}
+.sg-grid thead th.sg-name{z-index:5;color:var(--muted)}
 .sg-grid thead th small{display:block;font:500 calc(10px * var(--fs-scale)) var(--serif);color:var(--muted)}
 .sg-grid thead th.on{color:var(--ink)}
 .sg-grid th.sg-add,.sg-grid td.sg-add{min-width:50px;text-align:center;padding:0 4px}
@@ -4948,10 +4948,10 @@ body.no-banner .phone { margin-top: 0; }
 .goal-src-field > span{display:flex;align-items:center;gap:6px}
 .goal-suggest{margin-top:4px}
 /* Frozen year header for statement grids */
-.sg-float{position:sticky;top:-8px;height:0;z-index:8;margin:0 -16px}
+.sg-float{position:sticky;top:-8px;height:0;z-index:14;margin:0 -16px}
 .sg-float-in{position:absolute;left:0;top:0;overflow:hidden;visibility:hidden;pointer-events:none;background-color:var(--paper);border-bottom:1px solid var(--rule);box-shadow:0 6px 10px -8px rgba(0,0,0,.35)}
 .sg-float.on .sg-float-in{visibility:visible;pointer-events:auto}
-.sg-float thead th,.sg-float .sg-name{background-color:var(--paper)}
+.sg-float thead,.sg-float tr,.sg-float th,.sg-float .sg-name{background-color:var(--paper)}
 .sg-float table{border-collapse:separate;border-spacing:0;table-layout:fixed}
 /* #screen has no side padding here, so the grid, its frozen header and edit bar sit flush (were 16px off the left edge) */
 .sg-wrap{margin-left:0;margin-right:0}
@@ -5042,9 +5042,9 @@ body.night .sg-goal-tap .sg-goal-input { color: var(--gold); border-color: var(-
 .sg-goal-tap.empty { font-style: normal; font-size: calc(13px * var(--fs-scale)); }
 .sg-grid td .sg-goal-tap { margin-right: 0 !important; margin-left: auto; }
 /* Goal column right of the newest year. */
-.sg-grid td.sg-goalcol, .sg-grid th.sg-goalcol { padding: 0 16px 0 10px !important; color: var(--plum); font-style: italic; border-left: 1px dashed color-mix(in srgb, var(--plum) 40%, transparent); background-color: var(--paper); background-image: linear-gradient(color-mix(in srgb, var(--plum) 8%, transparent), color-mix(in srgb, var(--plum) 8%, transparent)); }
+.sg-grid td.sg-goalcol, .sg-grid th.sg-goalcol { padding: 0 16px 0 10px !important; color: var(--plum); font-style: italic; border-left: 1px dashed color-mix(in srgb, var(--plum) 40%, transparent); background-color: color-mix(in srgb, var(--plum) 8%, var(--paper)); background-image: none; }
 .sg-grid th.sg-goalh { font-weight: 600; text-align: right; white-space: nowrap; }
-body.night .sg-grid td.sg-goalcol, body.night .sg-grid th.sg-goalcol { color: var(--gold); border-left-color: color-mix(in srgb, var(--gold) 40%, transparent); background-color: var(--paper); background-image: linear-gradient(color-mix(in srgb, var(--gold) 10%, transparent), color-mix(in srgb, var(--gold) 10%, transparent)); }
+body.night .sg-grid td.sg-goalcol, body.night .sg-grid th.sg-goalcol { color: var(--gold); border-left-color: color-mix(in srgb, var(--gold) 40%, transparent); background-color: color-mix(in srgb, var(--gold) 10%, var(--paper)); background-image: none; }
 .sg-grid td.sg-goalcol.sg-goal-tap { cursor: pointer; text-align: right; font-family: var(--mono); font-size: calc(13px * var(--fs-scale)); min-width: 76px; }
 .sg-grid td.sg-goalcol.empty { opacity: 1; font-style: normal; }
 .sg-grid td.sg-goalcol.empty { color: color-mix(in srgb, var(--plum) 45%, transparent); }
@@ -6616,7 +6616,7 @@ body.night .ed-pad .ed-done { color: rgb(18, 19, 21); }
 .nw-pin { position: sticky; top: 0; z-index: 12; background: var(--paper); padding: 8px 16px; border-bottom: 1px solid var(--rule); box-shadow: 0 -10px 0 var(--paper), 0 8px 0 var(--paper); }
 .screen.nw-pinned .sg-wrap.nw-grid .sg-grid thead th { background-color: var(--paper); }
 .screen.nw-pinned .sg-wrap.nw-grid .sg-grid thead { background-color: var(--paper); }
-.screen.nw-pinned .sg-float { top: var(--nw-pin-h, 0px); z-index: 11; }
+.screen.nw-pinned .sg-float { top: var(--nw-pin-h, 0px); z-index: 14; }
 .nw-pin-row { display: flex; justify-content: space-between; gap: 8px; font: 500 calc(13px * var(--fs-scale)) var(--ui); }
 .nw-pin-row strong { font-variant-numeric: tabular-nums; }
 .goal-avg { display: block; margin-top: 2px; font: 500 calc(11px * var(--fs-scale)) var(--ui); color: var(--muted); }
@@ -6716,13 +6716,21 @@ body.night .ps-unit button.on { color: rgb(12, 20, 17); }
 .legacy-ask { margin: 8px 16px; padding: 10px 12px; border: 1px solid var(--rule); border-radius: 12px; background: var(--card); }
 .acct-type-pick { margin: 8px 0 12px; }
 
-/* v37.5.209 sticky year headers, solid name column, Feeds account picker */
+/* v37.5.210 sticky year headers stay opaque on iPhone/WebKit.
+ * The frozen header is a clone. WebKit does not paint a solid layer for sticky
+ * table cells inside a zero-height sticky strip, so rows showed through the year
+ * labels. Give the strip a real height while it is stuck, and paint every header
+ * cell with the page surface. */
+.sg-grid tbody .sg-name { z-index: 2; }
 .sg-grid .sg-name,
 .sg-grid thead th,
-.sg-float thead th,
+.sg-float thead,
+.sg-float tr,
+.sg-float th,
 .sg-float .sg-name {
   background-color: var(--paper);
   background-clip: border-box;
+  opacity: 1;
 }
 .sg-grid .sg-name {
   overflow: hidden;
@@ -6741,19 +6749,65 @@ body.night .ps-unit button.on { color: rgb(12, 20, 17); }
 .sg-grid thead th.sg-goalcol,
 .sg-float thead th.sg-goalcol,
 .sg-grid td.sg-goalcol {
-  background-color: var(--paper);
-  background-image: linear-gradient(color-mix(in srgb, var(--plum) 8%, transparent), color-mix(in srgb, var(--plum) 8%, transparent));
+  background-color: color-mix(in srgb, var(--plum) 8%, var(--paper));
+  background-image: none;
 }
 body.night .sg-grid thead th.sg-goalcol,
 body.night .sg-float thead th.sg-goalcol,
 body.night .sg-grid td.sg-goalcol {
-  background-color: var(--paper);
-  background-image: linear-gradient(color-mix(in srgb, var(--gold) 10%, transparent), color-mix(in srgb, var(--gold) 10%, transparent));
+  background-color: color-mix(in srgb, var(--gold) 10%, var(--paper));
+  background-image: none;
+}
+.sg-float.on {
+  isolation: isolate;
+  -webkit-transform: translateZ(0);
+  transform: translateZ(0);
 }
 .sg-float.on .sg-float-in {
+  height: var(--sg-head-h, 44px);
   background-color: var(--paper);
   border-bottom: 1px solid var(--rule);
   box-shadow: 0 4px 8px -6px var(--shadow);
+  -webkit-transform: translateZ(0);
+  transform: translateZ(0);
+}
+.sg-float.on thead th {
+  position: relative;
+  top: auto;
+  z-index: 2;
+  background-color: var(--paper);
+}
+.sg-float.on thead th.sg-name {
+  position: sticky;
+  left: 0;
+  z-index: 4;
+  background-color: var(--paper);
+}
+.sg-float.on thead th.sg-goalcol {
+  background-color: color-mix(in srgb, var(--plum) 8%, var(--paper));
+}
+body.night .sg-float.on thead th.sg-goalcol {
+  background-color: color-mix(in srgb, var(--gold) 10%, var(--paper));
+}
+body.season-jan .sg-float.on .sg-float-in,
+body.season-jan .sg-float.on thead th,
+body.season-jan .sg-grid thead th,
+body.season-jan .sg-grid .sg-name,
+body.season-jan .nw-pin {
+  background-color: rgb(228, 236, 243);
+}
+body.night .sg-float.on .sg-float-in,
+body.night .sg-float.on thead th,
+body.night .sg-grid thead th,
+body.night .sg-grid .sg-name,
+body.night .nw-pin {
+  background-color: rgb(14, 18, 22);
+}
+body:not(.night):not(.season-jan) .sg-float.on .sg-float-in,
+body:not(.night):not(.season-jan) .sg-float.on thead th,
+body:not(.night):not(.season-jan) .sg-grid thead th,
+body:not(.night):not(.season-jan) .sg-grid .sg-name {
+  background-color: rgb(236, 240, 239);
 }
 .feeds-pick-btn {
   display: block;
