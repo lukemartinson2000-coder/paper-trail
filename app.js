@@ -1085,7 +1085,11 @@
       minimumFractionDigits: digits,
       maximumFractionDigits: digits
     });
-    return value < 0 ? "-" + formatted : formatted;
+    /* Word joiner keeps the minus with the amount, so prose cannot wrap "-$300.00" after the sign. */
+    return value < 0 ? "-\u2060" + formatted : formatted;
+  }
+  function moneyKeepHtml(n, digits) {
+    return '<span class="money-keep">' + esc(formatMoney(n, digits == null ? 2 : digits)) + "</span>";
   }
 
   function percent(ratio) {
@@ -4412,6 +4416,8 @@
     var v = state && state[key];
     return v === "simple" || v === "deep" ? v : "detailed";
   }
+  /* Deep Net worth expanders stay in memory while the app is open. They are not saved or synced. */
+  var nwDeepOpen = {};
   function budgetMonthsInYear(year) {
     var n = 0;
     for (var m = 1; m <= 12; m++) {
@@ -4906,7 +4912,8 @@
       });
       years.sort(function (a, b) { return b - a; });
       cells = years.map(function (y) {
-        return '<p class="stamp-year">' + y + '</p><div class="stamp-grid">' + byYear[y].map(function (rec) {
+        var n = byYear[y].length;
+        return '<div class="stamp-year-head"><span class="stamp-year-num">' + y + '</span><span class="stamp-year-count">' + n + " of 12 stamps" + '</span></div><div class="stamp-grid">' + byYear[y].map(function (rec) {
           return '<figure class="stamp-cell"><div class="stamp" aria-hidden="true">' + stampMark(rec.month) + "</div>" +
             "<figcaption>" + esc(MONTH_NAMES[rec.month - 1]) + "</figcaption></figure>";
         }).join("") + "</div>";
@@ -4920,10 +4927,15 @@
       cells + "</div>";
     armSheetA11y(modal);
   }
-  /* The TRAIL SET stamp shows as soon as every dollar is assigned (income > 0 and $0 left).
-   * Wrap-up is separate. If money is unassigned again, the stamp goes away. */
+  /* The TRAIL SET stamp is earned only after wrap-up, and only while every dollar still has a job
+   * (income > 0 and $0 left). Months already closed with $0 left keep the stamp. */
   function monthStampEarned(month, totals) {
-    return !!(month && totals && totals.stamped);
+    return !!(month && month.closedAt && totals && totals.stamped);
+  }
+  function stampLockedHtml() {
+    return '<div class="stamp-locked stamp-locked-preview" aria-label="Stamp locked until you wrap up">' +
+      '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>' +
+      "<span>TRAIL SET</span></div>";
   }
   function monthIsFuture(month) {
     var now = appNow();
@@ -4956,7 +4968,7 @@
     if (month.closedAt) {
       var d = new Date(month.closedAt);
       return '<p class="wrap-month-note">Wrapped up ' + esc(d.toLocaleDateString("en-US", { month: "short", day: "numeric" })) +
-        (totals.stamped ? "" : " · stamp hidden until every dollar has a job again") +
+        (monthStampEarned(month, totals) ? "" : " · stamp hidden until every dollar has a job again") +
         ' · <button type="button" class="link-btn" data-act="unwrap-month">Undo wrap-up</button></p>';
     }
     var carry = wrapWindowOpen(month) && totals.income > 0 ? null : carryWrapMonth(month);
@@ -5055,36 +5067,37 @@
   }
   function wrapPlan(month) {
     var t = sums(month), left = roundCents(t.leftover), bal = checkingBalance(month);
-    return { totals: t, left: left, bal: bal, kind: !(t.income > 0) ? "none" : left === 0 ? "zero" : left > 0 ? "add" : (bal >= -left ? "cover" : "short") };
+    /* Over-assigned months always take the shortfall from Checking, even if that balance goes below $0. */
+    return { totals: t, left: left, bal: bal, kind: !(t.income > 0) ? "none" : left === 0 ? "zero" : left > 0 ? "add" : "cover" };
   }
   function openWrapMonth() {
     var month = monthRecord(), nx = offsetMonth(month.year, month.month, 1);
     ensureCheckingEnvelope(month);
     var w = wrapPlan(month), ck = checkingLine(month), ckName = ck && ck.line ? ck.line.name || "Checking" : "Checking";
     var label = MONTH_NAMES[month.month - 1] + " " + month.year, nxName = MONTH_NAMES[nx.month - 1];
-    var body = "", actions = '<button type="button" data-act="close-modal">Not yet</button>';
+    var body = "", note = "", actions = '<button type="button" data-act="close-modal">Not yet</button>';
     if (w.kind === "zero") {
-      body = "Every dollar has a job. Wrap up to close " + MONTH_NAMES[month.month - 1] + " and move to " + nxName + ".";
+      body = "Every dollar has a job. Wrap up to close " + esc(MONTH_NAMES[month.month - 1]) + " and move to " + esc(nxName) + ".";
       actions += '<button class="primary" type="button" data-act="wrap-month-go">Wrap up · go to ' + esc(nxName) + "</button>";
     } else if (w.kind === "add") {
-      body = formatMoney(w.left, 2) + " is still unassigned. Park it in " + ckName + " to zero out the month, then wrap up.";
+      body = moneyKeepHtml(w.left, 2) + " is still unassigned. Park it in " + esc(ckName) + " to zero out the month, then wrap up.";
       actions += '<button class="primary" type="button" data-act="wrap-add-checking">Add ' + esc(formatMoney(w.left, 2)) + " to " + esc(ckName) + " and wrap up</button>";
     } else if (w.kind === "cover") {
-      body = "You assigned " + formatMoney(-w.left, 2) + " more than came in. " + ckName + " has " + formatMoney(w.bal, 2) + ", enough to cover it.";
-      actions += '<button class="primary" type="button" data-act="wrap-cover-checking">Cover ' + esc(formatMoney(-w.left, 2)) + " from " + esc(ckName) + " and wrap up</button>";
-    } else {
-      body = "You assigned " + formatMoney(-w.left, 2) + " more than came in, and " + ckName + " only has " + formatMoney(Math.max(0, w.bal), 2) +
-        ". Trim an envelope by " + formatMoney(-w.left - Math.max(0, w.bal), 2) + " or more to unlock the stamp.";
+      var afterCk = roundCents(w.bal + w.left);
+      body = "You assigned " + moneyKeepHtml(-w.left, 2) + " more than came in.";
+      note = "*Wrapping takes " + moneyKeepHtml(-w.left, 2) + " from your " + esc(ckName) + " balance on the budget, leaving it at " + moneyKeepHtml(afterCk, 2) + ".";
+      actions += '<button class="primary" type="button" data-act="wrap-cover-checking">Wrap up*</button>';
     }
     captureModalReturnScreenTop();
     var modal = document.getElementById("modal");
     modal.hidden = false;
     modal.innerHTML = '<div class="sheet wrap-month-sheet"><h3>Wrap up ' + esc(label) + "?</h3>" +
-      '<p class="empty">' + esc(body) + "</p>" +
+      '<p class="empty">' + body + "</p>" +
       '<div class="wrap-month-preview"><div class="stamp-locked" aria-label="Stamp locked until you wrap up">' +
       '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>' +
-      "<span>" + (w.kind === "short" ? "Stamp locked" : "Your stamp is waiting") + "</span></div></div>" +
-      '<div class="sheet-actions wrap-actions">' + actions + "</div></div>";
+      "<span>Your stamp is waiting</span></div></div>" +
+      '<div class="sheet-actions wrap-actions">' + actions + "</div>" +
+      (note ? '<p class="wrap-cover-note">' + note + "</p>" : "") + "</div>";
   }
   /* The close moment: stamp lands (thud + short haptic), then the view rolls into the next month.
    * Plays once per month (state.stampPlayed[key]); reduced motion skips the animation but still shows the stamp. */
@@ -5602,7 +5615,7 @@
       var assigned = catAssigned(cat);
       var spent = spentFor(month, cat.id);
       var shown = envelopeAmount(assigned, spent);
-      var amountClass = envelopeMode() === "remaining" ? tone(roundCents(shown)) : "ink";
+      var amountClass = envelopeMode() === "remaining" || roundCents(shown) < 0 ? tone(roundCents(shown)) : "ink";
       var savGroup = cat.system === "savings";
       var savOpen = savGroup && savCountOpen;
       var open = budgetCardIsOpen(cat.id);
@@ -6146,7 +6159,8 @@
   function budgetMonthTotalHtml(month) {
     var totals = sums(month);
     var mode = envelopeMode();
-    var stamp = monthStampEarned(month, totals) ? stampHtml(month.month, false) : "";
+    var stamp = monthStampEarned(month, totals) ? stampHtml(month.month, false)
+      : (totals && totals.stamped && month && !month.closedAt ? stampLockedHtml() : "");
     var amount = 0, label = "", over = false;
     if (mode === "planned") {
       amount = roundCents(totals.leftover);
@@ -7227,6 +7241,21 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     var t = e.target;
     if (t && t.matches && t.matches("select[data-goal-src]")) { goalSrcVis(); }
     if (t && t.matches && t.matches("select[data-goal-menv]")) t.removeAttribute("data-goal-auto");
+  });
+  /* Expand/collapse a category on the Wrapped spending summary. Keeps the slide's scroll spot. */
+  document.addEventListener("click", function (e) {
+    var b = e.target && e.target.closest ? e.target.closest("[data-spend-cat]") : null;
+    if (!b) return;
+    e.preventDefault();
+    var name = b.getAttribute("data-spend-cat");
+    wrapSpendOpen[name] = !wrapSpendOpen[name];
+    var slideEl = document.querySelector(".wrap-slide");
+    var top = slideEl ? slideEl.scrollTop : 0;
+    renderWrapped(monthRecord());
+    slideEl = document.querySelector(".wrap-slide");
+    if (slideEl) slideEl.scrollTop = top;
+    var again = document.querySelector('[data-spend-cat="' + (window.CSS && CSS.escape ? CSS.escape(name) : name) + '"]');
+    if (again) { try { again.focus({ preventScroll: true }); } catch (err) {} }
   });
   document.addEventListener("click", function (e) {
     var b = e.target && e.target.closest ? e.target.closest("[data-goal-use]") : null;
@@ -11161,7 +11190,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       var totals = null;
       try { totals = sums(rec); } catch (e) { totals = null; }
       /* Trail-set is a wrapped month that still has every dollar assigned. */
-      if (rec.stamped || monthStampEarned(rec, totals)) trailSetMonths += 1;
+      if (monthStampEarned(rec, totals)) trailSetMonths += 1;
       if (inc > 0 && Math.abs(left) < 0.5) zeroLeftoverMonths += 1;
     });
     /* True over the whole Wrapped period (confirmed stub × months + savings sum). */
@@ -12170,7 +12199,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     }
     return rows;
   }
-  /* Trail Set: planned income above zero and $0 left to budget. Same rule as monthStampEarned. */
+  /* Trail Set: wrapped month, planned income above zero, and $0 left to budget. Same rule as monthStampEarned. */
   function annualStampGrid(year) {
     var cells = [], n = 0;
     for (var mo = 1; mo <= 12; mo++) {
@@ -12273,6 +12302,88 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   }
   /* Spotify-style year recap. One number and one line per slide. Building-it is not its own slide;
    * contributions vs growth stays as "Money making money". */
+  /* Full-year spending by category and every subcategory.
+   * Same rows as the Wrapped category slides (activityInPeriod, amount > 0, savings/investing/debt left out),
+   * split by subcategory (budget line). Split transactions count each part under its own line.
+   * Dates come from wrapYearBounds / isoDate, which pad month and day. */
+  function annualSpendBreakdown(year) {
+    var cats = {};
+    var bag = activityInPeriod(wrapYearBounds(year));
+    (bag.txs || []).forEach(function (row) {
+      var rec = row.month;
+      if (!(row.amount > 0) || notSpendingCat(row.category)) return;
+      var tx = row.tx || {};
+      var legs = txLegs(tx);
+      var parts = [];
+      if (legs.length > 1 && gm().txLegBreakdown) {
+        gm().txLegBreakdown(tx).forEach(function (lg) {
+          var c = (rec.categories || []).filter(function (x) { return x.id === lg.categoryId; })[0];
+          parts.push({ cat: c, lineId: lg.lineId, amt: Number(lg.net) || 0 });
+        });
+      } else {
+        var leg = legs[0] || {};
+        var c0 = (rec.categories || []).filter(function (x) { return x.id === leg.categoryId; })[0];
+        parts.push({ cat: c0, lineId: leg.lineId, amt: row.amount });
+      }
+      parts.forEach(function (pt) {
+        if (!(pt.amt > 0)) return;
+        var cname = pt.cat ? pt.cat.name : (row.category || "Spend");
+        if (notSpendingCat(cname)) return;
+        var line = pt.cat && (pt.cat.lines || []).filter(function (l) { return l.id === pt.lineId; })[0];
+        var lname = line ? line.name : cname;
+        if (!cats[cname]) cats[cname] = { name: cname, amount: 0, subs: {} };
+        cats[cname].amount += pt.amt;
+        cats[cname].subs[lname] = (cats[cname].subs[lname] || 0) + pt.amt;
+      });
+    });
+    var list = Object.keys(cats).map(function (k) {
+      var c = cats[k];
+      c.amount = Math.round(c.amount * 100) / 100;
+      c.subs = Object.keys(c.subs).map(function (n) { return { name: n, amount: Math.round(c.subs[n] * 100) / 100 }; })
+        .filter(function (x) { return x.amount > 0; })
+        .sort(function (a, b) { return b.amount - a.amount; });
+      return c;
+    }).filter(function (c) { return c.amount > 0; }).sort(function (a, b) { return b.amount - a.amount; });
+    var total = list.reduce(function (n, c) { return n + c.amount; }, 0);
+    return { cats: list, total: Math.round(total * 100) / 100 };
+  }
+  /* Whole-number percents that add up to 100 (largest remainder). */
+  function wrapSpendPcts(amounts, total) {
+    if (!(total > 0)) return amounts.map(function () { return 0; });
+    var raw = amounts.map(function (a) { return a / total * 100; });
+    var out = raw.map(function (x) { return Math.floor(x); });
+    var left = 100 - out.reduce(function (n, x) { return n + x; }, 0);
+    var order = raw.map(function (x, i) { return { i: i, r: x - Math.floor(x) }; }).sort(function (a, b) { return b.r - a.r; });
+    for (var k = 0; k < order.length && left > 0; k++, left--) out[order[k].i] += 1;
+    return out;
+  }
+  var wrapSpendOpen = {};
+  function wrapSpendSummaryHtml(sum, year) {
+    if (!sum || !sum.cats.length) return "";
+    var max = sum.cats[0].amount || 1;
+    var html = '<p class="wrap-spend-hint">Tap a category to see its subcategories</p><ul class="wrap-spend">';
+    var catPcts = wrapSpendPcts(sum.cats.map(function (c) { return c.amount; }), sum.total);
+    sum.cats.forEach(function (c, ci) {
+      var pct = catPcts[ci];
+      var w = Math.max(3, Math.round(c.amount / max * 100));
+      var open = !!wrapSpendOpen[c.name];
+      html += '<li class="wrap-spend-cat' + (open ? " open" : "") + '">' +
+        '<button type="button" class="wrap-spend-btn" data-spend-cat="' + esc(c.name) + '" aria-expanded="' + (open ? "true" : "false") + '">' +
+        '<span class="wrap-spend-top"><span class="nm">' + esc(c.name) + '</span><span class="pc">' + pct + '%</span><b>' + esc(moneyWhole(c.amount)) + '</b><span class="chev" aria-hidden="true">' + (open ? "\u2303" : "\u2304") + '</span></span>' +
+        '<span class="wrap-spend-bar"><i style="width:' + w + '%"></i></span></button>';
+      if (open) {
+        var subPcts = wrapSpendPcts(c.subs.map(function (x) { return x.amount; }), c.amount);
+        html += '<ul class="wrap-spend-subs">' + c.subs.map(function (sb, si) {
+          var sp = subPcts[si];
+          return '<li><span class="nm">' + esc(sb.name) + '</span><span class="pc">' + sp + '%</span><b>' + esc(moneyWhole(sb.amount)) + '</b></li>';
+        }).join("") + '<li class="sub-total"><span class="nm">' + esc(c.name) + ' total</span><span class="pc"></span><b>' + esc(moneyWhole(c.subs.reduce(function (n, x) { return n + x.amount; }, 0))) + '</b></li></ul>';
+      }
+      html += "</li>";
+    });
+    html += '</ul><div class="wrap-spend-grand"><span>Total spending in ' + esc(String(year)) + '</span><b>' + esc(moneyWhole(sum.total)) + '</b></div>' +
+      '<p class="wrap-spend-note">Savings, investing, and debt payments are left out.</p>';
+    return html;
+  }
   function annualSpotifySlides(facts, month) {
     var year = month.year;
     var saved = Math.max(0, Math.round(wrapSavedAmount(facts)));
@@ -12298,6 +12409,14 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
         catStats: annualCategoryCallouts(year, cat.name),
         help: cat.name + " is #" + rank + " this year: " + moneyWhole(cat.amount) + ", " + pct + "% of " + moneyWhole(spend) + " spent. The bars are that category each month. Savings, investing, and debt payments are left out." });
     });
+    var spendAll = annualSpendBreakdown(year);
+    if (spendAll.cats.length) {
+      slides.push({ id: "spend-all", tidy: true, keepKicker: true, kicker: "The full picture",
+        title: "Where your money went in " + year,
+        sub: moneyWhole(spendAll.total) + " spent across " + spendAll.cats.length + " categories · tap one to see its subcategories",
+        spendAll: spendAll, spendYear: year,
+        help: "Every category you spent money in during " + year + ", largest first. Tap a category to see each subcategory. Savings, investing, and debt payments are left out." });
+    }
     var merchs = annualTopMerchants(year);
     if (merchs.length) {
       var topM = merchs[0];
@@ -12336,7 +12455,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     slides.push({ id: "stamps", tidy: true, keepKicker: true, kicker: "Trail set",
       count: { value: stampGrid.earned, kind: "int" }, sub: "of " + stampGrid.total + " months stamped",
       stampGrid: stampGrid,
-      help: "A month earns the Trail Set stamp when planned income is above zero and every dollar is assigned, so $0 is left to budget. Same stamp as on Budget. " + stampGrid.earned + " of " + stampGrid.total + " months in " + year + "." });
+      help: "A month earns the Trail Set stamp after wrap-up, when planned income is above zero and every dollar is assigned, so $0 is left to budget. Same stamp as on Budget. " + stampGrid.earned + " of " + stampGrid.total + " months in " + year + "." });
     wrapGraphSlides(month).forEach(function (sl) {
       if (sl.id !== "g-networth" && sl.id !== "g-networth-empty" && sl.id !== "g-contrib") return;
       sl.tidy = true; sl.keepKicker = true;
@@ -12464,6 +12583,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     wrapMode = "year";
     captureModalReturnScreenTop();
     wrapSlideIndex = 0;
+    wrapSpendOpen = {};
     renderWrapped(month || { year: y, month: wrapYearBounds(y).through });
   }
 
@@ -12527,6 +12647,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     if (slide.gauges && slide.gauges.length) html += wrapGaugesHtml(slide.gauges);
     if (slide.stampGrid) html += wrapStampGridHtml(slide.stampGrid);
     if (slide.merchRank && slide.merchRank.length) html += wrapMerchRankHtml(slide.merchRank);
+    if (slide.spendAll) html += wrapSpendSummaryHtml(slide.spendAll, slide.spendYear);
     if (slide.giftRows && slide.giftRows.length) html += wrapGiftListHtml(slide.giftRows);
     if (slide.chart && slide.chart.type === "bars" && slide.chart.rows && slide.chart.rows.length) {
       html += '<div class="wrap-chart">' + barChart(slide.chart.rows.map(function (row) {
@@ -12717,13 +12838,92 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     if (gm().isRetirementName(nm)) return { counts: true, linked: false, why: "not linked — counted by name" };
     return { counts: false, linked: false, why: "not linked — skipped" };
   }
+  function feedsAccountChoices() {
+    return ((state.worth && state.worth.lines) || []).filter(function (l) { return l.kind !== "liability" && l.group !== "debt" && !l.vehicle && l.group !== "vehicles"; });
+  }
+  function feedsAccountLabel(id) {
+    if (!id) return "Not linked";
+    var hit = feedsAccountChoices().filter(function (l) { return l.id === id; })[0];
+    return hit ? hit.name + " · " + nwGroupTitle(hit.group) : "Not linked";
+  }
   function feedsAccountFieldHtml(lineName) {
     var cur = state.lineFeeds && lineName ? state.lineFeeds[nwNorm(lineName)] || "" : "";
-    var accts = ((state.worth && state.worth.lines) || []).filter(function (l) { return l.kind !== "liability" && l.group !== "debt" && !l.vehicle && l.group !== "vehicles"; });
-    return '<label class="field feeds-account">Feeds account ' + helpQ("Pick the Net worth account this line pays into. An account in the Retirement group counts toward your savings rate; any other group doesn’t. Not linked: a line named Roth, IRA, HSA or retirement still counts until you link it.") +
-      '<select name="feedsAccount"><option value="">Not linked</option>' +
-      accts.map(function (l) { return '<option value="' + esc(l.id) + '"' + (l.id === cur ? " selected" : "") + ">" + esc(l.name) + " · " + esc(nwGroupTitle(l.group)) + "</option>"; }).join("") +
-      "</select></label>";
+    return '<div class="field feeds-account">Feeds account ' + helpQ("Pick the Net worth account this line pays into. An account in the Retirement group counts toward your savings rate; any other group doesn’t. Not linked: a line named Roth, IRA, HSA or retirement still counts until you link it.") +
+      '<input type="hidden" name="feedsAccount" value="' + esc(cur) + '">' +
+      '<button type="button" class="feeds-pick-btn" data-act="feeds-pick">' + esc(feedsAccountLabel(cur)) + "</button></div>";
+  }
+  var feedsReturn = null;
+  var pendingFeedsRestore = null;
+  function stashFeedsReturn() {
+    var form = document.querySelector("#modal form.sheet");
+    if (!form) return null;
+    var data = {};
+    Array.prototype.forEach.call(form.elements, function (el) {
+      if (!el.name) return;
+      data[el.name] = el.value;
+      if (el.dataset && el.dataset.digits != null) data["__digits_" + el.name] = el.dataset.digits;
+    });
+    return {
+      act: form.getAttribute("data-act") || "",
+      lineId: data.id || "",
+      categoryId: data.categoryId || "",
+      lineName: data.name || "",
+      draft: data
+    };
+  }
+  function applySheetDraft(draft) {
+    var form = document.querySelector("#modal form.sheet");
+    if (!form || !draft) return;
+    Array.prototype.forEach.call(form.elements, function (el) {
+      if (!el.name || !Object.prototype.hasOwnProperty.call(draft, el.name)) return;
+      el.value = draft[el.name];
+      if (draft["__digits_" + el.name] != null) el.dataset.digits = draft["__digits_" + el.name];
+    });
+    bindMoneyInputs(form);
+    var btn = form.querySelector(".feeds-pick-btn");
+    var hid = form.querySelector('input[name="feedsAccount"]');
+    if (btn && hid) btn.textContent = feedsAccountLabel(hid.value);
+  }
+  function restoreFeedsLineSheet(ret) {
+    if (!ret) return;
+    if (ret.act === "save-new-line" && ret.categoryId) openAddLineSheet(ret.categoryId);
+    else if (ret.lineId) openLineItemSheet(ret.lineId);
+    else return;
+    applySheetDraft(ret.draft);
+  }
+  function openFeedsPickSheet() {
+    feedsReturn = stashFeedsReturn();
+    var cur = feedsReturn && feedsReturn.draft ? feedsReturn.draft.feedsAccount || "" : "";
+    var html = '<div class="feeds-pick-list">' +
+      '<button type="button" class="feeds-pick-row' + (!cur ? " on" : "") + '" data-act="feeds-choose" data-id="">Not linked</button>' +
+      feedsAccountChoices().map(function (l) {
+        return '<button type="button" class="feeds-pick-row' + (l.id === cur ? " on" : "") + '" data-act="feeds-choose" data-id="' + esc(l.id) + '">' +
+          esc(l.name) + " · " + esc(nwGroupTitle(l.group)) + "</button>";
+      }).join("") +
+      '<button type="button" class="feeds-pick-row feeds-pick-new" data-act="feeds-new-account">+ New account</button></div>';
+    openSheet("Feeds account", html, "feeds-pick-close");
+    var actions = document.querySelector("#modal .sheet-actions");
+    if (actions) actions.innerHTML = '<button type="button" data-act="feeds-pick-close">Done</button>';
+  }
+  function nwAccountTypeOptions(selected) {
+    return [["401k", "401k"], ["roth401k", "Roth 401k"], ["hsa", "HSA"], ["ira", "IRA"], ["rothIra", "Roth IRA"], ["brokerage", "Brokerage"], ["other", "Other"]].map(function (o) {
+      return '<option value="' + o[0] + '"' + (o[0] === selected ? " selected" : "") + ">" + o[1] + "</option>";
+    }).join("");
+  }
+  function openNwAddAccountSheet() {
+    var balYear = nwBalanceYear();
+    openSheet("Add account",
+      field("Name", "name", "") +
+      '<label class="field">Group<select name="group">' +
+      [["cash", "Cash"], ["taxable", "Investments · brokerage / taxable"], ["retirement", "Investments · retirement (401k, IRA, HSA)"], ["retirementAfterTax", "Investments · retirement after-tax (Roth IRA)"],
+        ["realEstate", "Property · home / real estate"], ["lifestyle", "Property · other"]].map(function (o) {
+        return '<option value="' + o[0] + '">' + o[1] + "</option>";
+      }).join("") + "</select></label>" +
+      '<label class="field acct-type-pick">Account type<select name="acctType">' + nwAccountTypeOptions("other") +
+      '</select></label><p class="caption">Paycheck savings go to the account of this type. The name is only a suggestion.</p>' +
+      '<label class="field">Balance<input name="balance" class="cents-input" data-dollars="1" data-whole="1" data-allow-blank="1" inputmode="numeric" autocomplete="off" type="text" value="" placeholder="Optional"></label>' +
+      '<p class="caption">Opening balance for ' + balYear + ". Leave it blank to type each year on the grid.</p>",
+      "save-nw-account");
   }
   function setLineFeed(lineName, id, priorName) {
     if (!state.lineFeeds || typeof state.lineFeeds !== "object") state.lineFeeds = {};
@@ -14341,15 +14541,15 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
        * (Improvements, Appreciation). Cash, vehicles and other assets get no dropdown. */
       var subKind = nwSubKind(l);
       var isAsset = l.kind !== "liability" && !!subKind;
-      var open = stmtView("nw") === "deep" ? true : (isAsset && !!(state.worth.gridOpen && state.worth.gridOpen[l.id]));
-      var chev = isAsset ? '<button type="button" class="sg-chev' + (open ? " open" : "") + '" data-act="nw-sub-toggle" data-id="' + esc(l.id) + '" aria-expanded="' + open + '" aria-label="' + (open ? "Hide" : "Show") + " additions, match and return for " + esc(l.name) + '">›</button>' : "";
-      /* The name toggles the › dropdown (same as ›); names without a dropdown do nothing.
-       * Rename / delete: "Edit account" inside the open dropdown, or "Edit an account" under the grid. */
+      var deep = stmtView("nw") === "deep";
+      var open = deep ? !!nwDeepOpen[l.id] : (isAsset && !!(state.worth.gridOpen && state.worth.gridOpen[l.id]));
+      var chevAct = deep ? "nw-deep-toggle" : "nw-sub-toggle";
+      var chev = (deep || isAsset) ? '<button type="button" class="sg-chev' + (open ? " open" : "") + '" data-act="' + chevAct + '" data-id="' + esc(l.id) + '" aria-expanded="' + open + '" aria-label="' + (open ? "Hide" : "Show") + (deep ? " yearly change and growth for " : " additions, match and return for ") + esc(l.name) + '">›</button>' : "";
+      /* Deep: tap the account row to show or hide its detail rows. Other views: the name opens the account sheet. */
       var warn = dup ? ' <span class="sg-warn" aria-label="May be counted twice">!</span>' : "";
-      var nameBtn = '<span class="sg-name-in">' + chev + (isAsset
-        ? '<button type="button" class="sg-line" data-act="nw-acct-sheet" data-id="' + esc(l.id) + '">' + esc(l.name) + warn + "</button>"
-        : '<button type="button" class="sg-line" data-act="nw-acct-sheet" data-id="' + esc(l.id) + '">' + esc(l.name) + warn + "</button>") + "</span>";
-      /* Name opens a simple account sheet (name, group, Delete); only › opens the dropdown. */
+      var nameAct = deep ? "nw-deep-toggle" : "nw-acct-sheet";
+      var nameBtn = '<span class="sg-name-in">' + chev +
+        '<button type="button" class="sg-line" data-act="' + nameAct + '" data-id="' + esc(l.id) + '">' + esc(l.name) + warn + "</button></span>";
       var out = sgRow(l.name, yearsG, gcol(l.id, l.name, function (y) {
         var blank = worthBlank(y) || !l.amounts || l.amounts[y] == null || l.amounts[y] === ""; // Never-typed year shows —
         return sgCell("nw", l.id, y, blank ? null : lineAmount(l, y), { label: l.name, on: y === sel, cls: nwLeftOut(l) ? "left-out" : "" });
@@ -14428,6 +14628,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     var html = '<div class="sg-pass">' + statsSegmentHtml("worth") +
       '<div class="sg-title"><h2>Net worth</h2>' + helpQ("Net worth = assets minus debt. Tap an account name to open it. Tap any amount to edit it.\n\n" + NW_GOAL_HELP) + "</div>" +
       viewSwitchHtml("nw", stmtView("nw")) +
+      (stmtView("nw") === "deep" ? '<div class="nw-deep-tools"><button type="button" class="link-btn" data-act="nw-deep-expand">Expand all</button><button type="button" class="link-btn" data-act="nw-deep-collapse">Collapse all</button></div>' : "") +
       tipCardHtml("nw-edit", "Tap any amount to edit it.") +
       (pinT ? '<div class="nw-pin"><div class="nw-pin-row"><span>Net worth</span><strong class="mono">' + moneyWhole(pinT.equity) + '</strong></div>' +
         '<div class="nw-pin-row"><span>Assets</span><strong class="mono">' + moneyWhole(pinT.assets) + '</strong></div>' +
@@ -15301,24 +15502,11 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     }
     screen.classList.add("nw-pinned");
     screen.style.setProperty("--nw-pin-h", pin.offsetHeight + "px");
-    stickNwYearHead();
+    sgFloatAll();
     if (!screen._nwPinScroll) {
       screen._nwPinScroll = true;
-      screen.addEventListener("scroll", stickNwYearHead, { passive: true });
+      screen.addEventListener("scroll", sgFloatAll, { passive: true });
     }
-  }
-  function stickNwYearHead() {
-    var screen = document.getElementById("screen");
-    var pin = screen && screen.querySelector(".nw-pin");
-    var head = screen && screen.querySelector(".nw-grid thead");
-    if (!pin || !head) return;
-    head.style.transform = "";
-    var pinBottom = pin.getBoundingClientRect().bottom;
-    var headTop = head.getBoundingClientRect().top;
-    var shift = headTop < pinBottom ? Math.round(pinBottom - headTop) : 0;
-    head.style.transform = shift ? "translateY(" + shift + "px)" : "";
-    head.style.position = shift ? "relative" : "";
-    head.style.zIndex = shift ? "7" : "";
   }
   function sgAfterRender() {
     if (!sgEdit) document.body.classList.remove("sg-editing");
@@ -15394,7 +15582,13 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     }
     var inner = fl.firstChild;
     inner.style.width = wrap.clientWidth + "px";
+    var headH = Math.ceil(theadHeight(wrap));
+    if (headH) fl.style.setProperty("--sg-head-h", headH + "px");
     sgFloatSync(wrap);
+  }
+  function theadHeight(wrap) {
+    var head = wrap.querySelector("thead");
+    return head ? head.getBoundingClientRect().height : 44;
   }
   function sgFloatSync(wrap) {
     var fl = wrap.previousElementSibling;
@@ -15405,7 +15599,8 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     /* No visualViewport offset here: #screen is the sticky container, so shifting the clone by the page pan
      * moved it twice (the duplicate header in the keyboard bug). kb-fit keeps the pan at 0 instead. */
     fl.firstChild.style.transform = "";
-    var top = fl.getBoundingClientRect().top;
+    var pin = screen.querySelector(".nw-pin");
+    var top = pin ? pin.getBoundingClientRect().bottom : fl.getBoundingClientRect().top;
     var hr = head.getBoundingClientRect(), wr = wrap.getBoundingClientRect();
     var show = hr.top < top - 0.5 && wr.bottom > top + hr.height + 8;
     fl.classList.toggle("on", show);
@@ -17670,6 +17865,30 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     if (lineSpendReturn) { incomeSpendReturn = ""; restoreLineSpendSheet(); return; }
     restoreIncomeSpendSheet();
   }
+  function openAddLineSheet(catId, month) {
+    month = month || ensureMonth(state.year, state.month);
+    var addCat = month.categories.filter(function (c) { return c.id === catId; })[0];
+    if (!addCat) return;
+    var addFlat = isFlat(addCat);
+    var addFields = field("Name", "name", "") +
+      field(addCat && /^debt$/i.test(addCat.name) ? "This month’s payment" : "Assigned",
+        "assigned", addFlat ? String(Number(addCat.lines[0].assigned) || 0) : "0", "number") +
+      (addFlat ? '<p class="caption">' + esc(addCat.name) + "’s " + esc(money(addCat.lines[0].assigned)) + " and its transactions move into this subcategory.</p>" : "");
+    if (addCat && /^debt$/i.test(addCat.name)) {
+      addFields += field("Balance", "loanBalance", "0", "number") +
+        '<label class="field">APR % <span class="caption">(optional)</span><input name="loanApr" inputmode="decimal" type="text" value="" placeholder="e.g. 6.5"></label>' +
+        field("Min payment", "loanMinPayment", "0", "number") +
+        field("Original balance", "loanOriginalBalance", "0", "number") +
+        debtTypeSelect("loanDebtType", "", "") +
+        '<p class="caption">All optional — fill in what you know, change it any time. Payment is this month’s assigned amount. A balance adds this loan to Net worth as a liability (and keeps it in step when you edit or delete the line).</p>';
+    }
+    addFields += feedsAccountFieldHtml("");
+    openSheet("Add item",
+      addFields +
+      '<input type="hidden" name="categoryId" value="' + esc(catId) + '">',
+      "save-new-line");
+  }
+
   function openLineItemSheet(lineId, month, focusAssigned) {
     month = month || ensureMonth(state.year, state.month);
     var found = findLine(month, lineId);
@@ -17692,7 +17911,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     openSheet(found.cat ? lineLabel(found.cat, found.line) : found.line.name,
       lineFields +
       lineSpendList(month, found.line.id) +
-      (found.line.system === "checking" ? CHECKING_LOCK_NOTE + '<p class="caption">Checking balance across months: ' + esc(formatMoney(checkingBalance(month), 2)) + ".</p>"
+      (found.line.system === "checking" ? CHECKING_LOCK_NOTE + '<p class="caption' + (checkingBalance(month) < 0 ? " rust" : "") + '">Checking balance across months: ' + moneyKeepHtml(checkingBalance(month), 2) + ".</p>"
         : lineFlat ? '<p class="caption">' + esc(found.cat.name) + " has no subcategories, so this is its planned amount. Tap + under it on Budget to add one.</p>"
         : deleteBtnHtml("delete-line", "Delete " + esc(found.line.name), ' data-id="' + esc(found.line.id) + '"')) +
       '<input type="hidden" name="id" value="' + esc(found.line.id) + '">',
@@ -23584,7 +23803,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
   }
 
   /* V37.5.14 Profile › Data: Excel, PDF report, full backup / restore (all local) ---- */
-  var APP_VERSION = "37.5.208";
+  var APP_VERSION = "37.5.211";
   /* Feedback is a plain mailto: the user's own email app sends it; nothing is tracked or sent by the app. */
   function feedbackMailto() {
     var body = "What were you doing?\n\n\nWhat happened?\n\n\nWhat did you expect?\n\n";
@@ -27548,7 +27767,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       });
     } else if (act === "unwrap-month") {
       var um = monthRecord();
-      if (um.closedAt && window.confirm("Undo the wrap-up for " + MONTH_NAMES[um.month - 1] + "? The month opens for editing again. The stamp stays while every dollar still has a job.")) {
+      if (um.closedAt && window.confirm("Undo the wrap-up for " + MONTH_NAMES[um.month - 1] + "? The month opens for editing again, and the stamp comes off until you wrap up again.")) {
         delete um.closedAt; saveState(); render();
       }
     }
@@ -27699,6 +27918,12 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     else if (act === "close-modal") {
       if (closeSavesSheet(actEl)) return;
       if (txEditorForm() && actEl.closest && actEl.closest('form[data-act="save-spend-sheet"]')) return;
+      if (feedsReturn && document.querySelector('#modal form[data-act="save-nw-account"], #modal form[data-act="feeds-pick-close"]')) {
+        var back = feedsReturn;
+        feedsReturn = null;
+        restoreFeedsLineSheet(back);
+        return;
+      }
       if (document.querySelector(".year-end-sheet")) dismissYearEndPrompt();
       pendingScreenUi = captureScreenUi();
       closeModal();
@@ -27810,6 +28035,17 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       state.worth.gridOpen = {};
       if (!wasOpen) state.worth.gridOpen[gid] = true;
       saveState();
+      render();
+    } else if (act === "nw-deep-toggle") {
+      var deepId = actEl.getAttribute("data-id");
+      if (nwDeepOpen[deepId]) delete nwDeepOpen[deepId];
+      else nwDeepOpen[deepId] = true;
+      render();
+    } else if (act === "nw-deep-expand") {
+      (state.worth.lines || []).forEach(function (l) { if (l && l.id) nwDeepOpen[l.id] = true; });
+      render();
+    } else if (act === "nw-deep-collapse") {
+      nwDeepOpen = {};
       render();
     } else if (act === "nw-edit-accounts") {
       /* Rename / delete any account or loan (names in the grid no longer open a sheet). */
@@ -27934,26 +28170,7 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       if (!cat) return;
       openEnvelopeDetail(cat, month);
     } else if (act === "add-line") {
-      var addCat = month.categories.filter(function (c) { return c.id === actEl.getAttribute("data-id"); })[0];
-      var addFlat = isFlat(addCat);
-      var addFields = field("Name", "name", "") +
-        field(addCat && /^debt$/i.test(addCat.name) ? "This month’s payment" : "Assigned",
-          "assigned", addFlat ? String(Number(addCat.lines[0].assigned) || 0) : "0", "number") +
-        (addFlat ? '<p class="caption">' + esc(addCat.name) + "’s " + esc(money(addCat.lines[0].assigned)) + " and its transactions move into this subcategory.</p>" : "");
-      if (addCat && /^debt$/i.test(addCat.name)) {
-        /* v37.5.74: every loan detail right here (all optional) — no second trip in for the rate. */
-        addFields += field("Balance", "loanBalance", "0", "number") +
-          '<label class="field">APR % <span class="caption">(optional)</span><input name="loanApr" inputmode="decimal" type="text" value="" placeholder="e.g. 6.5"></label>' +
-          field("Min payment", "loanMinPayment", "0", "number") +
-          field("Original balance", "loanOriginalBalance", "0", "number") +
-          debtTypeSelect("loanDebtType", "", "") +
-          '<p class="caption">All optional — fill in what you know, change it any time. Payment is this month’s assigned amount. A balance adds this loan to Net worth as a liability (and keeps it in step when you edit or delete the line).</p>';
-      }
-      if (addCat) addFields += feedsAccountFieldHtml("");
-      openSheet("Add item",
-        addFields +
-        '<input type="hidden" name="categoryId" value="' + esc(actEl.getAttribute("data-id")) + '">',
-        "save-new-line");
+      openAddLineSheet(actEl.getAttribute("data-id"), month);
     } else if (act === "edit-line-item") {
       var renameCard = actEl.closest && actEl.closest(".b-card");
       if (budgetRenameCard && renameCard && renameCard.getAttribute("data-card") === budgetRenameCard && actEl.classList.contains("line-name")) {
@@ -28156,19 +28373,26 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       openSheet("Money added each year", addFields, "save-nw-added");
     } else if (act === "nw-add-menu") { openNwAddMenu(); }
     else if (act === "add-nw-account") {
-      /* Name + group only, same as the Account edit sheet. No per-year amount: balances are typed by
-       * tapping the account's cell in a year on the grid. A new account starts blank (—) in every year, not $0. */
-      var balYear = nwBalanceYear();
-      openSheet("Add account",
-        field("Name", "name", "") +
-        '<label class="field">Group<select name="group">' +
-        [["cash", "Cash"], ["taxable", "Investments · brokerage / taxable"], ["retirement", "Investments · retirement (401k, IRA, HSA)"], ["retirementAfterTax", "Investments · retirement after-tax (Roth IRA)"],
-          ["realEstate", "Property · home / real estate"], ["lifestyle", "Property · other"]].map(function (o) {
-          return '<option value="' + o[0] + '">' + o[1] + "</option>";
-        }).join("") + "</select></label>" +
-        '<label class="field">Balance<input name="balance" class="cents-input" data-dollars="1" data-whole="1" data-allow-blank="1" inputmode="numeric" autocomplete="off" type="text" value="" placeholder="Optional"></label>' +
-        '<p class="caption">Opening balance for ' + balYear + '. Leave it blank to type each year on the grid.</p>',
-        "save-nw-account");
+      feedsReturn = null;
+      openNwAddAccountSheet();
+    } else if (act === "feeds-pick") {
+      openFeedsPickSheet();
+    } else if (act === "feeds-choose") {
+      var pickId = actEl.getAttribute("data-id") || "";
+      var pickBack = feedsReturn;
+      feedsReturn = null;
+      if (pickBack) {
+        pickBack.draft = pickBack.draft || {};
+        pickBack.draft.feedsAccount = pickId;
+        restoreFeedsLineSheet(pickBack);
+      }
+    } else if (act === "feeds-new-account") {
+      if (!feedsReturn) feedsReturn = stashFeedsReturn();
+      openNwAddAccountSheet();
+    } else if (act === "feeds-pick-close") {
+      var doneBack = feedsReturn;
+      feedsReturn = null;
+      restoreFeedsLineSheet(doneBack);
     } else if (act === "add-nw-loan") {
       openSheet("Add loan",
         field("Name", "name", "") +
@@ -28267,6 +28491,12 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     event.preventDefault();
     var act = form.getAttribute("data-act");
     if (act === "close-modal") { closeModal(); return; }
+    if (act === "feeds-pick-close") {
+      var doneBack = feedsReturn;
+      feedsReturn = null;
+      restoreFeedsLineSheet(doneBack);
+      return;
+    }
     if (act === "gp-step") { gpMove(1); return; }
     var data = {};
     Array.prototype.forEach.call(form.elements, function (el) {
@@ -28786,11 +29016,12 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
         acctAmounts[balY] = openBal;
         if (state.worth.blankYears && openBal) delete state.worth.blankYears[balY];
       }
-      state.worth.lines.push({
+      var newAcct = {
         id: nextId(),
         name: acctName,
         kind: "asset",
         group: acctGroup,
+        acctType: data.acctType || "",
         sortOrder: state.worth.lines.length,
         amounts: acctAmounts,
         additions: acctAdditions,
@@ -28801,7 +29032,21 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
         loanMinPayment: 0,
         loanOriginalBalance: 0,
         loanDebtType: ""
-      });
+      };
+      if (!newAcct.acctType) newAcct.acctType = acctTypeGuess(newAcct);
+      state.worth.lines.push(newAcct);
+      if (feedsReturn) {
+        var feedName = (feedsReturn.lineName || (feedsReturn.draft && feedsReturn.draft.name) || "").replace(/^\s+|\s+$/g, "");
+        if (!feedName && feedsReturn.lineId) {
+          var feedFound = findLine(ensureMonth(state.year, state.month), feedsReturn.lineId);
+          if (feedFound) feedName = feedFound.line.name;
+        }
+        if (feedName) setLineFeed(feedName, newAcct.id);
+        feedsReturn.draft = feedsReturn.draft || {};
+        feedsReturn.draft.feedsAccount = newAcct.id;
+        pendingFeedsRestore = feedsReturn;
+        feedsReturn = null;
+      }
     } else if (act === "save-nw-loan") {
       var loanName = (data.name || "").replace(/^\s+|\s+$/g, "") || "Loan";
       var loanBal = Number(data.loanBalance) || 0;
@@ -28939,6 +29184,11 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
     render();
     restoreSpendOrigin();
     applyPendingFocusRestore();
+    if (pendingFeedsRestore) {
+      var feedRestore = pendingFeedsRestore;
+      pendingFeedsRestore = null;
+      restoreFeedsLineSheet(feedRestore);
+    }
     if (pendingClockAdvance) maybeAdvanceMonthFromClock();
   }
 
@@ -29319,6 +29569,12 @@ var TRASH_SVG = '<svg class="trash-ico" viewBox="0 0 24 24" width="18" height="1
       event.preventDefault();
       if (txEditorForm()) {
         if (edUi && edUi.picker) edCancelPicker(ensureMonth(state.year, state.month));
+        return;
+      }
+      if (feedsReturn && document.querySelector('#modal form[data-act="save-nw-account"], #modal form[data-act="feeds-pick-close"]')) {
+        var escBack = feedsReturn;
+        feedsReturn = null;
+        restoreFeedsLineSheet(escBack);
         return;
       }
       pendingScreenUi = captureScreenUi();

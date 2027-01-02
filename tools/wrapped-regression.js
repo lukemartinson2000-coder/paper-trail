@@ -53,6 +53,7 @@ for (let m = 1; m <= 12; m++) {
   const everyday = m <= 9 ? 3000 - (food + 150 + fun + 40 + 30 + saved + giftAssigned) : 0;
   months["2026-" + m] = {
     year: 2026, month: m,
+    closedAt: m <= 9 ? iso(2026, m, 28) + "T12:00:00.000Z" : undefined,
     incomes: [{ id: "pay", name: "Paycheck 1", amount: 3000, date: iso(2026, m, 1) }],
     categories: [
       { id: "food", name: "Food", sortOrder: 0, lines: [{ id: "groc", name: "Groceries", assigned: food, sortOrder: 0 }] },
@@ -248,12 +249,12 @@ const SEED = `(() => {
     const slideShots = [];
     const slideName = {
       hook: "hook", persona: "money-personality", "cat-5": "category-5", "cat-4": "category-4", "cat-3": "category-3",
-      "cat-2": "category-2", "cat-1": "category-1", merchants: "top-5-merchants", gifts: "gifts", months: "biggest-month",
+      "cat-2": "category-2", "cat-1": "category-1", "spend-all": "full-picture", merchants: "top-5-merchants", gifts: "gifts", months: "biggest-month",
       "a-pastyou": "you-vs-past-you", "tx-count": "transactions-logged", "savings-rate": "savings-rate", stamps: "trail-set",
       "g-networth": "net-worth", "g-contrib": "money-making-money", "cmp-nw": "median-american", close: "share-card"
     };
     let giftsBefore = "";
-    for (let n = 0; n < 24; n++) {
+    for (let n = 0; n < 26; n++) {
       await sleep(1300);
       const info = await ev(`(() => {
         const s = document.querySelector(".wrap-slide");
@@ -360,6 +361,19 @@ const SEED = `(() => {
         if (!headN || headN !== contribN) fail.push("money headline " + money.head + " vs contributions " + money.contrib);
         if (money.start + contribN + money.growth !== money.end) fail.push("start + contributions + growth " + JSON.stringify(money));
       }
+      if (info.id === "spend-all") {
+        const spend = await ev(`(() => {
+          const s = document.querySelector(".wrap-slide");
+          const cats = [...s.querySelectorAll(".wrap-spend-cat .wrap-spend-top .nm")].map((el) => el.textContent.trim());
+          const pcts = [...s.querySelectorAll(".wrap-spend-cat > .wrap-spend-btn .pc")].map((el) => Number(String(el.textContent).replace("%", "")) || 0);
+          const grand = ((s.querySelector(".wrap-spend-grand b") || {}).textContent || "").trim();
+          return { cats, pctSum: pcts.reduce((n, x) => n + x, 0), grand, title: ((s.querySelector("h2") || {}).innerText || "").replace(/\\s+/g, " ").trim() };
+        })()`);
+        if (!spend || spend.title !== "Where your money went in 2026") fail.push("spend-all title " + JSON.stringify(spend));
+        if (!spend.cats.length || spend.cats[0] !== "Food") fail.push("spend-all order " + JSON.stringify(spend));
+        if (spend.pctSum !== 100) fail.push("spend-all percents " + spend.pctSum);
+        if (spend.grand !== "$9,335") fail.push("spend-all total " + spend.grand);
+      }
       if (info.id === "stamps" && (info.title.replace(/\s/g, "") !== "9" || bits.stamps !== 9 || bits.miss !== 3)) fail.push("stamps " + info.title + " " + bits.stamps + "/" + bits.miss);
       if (info.id === "close" && (!/Transactions/.test(bits.card) || /Logged/.test(bits.card))) fail.push("share wording " + bits.card.replace(/\s+/g, " "));
       const more = await ev(`!!document.querySelector('[data-act=wrap-next]')`);
@@ -376,6 +390,7 @@ const SEED = `(() => {
     if (seen.some((s) => /fridge/i.test(s))) fail.push("fridge wording");
     const ids = seen.map((s) => s.split(":")[0]);
     if (ids.indexOf("stamps") !== ids.indexOf("savings-rate") + 1) fail.push("stamp order " + ids.join(","));
+    if (ids.indexOf("spend-all") !== ids.indexOf("cat-1") + 1) fail.push("full picture order " + ids.join(","));
     if (ids.indexOf("merchants") < 0 || ids.indexOf("merchant") >= 0) fail.push("merchant slide " + ids.join(","));
     if (ids.indexOf("gifts") !== ids.indexOf("merchants") + 1) fail.push("gift order " + ids.join(","));
     await ev(`document.querySelector('[data-act=wrap-hide-amounts]').click()`);
@@ -433,7 +448,7 @@ const SEED = `(() => {
     await sleep(300);
     await ev(`document.querySelector('[data-act=open-wrapped]').click()`);
     let giftsAfter = "";
-    for (let n = 0; n < 24; n++) {
+    for (let n = 0; n < 26; n++) {
       await sleep(1400);
       const info = await ev(`(() => {
         const s = document.querySelector(".wrap-slide");

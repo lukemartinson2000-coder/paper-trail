@@ -90,6 +90,10 @@ const state = {
     await sleep(250);
     await ev(`document.querySelector('[data-act="stmt-view"][data-view="deep"]').click()`);
     await sleep(300);
+    const collapsed = await ev(`document.querySelectorAll(".sg-grid tr.sg-subline").length`);
+    if (collapsed) fail.push("deep starts collapsed, saw " + collapsed + " detail rows");
+    await ev(`document.querySelector('[data-act="nw-deep-expand"]').click()`);
+    await sleep(250);
 
     const rows = await ev(`(() => {
       function block(name) {
