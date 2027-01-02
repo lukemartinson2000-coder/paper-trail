@@ -21,7 +21,7 @@ function get(url) {
   });
 }
 function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
-function book(income, assigned, spent, mode) {
+function book(income, assigned, spent, mode, closed) {
   return {
     tab: "budget", year: 2026, month: 6, theme: "light", envelopeMode: mode || "remaining",
     plan: "premium",
@@ -32,6 +32,7 @@ function book(income, assigned, spent, mode) {
     foo: {}, matters: {},
     months: { "2026-6": {
       year: 2026, month: 6,
+      closedAt: closed ? "2026-06-30T12:00:00.000Z" : undefined,
       incomes: [{ id: "pay", name: "Paycheck", amount: income, date: "2026-06-01" }],
       categories: [{ id: "food", name: "Food", sortOrder: 0, lines: [{ id: "g", name: "Groceries", assigned: assigned, sortOrder: 0 }] }],
       transactions: spent ? [{ id: "t1", payee: "Market", date: "2026-06-03", amount: spent, categoryId: "food", lineId: "g" }] : []
@@ -130,6 +131,12 @@ function seed(data) {
     await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
 
     await boot(book(1000, 1000, 200, "remaining"));
+    const waiting = await head();
+    console.log("unwrapped-zero", JSON.stringify(waiting));
+    if (!waiting || waiting.stamp) fail.push("stamp showed before wrap " + JSON.stringify(waiting));
+    if (!(await ev(`!!document.querySelector(".budget-assign-head .stamp-locked")`))) fail.push("locked stamp missing before wrap");
+
+    await boot(book(1000, 1000, 200, "remaining", true));
     const rem = await head();
     console.log("assigned-remaining", JSON.stringify(rem));
     if (!rem || !rem.stamp || rem.week || rem.big || rem.mode !== "Remaining" || rem.text !== "$800.00 left to spend" || rem.over) fail.push("remaining stamp " + JSON.stringify(rem));
@@ -163,7 +170,7 @@ function seed(data) {
     if (!remD || !remD.stamp || remD.text !== "$800.00 left to spend") fail.push("dark remaining " + JSON.stringify(remD));
     await headShot("budget-stamp-remaining-dark.png");
 
-    await boot(book(1000, 1000, 1400, "remaining"));
+    await boot(book(1000, 1000, 1400, "remaining", true));
     const over = await head();
     console.log("over", JSON.stringify(over));
     if (!over || !over.stamp || !over.over || over.text !== "$400.00 over budget" || over.color === over.ink) fail.push("assigned over " + JSON.stringify(over));

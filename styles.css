@@ -4972,7 +4972,7 @@ body.sg-editing .sg-bar, body.kb-up .sg-bar{bottom:0}
 .sg-chev.open{transform:rotate(90deg)}
 .sg-chev:focus-visible{outline:2px solid var(--moss);border-radius:6px}
 .sg-grid tr.sg-subline th,.sg-grid tr.sg-subline td{height:38px;font-size:calc(12.5px * var(--fs-scale));background-clip:padding-box}
-.sg-grid tr.sg-subline th.sg-name{padding-left:34px;color:var(--muted);font-size:calc(12.5px * var(--fs-scale))}
+.sg-grid tr.sg-subline th.sg-name{padding-left:34px;color:var(--muted);font-size:calc(12.5px * var(--fs-scale));background-color:var(--paper)}
 .sg-grid tr.sg-subline td.sg-amt{color:var(--muted)}
 .sg-grid tr.sg-subline td.sg-amt.neg{color:var(--rust)}
 .sg-sub-name{display:inline-flex;align-items:center;gap:4px}
@@ -6613,6 +6613,8 @@ body.night .ed-pad .ed-done { color: rgb(18, 19, 21); }
 .view-switch { display: flex; gap: 4px; margin: 8px 16px 4px; padding: 4px; border-radius: 12px; background: color-mix(in srgb, var(--ink) 6%, var(--paper)); }
 .view-switch button { flex: 1; border: 0; border-radius: 9px; background: transparent; color: var(--muted); font: 650 calc(13px * var(--fs-scale)) var(--ui); padding: 8px 6px; cursor: pointer; }
 .view-switch button.on { background: var(--card); color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+.nw-deep-tools { display: flex; justify-content: flex-end; gap: 16px; margin: 0 16px 6px; }
+.nw-deep-tools .link-btn { font: 650 calc(13px * var(--fs-scale)) var(--ui); }
 .nw-pin { position: sticky; top: 0; z-index: 12; background: var(--paper); padding: 8px 16px; border-bottom: 1px solid var(--rule); box-shadow: 0 -10px 0 var(--paper), 0 8px 0 var(--paper); }
 .screen.nw-pinned .sg-wrap.nw-grid .sg-grid thead th { background-color: var(--paper); }
 .screen.nw-pinned .sg-wrap.nw-grid .sg-grid thead { background-color: var(--paper); }
@@ -6644,6 +6646,11 @@ body.night .is-fill-btn { background: var(--highlight); color: var(--ink); borde
 .sav-pick label { display: flex; align-items: center; gap: 8px; padding: 6px 0; font: 500 calc(14px * var(--fs-scale)) var(--ui); }
 .del-year-sheet input { width: 100%; margin: 8px 0 12px; padding: 10px; border: 1px solid var(--rule); border-radius: 10px; font: 500 calc(16px * var(--fs-scale)) var(--ui); }
 .stamp-year { margin: 12px 0 4px; font: 650 calc(13px * var(--fs-scale)) var(--ui); color: var(--muted); }
+.stamp-year-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 16px 2px 8px; padding: 0 0 6px; border-bottom: 1px solid var(--rule); }
+.stamp-year-num { font: 700 calc(20px * var(--fs-scale)) var(--serif); color: var(--ink); }
+.stamp-year-count { font: 600 calc(13px * var(--fs-scale)) var(--ui); color: var(--muted); }
+.stamp-locked-preview { margin: 0 auto; }
+.budget-assign-head .stamp-locked { transform: rotate(-9deg); }
 .pay-nudge { margin: 8px 16px; padding: 10px 12px; border: 1px solid var(--rule); border-radius: 12px; background: var(--card); }
 .pay-nudge button { border: 0; background: none; color: var(--moss); font: 650 calc(14px * var(--fs-scale)) var(--ui); cursor: pointer; padding: 0; }
 .pay-setup-nudge { position: relative; margin: 8px 16px 12px; padding: 14px 14px 12px; border: 1px solid var(--rule); border-radius: 16px; background: var(--card); }
@@ -6715,6 +6722,39 @@ body.night .ps-unit button.on { color: rgb(12, 20, 17); }
 .feed-suggest p { margin: 0 0 8px; font: 500 calc(13px * var(--fs-scale)) var(--ui); }
 .legacy-ask { margin: 8px 16px; padding: 10px 12px; border: 1px solid var(--rule); border-radius: 12px; background: var(--card); }
 .acct-type-pick { margin: 8px 0 12px; }
+
+/* Wrapped full-year spending summary. The slide still scrolls inside itself. */
+.wrap-spend-hint { margin: -6px 0 10px; font: 500 calc(13px * var(--fs-scale)) var(--ui); color: var(--muted); }
+.wrap-spend { list-style: none; margin: 0; padding: 0; }
+.wrap-spend-cat { margin: 0 0 6px; }
+.wrap-spend-btn { display: block; width: 100%; padding: 8px 4px 9px; border: 0; border-radius: 10px; background: transparent; color: var(--ink); text-align: left; cursor: pointer; font: inherit; }
+.wrap-spend-cat.open .wrap-spend-btn { background: var(--highlight); }
+.wrap-spend-top { display: flex; align-items: baseline; gap: 10px; font: 600 calc(16px * var(--fs-scale))/1.25 var(--ui); }
+.wrap-spend-top .nm { flex: 1; min-width: 0; }
+.wrap-spend-top .pc { flex: none; min-width: 38px; text-align: right; font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums; }
+.wrap-spend-top b { flex: none; min-width: 70px; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+.wrap-spend-top .chev { flex: none; width: 14px; text-align: center; color: var(--muted); font-size: calc(15px * var(--fs-scale)); }
+.wrap-spend-bar { display: block; height: 7px; margin: 6px 28px 0 0; border-radius: 4px; background: var(--rule); overflow: hidden; }
+.wrap-spend-bar i { display: block; height: 100%; border-radius: 4px; background: var(--moss); }
+.wrap-spend-subs { list-style: none; margin: 2px 0 8px; padding: 4px 28px 4px 16px; border-left: 2px solid var(--rule); margin-left: 8px; }
+.wrap-spend-subs li { display: flex; align-items: baseline; gap: 10px; padding: 5px 0; font: 500 calc(14.5px * var(--fs-scale))/1.25 var(--ui); color: var(--ink); }
+.wrap-spend-subs .nm { flex: 1; min-width: 0; }
+.wrap-spend-subs .pc { flex: none; min-width: 38px; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+.wrap-spend-subs b { flex: none; min-width: 70px; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+.wrap-spend-subs li.sub-total { border-top: 1px solid var(--rule); margin-top: 2px; padding-top: 6px; font-weight: 650; color: var(--muted); }
+.wrap-spend-grand { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin: 10px 28px 0 4px; padding: 12px 0 0; border-top: 2px solid var(--ink); font: 700 calc(17px * var(--fs-scale)) var(--ui); color: var(--ink); }
+.wrap-spend-grand b { font-variant-numeric: tabular-nums; }
+.wrap-spend-note { margin: 8px 4px 0; font: 500 calc(12.5px * var(--fs-scale)) var(--ui); color: var(--muted); }
+.wrap-slide[data-slide="spend-all"] h2 { font-size: calc(30px * var(--fs-scale-lg)); margin-bottom: 6px; }
+.wrap-slide[data-slide="spend-all"] p.line.wrap-sub { font-size: calc(17px * var(--fs-scale)); margin-bottom: 4px; }
+.wrap-slide[data-slide="spend-all"] .wrap-kicker { margin-bottom: 6px; }
+.wrap-slide[data-slide="spend-all"] .wrap-spend-cat { margin-bottom: 2px; }
+.wrap-slide[data-slide="spend-all"] .wrap-spend-btn { padding: 4px 4px 5px; }
+.wrap-slide[data-slide="spend-all"] .wrap-spend-bar { margin-top: 4px; height: 6px; }
+.wrap-slide[data-slide="spend-all"] .wrap-spend-hint { display: none; }
+.wrap-slide[data-slide="spend-all"] { padding-top: 4px; padding-bottom: 6px; }
+.wrap-slide[data-slide="spend-all"] .wrap-spend-grand { margin-top: 6px; padding-top: 9px; }
+.wrap-slide[data-slide="spend-all"] .wrap-spend-note { margin-top: 5px; }
 
 /* v37.5.210 sticky year headers stay opaque on iPhone/WebKit.
  * The frozen header is a clone. WebKit does not paint a solid layer for sticky

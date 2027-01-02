@@ -248,13 +248,13 @@ function seed(data) {
     await boot(oneGroup(500, 500));
     const full = await gap();
     console.log("full", JSON.stringify(full));
-    if (!full || full.text !== "$0.00 left to budget" || !full.stamp || full.mode !== "Planned") fail.push("full plan header " + JSON.stringify(full));
+    if (!full || full.text !== "$0.00 left to budget" || full.stamp || full.mode !== "Planned") fail.push("full plan header " + JSON.stringify(full));
     const tight = await ev(`document.body.innerText.indexOf("left to plan") >= 0 || document.body.innerText.indexOf("over planned") >= 0`);
     if (tight) fail.push("left to plan came back");
     await crop(".mode-toggle", "plan-full-light.png", 160);
     await theme("dark");
     const fullD = await gap();
-    if (!fullD || fullD.text !== "$0.00 left to budget" || !fullD.stamp) fail.push("dark full plan header " + JSON.stringify(fullD));
+    if (!fullD || fullD.text !== "$0.00 left to budget" || fullD.stamp) fail.push("dark full plan header " + JSON.stringify(fullD));
     await crop(".mode-toggle", "plan-full-dark.png", 160);
   } catch (e) {
     fail.push(String(e && e.stack || e));
