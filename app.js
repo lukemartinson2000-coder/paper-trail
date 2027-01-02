@@ -5075,7 +5075,7 @@
     ensureCheckingEnvelope(month);
     var w = wrapPlan(month), ck = checkingLine(month), ckName = ck && ck.line ? ck.line.name || "Checking" : "Checking";
     var label = MONTH_NAMES[month.month - 1] + " " + month.year, nxName = MONTH_NAMES[nx.month - 1];
-    var body = "", actions = '<button type="button" data-act="close-modal">Not yet</button>';
+    var body = "", note = "", actions = '<button type="button" data-act="close-modal">Not yet</button>';
     if (w.kind === "zero") {
       body = "Every dollar has a job. Wrap up to close " + esc(MONTH_NAMES[month.month - 1]) + " and move to " + esc(nxName) + ".";
       actions += '<button class="primary" type="button" data-act="wrap-month-go">Wrap up · go to ' + esc(nxName) + "</button>";
@@ -5084,8 +5084,9 @@
       actions += '<button class="primary" type="button" data-act="wrap-add-checking">Add ' + esc(formatMoney(w.left, 2)) + " to " + esc(ckName) + " and wrap up</button>";
     } else if (w.kind === "cover") {
       var afterCk = roundCents(w.bal + w.left);
-      body = "You assigned " + moneyKeepHtml(-w.left, 2) + " more than came in. It comes out of " + esc(ckName) + ", which will be " + moneyKeepHtml(afterCk, 2) + " after this.";
-      actions += '<button class="primary" type="button" data-act="wrap-cover-checking">Take ' + esc(formatMoney(-w.left, 2)) + " from " + esc(ckName) + " and wrap up</button>";
+      body = "You assigned " + moneyKeepHtml(-w.left, 2) + " more than came in.";
+      note = "*Wrapping takes " + moneyKeepHtml(-w.left, 2) + " from your " + esc(ckName) + " balance on the budget, leaving it at " + moneyKeepHtml(afterCk, 2) + ".";
+      actions += '<button class="primary" type="button" data-act="wrap-cover-checking">Wrap up*</button>';
     }
     captureModalReturnScreenTop();
     var modal = document.getElementById("modal");
@@ -5095,7 +5096,8 @@
       '<div class="wrap-month-preview"><div class="stamp-locked" aria-label="Stamp locked until you wrap up">' +
       '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>' +
       "<span>Your stamp is waiting</span></div></div>" +
-      '<div class="sheet-actions wrap-actions">' + actions + "</div></div>";
+      '<div class="sheet-actions wrap-actions">' + actions + "</div>" +
+      (note ? '<p class="wrap-cover-note">' + note + "</p>" : "") + "</div>";
   }
   /* The close moment: stamp lands (thud + short haptic), then the view rolls into the next month.
    * Plays once per month (state.stampPlayed[key]); reduced motion skips the animation but still shows the stamp. */
